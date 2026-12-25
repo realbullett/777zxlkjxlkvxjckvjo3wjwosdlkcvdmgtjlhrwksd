@@ -1,20 +1,5 @@
-import crypto from "crypto";
+import { UnsignToken } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
-
-const Secret = process.env.SESSION_SECRET || "sire-dev-secret-do-not-use-in-prod";
-
-function UnsignToken(Token) {
-  try {
-    const Payload = Buffer.from(Token, "base64url").toString();
-    const Colon = Payload.indexOf(":");
-    if (Colon === -1) return null;
-    const Uid = Payload.slice(0, Colon);
-    const Sig = Payload.slice(Colon + 1);
-    const Expected = crypto.createHmac("sha256", Secret).update(Uid).digest("hex");
-    if (Sig !== Expected || !Uid) return null;
-    return Number(Uid);
-  } catch { return null; }
-}
 
 export default async function handler(req, res) {
   const Uid = UnsignToken(req.query.sessionToken || req.query.s);

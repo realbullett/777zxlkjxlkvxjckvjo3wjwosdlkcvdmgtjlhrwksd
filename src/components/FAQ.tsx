@@ -21,7 +21,7 @@ const faqs = [
   },
   {
     q: "Can I host files?",
-    a: "Yes, you can host and share files directly through your sire.lol page with no size limits on the free plan."
+    a: "Premium members can host and share files through sire.lol: up to 10MB each, 10 images or videos and 10 other files."
   },
   {
     q: "How do I customize my page?",

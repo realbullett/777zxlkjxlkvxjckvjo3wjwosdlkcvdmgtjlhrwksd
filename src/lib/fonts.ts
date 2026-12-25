@@ -31,7 +31,8 @@ export function ToSameOriginUrl(url: string): string {
 }
 
 export function CustomFontFace(url: string, filename: string | undefined | null): string {
-  const Src = ToSameOriginUrl(url);
+  // encoded so a saved address cannot close the url('...') and add CSS of its own
+  const Src = ToSameOriginUrl(url).replace(/['"\\()<>\s]/g, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
   const fmt = FontFormatFor(filename);
   return `@font-face { font-family: 'SireCustomFont'; src: url('${Src}')${fmt ? ` format('${fmt}')` : ""}; font-display: swap; }`;
 }

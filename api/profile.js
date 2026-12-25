@@ -1,19 +1,8 @@
+import { ClientIp as getClientIp } from "../lib/limit.js";
 import crypto from "crypto";
 import { GetTurso, HasTurso, PublicProfileCols } from "../lib/turso.js";
 const IP_PEPPER = process.env.VIEW_IP_PEPPER || process.env.SESSION_SECRET || "sire-view-ip-secret";
 
-function getClientIp(req) {
-  const xvf = req.headers["x-vercel-forwarded-for"];
-  if (xvf) return String(xvf).split(",")[0].trim();
-  const xri = req.headers["x-real-ip"];
-  if (xri) return String(xri).split(",")[0].trim();
-  const xff = req.headers["x-forwarded-for"];
-  if (xff) {
-    const parts = String(xff).split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length) return parts[parts.length - 1];
-  }
-  return req.socket?.remoteAddress || "unknown";
-}
 
 function hashIp(ip) {
   return crypto.createHmac("sha256", IP_PEPPER).update(String(ip)).digest("hex");
@@ -177,7 +166,11 @@ export default async function handler(req, res) {
       } else if ((Vote === 1 ? Cap.likes : Cap.dislikes) >= Cap.views) {
         res.status(200).json({ likes: Cap.likes, dislikes: Cap.dislikes, mine: Number(Had || 0), counted: false, capped: true });
       } else {
-        await Db.execute({ sql: "INSERT INTO profile_votes (user_id, voter_key, vote, ip_hash) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, ip_hash) DO UPDATE SET vote = excluded.vote, voter_key = excluded.voter_key", args: [Uid, Voter, Vote, IpHash] });
+        // Same browser on a new network (or the reverse) clashes on either unique key: replace the old row.
+        await Db.batch([
+          { sql: "DELETE FROM profile_votes WHERE user_id = ? AND (voter_key = ? OR ip_hash = ?)", args: [Uid, Voter, IpHash] },
+          { sql: "INSERT INTO profile_votes (user_id, voter_key, vote, ip_hash) VALUES (?, ?, ?, ?)", args: [Uid, Voter, Vote, IpHash] },
+        ], "write");
         Mine = Vote;
         const C = await VoteCounts(Db, Uid);
         res.status(200).json({ likes: C.likes, dislikes: C.dislikes, mine: Mine, counted: true });

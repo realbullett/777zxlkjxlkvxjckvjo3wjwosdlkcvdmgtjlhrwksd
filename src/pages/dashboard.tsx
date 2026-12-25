@@ -10,6 +10,7 @@ import { RainEffect, SnowEffect, AuroraEffect, TvStaticEffect, ParticlesEffect, 
 import { parseSongUrl } from "../lib/song";
 import SongPlayer from "../components/SongPlayer";
 import DiscordRPC from "../components/DiscordRPC";
+import { avatarFallback } from "../lib/img";
 import { CursorEffect } from "../components/CursorEffect";
 import AboutPage from "../components/AboutPage";
 import SongPage from "../components/SongPage";
@@ -152,34 +153,46 @@ const Countries = [
   "Zambia","Zimbabwe",
 ];
 
+// every entry needs an element with id "sub-<name, non-letters as dashes>" on its tab
 const TAB_SUBS: Record<string, string[]> = {
-  overview: ["profile info", "security", "danger zone"],
+  overview: ["profile info"],
   customize: ["fonts", "element positions", "name effects", "entry overlay", "background effects", "banner & audio", "other"],
   design: ["color customization", "panel opacity"],
-  visibility: ["seo", "discord buttons", "counters"],
+  visibility: ["seo", "discord buttons"],
   links: ["my links", "platforms"],
   templates: ["my template", "gallery", "favorites"],
-  data: ["analytics", "resets"],
   badges: ["my badges", "name / row"],
-  premium: ["upgrade", "what you get"],
+  premium: ["what you get"],
   imagehost: ["uploaded media", "limits"],
   filehost: ["uploaded files", "limits"],
   widgets: ["pages", "about", "song", "projects", "pinned widgets"],
   admin: ["users", "admin log"],
 };
 
+let apiFailed = false;
 const apiCall = async (action: string, payload: Record<string, unknown> = {}) => {
   let sessionToken: string | null = null;
   try {
     const saved = localStorage.getItem("sl_auth");
     if (saved) sessionToken = JSON.parse(saved).sessionToken;
   } catch {}
-  const r = await fetch("/api/me", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, sessionToken, ...payload }),
-  });
-  return r.json();
+  let d: any;
+  try {
+    const r = await fetch("/api/me", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, sessionToken, ...payload }),
+    });
+    d = await r.json().catch(() => null);
+    if (!r.ok || !d) d = { ...d, error: d?.error || "that didn't save, please try again" };
+    if (r.status === 401) { localStorage.removeItem("sl_auth"); window.location.href = "/auth"; }
+  } catch {
+    d = { error: "network error, nothing was saved" };
+  }
+  apiFailed = !!d.error;
+  if (d.error) window.dispatchEvent(new CustomEvent("sire-error", { detail: d.error }));
+  else if (d.user) window.dispatchEvent(new CustomEvent("sire-user", { detail: d.user }));
+  return d;
 };
 
 const getSessionToken = () => {
@@ -220,6 +233,38 @@ const uploadFile = async (file: File, kind: "media" | "file") => {
   return d;
 };
 
+// Stores a file in one of the user's asset slots (chunked when large) and returns its URL.
+const sendAsset = async (type: string, file: File, extra: Record<string, unknown> = {}): Promise<string> => {
+  apiFailed = false;
+  const token = getSessionToken();
+  const contentBase64 = await FileToBase64(file);
+  const post = async (action: string, body: Record<string, unknown>) => {
+    const r = await fetch(`/api/me?action=${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionToken: token, assetType: type, ...body }),
+    });
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d || d.error) throw new Error(d?.error || "upload failed");
+    return d;
+  };
+  const meta = { filename: file.name, contentType: file.type || null, ...extra };
+  const CHUNK = 2000000;
+  let d;
+  if (contentBase64.length > CHUNK) {
+    const uploadId = (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `u${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const total = Math.ceil(contentBase64.length / CHUNK);
+    for (let i = 0; i < total; i++) {
+      await post("assetChunk", { uploadId, index: i, total, chunk: contentBase64.slice(i * CHUNK, (i + 1) * CHUNK) });
+    }
+    d = await post("assetUpload", { ...meta, uploadId });
+  } else {
+    d = await post("assetUpload", { ...meta, contentBase64 });
+  }
+  if (!d.url) throw new Error("upload failed");
+  return d.url;
+};
+
 const fetchMe = async () => {
   let sessionToken: string | null = null;
   try {
@@ -237,6 +282,17 @@ export default function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [navQuery, setNavQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [apiError, setApiError] = useState("");
+  useEffect(() => setMenuOpen(false), [activeTab]);
+  useEffect(() => {
+    const onError = (e: Event) => setApiError(String((e as CustomEvent).detail));
+    const onUser = (e: Event) => { setApiError(""); setUser((u) => (u ? { ...u, ...(e as CustomEvent).detail } : u)); };
+    window.addEventListener("sire-error", onError);
+    window.addEventListener("sire-user", onUser);
+    return () => { window.removeEventListener("sire-error", onError); window.removeEventListener("sire-user", onUser); };
+  }, []);
   const [openNav, setOpenNav] = useState<string | null>("customize");
   const [activeSub, setActiveSub] = useState<{ tab: string; sub: string } | null>({ tab: "customize", sub: "colors" });
   const [unauth, setUnauth] = useState(false);
@@ -363,7 +419,15 @@ return (
 
       <div className="relative flex flex-col min-h-[calc(100vh-1px)]">
         <div className="relative flex flex-1 min-h-0">
-          <nav className="w-48 shrink-0 border-r border-white/[0.04] flex flex-col pt-2 sticky top-0 h-screen self-start">
+          <button onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} className="md:hidden fixed bottom-4 right-4 z-[110] rounded-full border border-white/10 bg-[#131316] px-4 py-2.5 text-xs font-semibold text-white">
+            {menuOpen ? "close" : "menu"}
+          </button>
+          {apiError && (
+            <button role="alert" onClick={() => setApiError("")} className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] rounded-xl border border-red-500/40 bg-[#1a0d0d] px-4 py-2.5 text-xs text-red-300">
+              {apiError} (dismiss)
+            </button>
+          )}
+          <nav className={`${menuOpen ? "flex fixed z-[100] left-0 bg-[#0a0a0c]" : "hidden"} md:flex md:sticky w-48 shrink-0 border-r border-white/[0.04] flex-col pt-2 top-0 h-screen self-start`}>
             <button onClick={() => navigate("/")} className="font-display text-xl font-black tracking-tighter text-white hover:text-blue-500 transition-colors px-6 mb-4 text-left">
               sire<span className="text-blue-500">.</span>lol
             </button>
@@ -371,11 +435,14 @@ return (
               <input
                 type="text"
                 placeholder="search..."
+                aria-label="search dashboard tabs"
+                value={navQuery}
+                onChange={(e) => setNavQuery(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white/60 placeholder-white/20 outline-none focus:border-blue-500/40 transition-colors"
               />
             </div>
             <div className="flex flex-col gap-0.5 px-3 overflow-y-auto flex-1 min-h-0 pr-1">
-              {tabs.filter((t) => t.id !== "admin" || user?.id === 1 || user?.is_admin === 1).map((t) => {
+              {tabs.filter((t) => (t.id !== "admin" || user?.id === 1 || user?.is_admin === 1) && [t.label, ...(TAB_SUBS[t.id] || [])].join(" ").toLowerCase().includes(navQuery.trim().toLowerCase())).map((t) => {
                 const Icon = t.icon;
                 const isPremiumTab = t.id === "premium" || t.id === "imagehost" || t.id === "filehost";
                 const isWidgetsTab = t.id === "widgets";
@@ -384,14 +451,20 @@ return (
                 const jumpSub = (sub: string) => {
                   setActiveTab(t.id);
                   setActiveSub({ tab: t.id, sub });
-                  requestAnimationFrame(() => {
-                    const heads = Array.from(document.querySelectorAll<HTMLElement>("main h3"));
-                    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
-                    const want = norm(sub);
-                    const hit = heads.find((h) => { const have = norm(h.textContent || ""); return have.includes(want) || want.includes(have) || (want === "colors" && have.includes("color")); });
-                    if (hit) hit.scrollIntoView({ behavior: "smooth", block: "center" });
-                    else window.scrollTo({ top: 0, behavior: "smooth" });
-                  });
+                  const id = `sub-${sub.replace(/[^a-z]+/g, "-")}`;
+                  let tries = 0;
+                  // the tab mounts after the exit animation, and some sections load data first
+                  const find = () => {
+                    const hit = document.getElementById(id);
+                    if (!hit) {
+                      if (++tries < 20) setTimeout(find, 100);
+                      else window.scrollTo({ top: 0, behavior: "smooth" });
+                      return;
+                    }
+                    if (hit.tagName === "BUTTON") hit.click();
+                    hit.scrollIntoView({ behavior: "smooth", block: "center" });
+                  };
+                  setTimeout(find, 200);
                 };
                 return (
                   <div key={t.id}>
@@ -410,7 +483,7 @@ return (
                             : activeTab === t.id
                               ? "bg-blue-600/20 text-blue-300"
                               : "text-white/30 hover:text-white/60 hover:bg-white/[0.03]"
-                      }`}
+                      } ${activeTab === t.id && (isWidgetsTab || isPremiumTab) ? "ring-1 ring-white/40" : ""}`}
                     >
                       <Icon size={16} className={isWidgetsTab ? "text-emerald-400" : isPremiumTab ? "text-blue-400" : undefined} />
                       <span className={`whitespace-nowrap ${isWidgetsTab ? "text-emerald-300 font-bold" : isPremiumTab ? "text-gradient-blue font-bold" : undefined}`}>{t.label}</span>
@@ -457,7 +530,7 @@ return (
                 <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.03]">
                   <div className="h-8 w-8 rounded-lg bg-white/[0.06] overflow-hidden shrink-0">
                     {profileAvatar ? (
-                      <img src={profileAvatar} alt="" className="h-full w-full object-cover" />
+                      <img src={profileAvatar} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
                     ) : (
                       <div className="h-full w-full flex items-center justify-center text-white/30">
                         <UserIcon size={14} />
@@ -502,7 +575,7 @@ return (
               </nav>
             </header>
 
-            <main className="flex-1 px-8 py-10">
+            <main className="flex-1 min-w-0 px-4 md:px-8 py-10">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
@@ -541,8 +614,9 @@ function smoothPath(pts: [number, number][]): string {
   let d = `M${pts[0][0]},${pts[0][1]}`;
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    const clamp = (y: number) => Math.max(Math.min(p1[1], p2[1]), Math.min(Math.max(p1[1], p2[1]), y));
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = clamp(p1[1] + (p2[1] - p0[1]) / 6);
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = clamp(p2[1] - (p3[1] - p1[1]) / 6);
     d += `C${c1x},${c1y} ${c2x},${c2y} ${p2[0]},${p2[1]}`;
   }
   return d;
@@ -578,12 +652,12 @@ function InsightPanel({ title, rows, flag }: { title: string; rows: { k: string;
         <div className="flex flex-col gap-1.5">
           {rows.map((r) => (
             <div key={r.k} className="flex items-center gap-2">
-              <div
-                className="flex items-center gap-1.5 rounded-md bg-blue-600/20 px-2 py-1 overflow-hidden whitespace-nowrap"
-                style={{ width: `${Math.max(18, (r.c / Max) * 100)}%` }}
-              >
-                {flag && r.k.length === 2 ? <span className="text-xs leading-none">{CountryFlag(r.k)}</span> : null}
-                <span className="text-xs text-white/80 truncate">{flag ? (CountryNames[r.k.toUpperCase()] || r.k) : r.k}</span>
+              <div className="relative flex-1 min-w-0">
+                <div className="absolute inset-y-0 left-0 rounded-md bg-blue-600/20" style={{ width: `${(r.c / Max) * 100}%` }} />
+                <div className="relative flex items-center gap-1.5 px-2 py-1">
+                  {flag && r.k.length === 2 ? <span className="text-xs leading-none">{CountryFlag(r.k)}</span> : null}
+                  <span className="text-xs text-white/80 truncate">{flag ? (CountryNames[r.k.toUpperCase()] || r.k) : r.k}</span>
+                </div>
               </div>
               <span className="text-xs text-white/50 tabular-nums">{r.c}</span>
             </div>
@@ -663,7 +737,8 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
     if (user?.username) setNewUsername(user.username);
     setNewAlias(user?.alias || "");
     setNewDisplayName(user?.display_name || "");
-  }, [user]);
+    // once per account: saving one field must not reset the others being typed
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.username) return;
@@ -671,6 +746,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
       const J = await R.json().catch(() => null);
       if (!J) return;
       if (typeof J.likes === "number") setLikes(J.likes);
+      setIsVerified(Array.isArray(J.badges) && J.badges.includes("verified"));
       if (typeof J.dislikes === "number") setDislikes(J.dislikes);
       if (Array.isArray((J as any).assets)) {
         const pa = (J as any).assets.find((a: any) => a.type === "profile_avatar");
@@ -679,12 +755,13 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
     }).catch(() => {});
   }, [user?.username]);
 
-  const likeRate = likes + dislikes > 0 ? Math.round((likes / (likes + dislikes)) * 100) : 100;
+  const [isVerified, setIsVerified] = useState(false);
+  const likeRate =likes + dislikes > 0 ? Math.round((likes / (likes + dislikes)) * 100) : 100;
 
   const hasAvatar = !!profileAvatar || (user?.avatar_url && user?.avatar_url !== "") || false;
   const hasDescription = (user?.description && user?.description.trim() !== "") || (user?.desc_effect === "typewriter" && !!user?.desc_lines?.some((l) => l.trim()));
   const hasDiscord = user?.provider === "discord" || !!user?.discord_id || false;
-  const completion = [hasAvatar, hasDescription, hasDiscord].filter(Boolean).length * 33 + (user ? 1 : 0);
+  const completion = [0, 33, 67, 100][[hasAvatar, hasDescription, hasDiscord].filter(Boolean).length];
 
   const handleSaveAlias = async () => {
     if (!user) return;
@@ -852,7 +929,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-[900px] max-w-none rounded-[100%] bg-[radial-gradient(ellipse,rgba(37,99,235,0.5)_0%,rgba(37,99,235,0.22)_40%,rgba(37,99,235,0.08)_60%,rgba(0,0,0,0)_80%)] blur-3xl pointer-events-none" />
             <div className="relative h-40 w-40 rounded-full p-[2px] bg-cyan-200/70">
               {(profileAvatar || user?.avatar_url) ? (
-                <img src={profileAvatar || user!.avatar_url} alt="profile picture" className="h-full w-full rounded-full object-cover bg-[#131316] border-4 border-black" />
+                <img src={profileAvatar || user!.avatar_url} alt="profile picture" className="h-full w-full rounded-full object-cover bg-[#131316] border-4 border-black" onError={avatarFallback} />
               ) : (
                 <div className="h-full w-full rounded-full bg-white/[0.06] border-4 border-black flex items-center justify-center text-5xl font-bold text-white/70">
                   {(user?.display_name || user?.username || "S")[0].toUpperCase()}
@@ -862,7 +939,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
           </div>
           <p className="relative mt-3 text-4xl font-bold tracking-tight text-white flex items-center gap-2">
             {user?.display_name || user?.username || "—"}
-            <svg className="w-6 h-6 shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3b82f6" /><path d="M8 12.5l2.7 2.7L16.5 9" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            {isVerified && <svg className="w-6 h-6 shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3b82f6" /><path d="M8 12.5l2.7 2.7L16.5 9" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}
           </p>
           <p className="relative text-xs text-white/35 font-mono mt-0.5">sire.lol/{user?.username}</p>
           <div className="relative mt-3 flex items-center justify-center gap-2">
@@ -889,7 +966,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
         </div>
       </div>
 
-      <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-white/35 mb-3">Essentials</p>
+      <p id="sub-profile-info" className="text-[11px] font-semibold tracking-[0.08em] uppercase text-white/35 mb-3">Essentials</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
         {/* Username Card */}
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-4 transition-colors hover:border-white/[0.14]">
@@ -1415,6 +1492,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const linkedDiscordId = user?.discord_id || (user?.provider === "discord" ? user?.provider_id : null) || null;
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const showSaved = (msg: string, delayNote = true) => {
+    if (apiFailed) return;
     setSavedMsg(delayNote ? `${msg} — can take a few seconds for changes to take place` : msg);
     setTimeout(() => setSavedMsg(null), 3500);
   };
@@ -1661,45 +1739,15 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       return;
     }
     setSaving(type);
-    const token = getSessionToken();
-    const contentBase64 = await FileToBase64(file).catch(() => null);
-    if (!contentBase64) { setSaving(null); return; }
-    const CHUNK = 2000000;
-    let hd: { url: string; error?: string } | null = null;
-    if (contentBase64.length > CHUNK) {
-      const uploadId = (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `u${Date.now()}-${Math.random().toString(36).slice(2)}`);
-      const total = Math.ceil(contentBase64.length / CHUNK);
-      let failed: string | null = null;
-      for (let i = 0; i < total; i++) {
-        const cr = await fetch(`/api/me?action=assetChunk`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionToken: token, uploadId, index: i, total, assetType: type, chunk: contentBase64.slice(i * CHUNK, (i + 1) * CHUNK) }),
-        });
-        const cd = await cr.json().catch(() => null);
-        if (!cr.ok || !cd || cd.error) { failed = cd?.error || "upload failed"; break; }
-      }
-      if (!failed) {
-        const hr = await fetch(`/api/me?action=assetUpload`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionToken: token, uploadId, filename: file.name, contentType: file.type || null, assetType: type }),
-        });
-        hd = await hr.json().catch(() => null);
-        if (!hr.ok || !hd || (hd as { error?: string }).error || !(hd as { url?: string }).url) failed = (hd as { error?: string } | null)?.error || "upload failed";
-        else hd = hd as { url: string };
-      }
-      if (failed) { setSaving(null); alert(failed); return; }
-    } else {
-      const hr = await fetch(`/api/me?action=assetUpload`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionToken: token, filename: file.name, contentBase64, contentType: file.type || null, assetType: type }),
-      });
-      hd = await hr.json().catch(() => null);
-      if (!hr.ok || !hd || (hd as { error?: string }).error || !(hd as { url?: string }).url) { setSaving(null); alert((hd as { error?: string } | null)?.error || "upload failed"); return; }
+    let url: string;
+    try {
+      url = await sendAsset(type, file);
+    } catch (e) {
+      setSaving(null);
+      alert(e instanceof Error ? e.message : "upload failed");
+      return;
     }
-    const busted = `${hd.url}?t=${Date.now()}`;
+    const busted = `${url}?t=${Date.now()}`;
     if (type === "click_sound") {
       setClickSound(busted);
       const { error: soundError } = await apiCall("update", { data: { click_sound: busted } });
@@ -1709,7 +1757,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       return;
     }
     const { error: upsertError } = await apiCall("asset_upsert", { type, url: busted });
-    if (upsertError) console.error("upsert error:", upsertError);
+    if (upsertError) { setSaving(null); return; }
     if (type === "background") setBackground(busted);
     if (type === "audio" || type === "audio_1") setAudio1(busted);
     if (type === "audio_2") setAudio2(busted);
@@ -1761,7 +1809,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const removeAsset = async (name: string) => {
     if (!user) return;
     const type = assetType(name);
-    await apiCall("asset_delete", { type });
+    if ((await apiCall("asset_delete", { type })).error) return;
     if (name === "Background") setBackground(null);
     else if (name === "Video Background") setVideoBg(null);
     else if (name === "Audio") setAudio1(null);
@@ -1837,7 +1885,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               <div className="space-y-2">
                 <p className="text-sm text-white/70">Profile Avatar</p>
                 <button onClick={() => paRef.current?.click()} disabled={isSaving("Profile Avatar")} className="relative w-full h-28 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:border-blue-500/40 hover:bg-blue-600/5 transition-all flex flex-col items-center justify-center gap-2 text-white/45 hover:text-blue-300 overflow-hidden group cursor-pointer disabled:opacity-50">
-                  {assetState("Profile Avatar") ? <img src={assetState("Profile Avatar")!} className="absolute inset-0 h-full w-full object-cover opacity-25" /> : null}
+                  {assetState("Profile Avatar") ? <img src={assetState("Profile Avatar")!} className="absolute inset-0 h-full w-full object-cover opacity-25" onError={avatarFallback} /> : null}
                   <span className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 group-hover:bg-blue-600/20 transition-colors"><Image size={18} className="text-white/70 group-hover:text-blue-300" /></span>
                   <span className="relative text-xs">{isSaving("Profile Avatar") ? "saving..." : profileAvatar ? "Click to change file" : "Click to upload a file"}</span>
                 </button>
@@ -1999,6 +2047,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           {descEffect !== "typewriter" ? (
             <textarea
               value={desc}
+              maxLength={2000}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="Write something about yourself..."
               rows={3}
@@ -2064,7 +2113,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
         </div>
 
         <div className="glass-card rounded-2xl p-6">
-          <h3 className="text-sm font-semibold text-white/80 mb-4">Audio</h3>
+          <h3 id="sub-banner-audio" className="text-sm font-semibold text-white/80 mb-4">Audio</h3>
           <p className="text-[11px] text-white/40 mb-3">Paste a YouTube or Spotify link to add a song to your biolink.</p>
           <input
             value={songLink}
@@ -2293,7 +2342,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           </div>
         </div>
         <div className="pt-3 border-t border-white/[0.04]">
-          <h3 className="text-xs text-white/50 font-semibold uppercase tracking-wider mb-3">Position</h3>
+          <h3 id="sub-element-positions" className="text-xs text-white/50 font-semibold uppercase tracking-wider mb-3">Position</h3>
           <div className="grid gap-3">
             <div className="flex items-center justify-between text-xs">
               <span className="text-white/50 font-semibold uppercase tracking-wider">Avatar</span>
@@ -2381,7 +2430,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       </div>
 
         <div className="glass-card rounded-2xl p-6">
-        <h3 className="text-sm font-semibold text-white/80 mb-4">Display Name Effects</h3>
+        <h3 id="sub-name-effects" className="text-sm font-semibold text-white/80 mb-4">Display Name Effects</h3>
         <div className="flex flex-wrap gap-2 mb-4">
           {[
             { id: "none", label: "None" },
@@ -2449,7 +2498,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
         {customFontUrl ? (
           <style>{CustomFontFace(customFontUrl, customFontName)}</style>
         ) : null}
-        <h3 className="text-sm font-semibold text-white/80 mb-4">Font{font === CUSTOM_FONT_NAME ? <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-300 align-middle">custom equipped</span> : null}</h3>
+        <h3 id="sub-fonts" className="text-sm font-semibold text-white/80 mb-4">Font{font === CUSTOM_FONT_NAME ? <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-300 align-middle">custom equipped</span> : null}</h3>
         <div className="flex flex-wrap gap-2 mb-4">
           {FONTS.map((f) => (
             <button
@@ -2558,7 +2607,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       </div>
 
       <div className="glass-card rounded-2xl p-6">
-        <h3 className="text-sm font-semibold text-white/80 mb-4">Entry Overlay</h3>
+        <h3 id="sub-entry-overlay" className="text-sm font-semibold text-white/80 mb-4">Entry Overlay</h3>
         <p className="text-[11px] text-white/40 mb-3">Customize the "click anywhere to enter" overlay text.</p>
         <input
           value={entryText}
@@ -2657,7 +2706,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       </div>
 
       <div className="glass-card rounded-2xl p-6">
-        <h3 className="text-sm font-semibold text-white/80 mb-4">Background Effects</h3>
+        <h3 id="sub-background-effects" className="text-sm font-semibold text-white/80 mb-4">Background Effects</h3>
         <div className="flex flex-wrap gap-2 mb-4">
           {[
             { id: "none", label: "None" },
@@ -2734,7 +2783,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       </div>
 
       <div className="glass-card rounded-2xl p-6">
-        <h3 className="text-sm font-semibold text-white/80 mb-4">Other Customization</h3>
+        <h3 id="sub-other" className="text-sm font-semibold text-white/80 mb-4">Other Customization</h3>
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-white/80">Monochrome Icons</p>
@@ -3476,7 +3525,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
                   style={{ width: avSize, height: avSize, x: avMX, y: avMY }}
                 >
                   {avSrc ? (
-                    <img src={avSrc} alt="" className="w-full h-full object-cover pointer-events-none" />
+                    <img src={avSrc} alt="" className="w-full h-full object-cover pointer-events-none" onError={avatarFallback} />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-white/[0.04]">
                       <svg className="w-8 h-8 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3675,6 +3724,7 @@ function BadgeRow({ id, file, desc, action, claimFx }: { key?: any; id: string; 
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 260, damping: 24 }}
+      id={id === "verified" ? "sub-name-row" : undefined}
       className={`flex items-center gap-4 rounded-2xl border p-4 transition-all duration-700 ${Fx ? "border-emerald-400/40 bg-emerald-400/10 ring-1 ring-emerald-400/50 shadow-[0_0_26px_rgba(74,222,128,0.22)]" : "border-white/[0.06] bg-white/[0.02]"}`}
     >
       {id === "verified" ? (
@@ -3798,7 +3848,7 @@ function UserBadges({ user, onTab }: { user: User | null; onTab?: (t: TabId) => 
   return (
     <div>
       <div className="flex items-start justify-between gap-4 mb-2">
-        <h2 className="text-xl font-bold text-white">Available badges</h2>
+        <h2 id="sub-my-badges" className="text-xl font-bold text-white">Available badges</h2>
         <button
           onClick={sync}
           className="flex shrink-0 items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-semibold text-blue-300 transition-colors hover:bg-blue-500/20 cursor-pointer"
@@ -3985,7 +4035,7 @@ function AdminBadges() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-white/40 mb-8 lowercase">admin — badge management</h1>
+      <h1 id="sub-users" className="text-lg font-semibold text-white/40 mb-8 lowercase">admin — badge management</h1>
 
       <div className="glass-card rounded-2xl p-6 space-y-6">
         <div className="flex items-center gap-3">
@@ -4379,7 +4429,7 @@ function AdminLog() {
   }, []);
   return (
     <div className="mb-10">
-      <h1 className="text-lg font-semibold text-white/40 mb-8 lowercase">admin — action log</h1>
+      <h1 id="sub-admin-log" className="text-lg font-semibold text-white/40 mb-8 lowercase">admin — action log</h1>
       <div className="glass-card rounded-2xl p-6 space-y-1 max-h-96 overflow-y-auto">
         {log.length === 0 && <p className="text-xs text-white/20">no admin actions yet</p>}
         {log.map((e) => (
@@ -4416,15 +4466,17 @@ function Links({ user }: { user: User | null }) {
     const trimmed = url.trim();
     if (!trimmed) return;
     const full = trimmed.startsWith("http") ? trimmed : `https://${trimmed}`;
-    await apiCall("link_upsert", { platform, url: full });
+    if ((await apiCall("link_upsert", { platform, url: full })).error) return false;
     setLinks((prev) => ({ ...prev, [platform]: full }));
     setModal(null);
     setUrlInput("");
+    return true;
   };
 
   const removeLink = async (platform: string) => {
     if (!user) return;
-    await apiCall("link_delete", { platform });
+    if (!window.confirm(`Remove your ${PLATFORMS.find((p) => p.id === platform)?.name || platform} link?`)) return;
+    if ((await apiCall("link_delete", { platform })).error) return;
     setLinks((prev) => { const n = { ...prev }; delete n[platform]; return n; });
   };
 
@@ -4438,7 +4490,7 @@ function Links({ user }: { user: User | null }) {
   const addCustomLink = async () => {
     const label = customLabel.trim();
     if (!label || !customUrl.trim()) return;
-    await saveLink(label, customUrl);
+    if (!(await saveLink(label, customUrl))) return;
     setCustomLabel("");
     setCustomUrl("");
   };
@@ -4448,7 +4500,7 @@ function Links({ user }: { user: User | null }) {
       <h1 className="text-lg font-semibold text-white/40 mb-2 lowercase">Link your social media platforms</h1>
       <p className="text-sm text-white/20 mb-8">Pick your favorite social medias to add them to your profile</p>
       <div className="glass-card rounded-2xl p-6">
-        <div className="flex flex-wrap justify-center gap-x-0.5 gap-y-3">
+        <div id="sub-platforms" className="flex flex-wrap justify-center gap-x-0.5 gap-y-3">
           {PLATFORMS.map((p) => {
             const connected = !!links[p.id];
             return (
@@ -4471,7 +4523,7 @@ function Links({ user }: { user: User | null }) {
 
         <div className="mt-6 border-t border-white/[0.06] pt-6">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-sm font-semibold text-white/80">Custom links</p>
+            <p id="sub-my-links" className="text-sm font-semibold text-white/80">Custom links</p>
             <span className="text-xs text-white/20">appears with a link icon on your profile</span>
           </div>
           <div className="flex gap-2 mb-4">
@@ -4765,7 +4817,6 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
       const V = (t as unknown as Record<string, unknown>)[K];
       if (V !== undefined && V !== null) data[K] = V;
     }
-    setInstallError(null);
     onUpdateUser?.({ ...user, ...(data as Partial<User>) });
     onTab("customize");
     setStats((prevStats) => ({
@@ -4778,8 +4829,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
     }));
     apiCall("update", { data }).then((res) => {
       if (res.error) { onUpdateUser?.(prev); window.alert(res.error); return; }
-      apiCall("template_install", { targetUserId: t.user_id });
-      fetchMe().then((d) => { if (d?.user) onUpdateUser?.(d.user); });
+      apiCall("template_install", { targetUserId: t.user_id }).then(() => fetchMe()).then((d) => { if (d?.user) onUpdateUser?.(d.user); });
     });
   };
 
@@ -4838,7 +4888,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
         <div className="relative flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold tracking-tight text-slate-900">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900" id="sub-my-template">
               Share Your Template
             </h2>
             <p className="text-[13px] text-slate-600/80 mt-1.5 font-medium">
@@ -4921,6 +4971,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
         {(["community", "favorites", "mine"] as const).map((t) => (
           <button
             key={t}
+            id={t === "community" ? "sub-gallery" : `sub-${t}`}
             onClick={() => setTab(t)}
             className={`text-xs px-4 py-2 rounded-xl border font-bold transition-all cursor-pointer ${
               tab === t
@@ -5020,7 +5071,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
                   <div className="flex items-center gap-3 mb-3">
                     <div className="h-9 w-9 rounded-full bg-white/10 overflow-hidden shrink-0 border border-white/[0.06]">
                       {t.avatar_url ? (
-                        <img src={t.avatar_url} alt="" className="h-full w-full object-cover" />
+                        <img src={t.avatar_url} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
                       ) : (
                         <div className="h-full w-full flex items-center justify-center text-white/30 text-xs font-bold">
                           {(t.alias || t.username)[0].toUpperCase()}
@@ -5127,7 +5178,7 @@ function ProfileLayouts({ user, onUpdateUser }: { user: User | null; onUpdateUse
       style={{ width: size, height: size }}
     >
       {Avatar ? (
-        <img src={Avatar} alt="" className="w-full h-full object-cover" />
+        <img src={Avatar} alt="" className="w-full h-full object-cover" onError={avatarFallback} />
       ) : (
         <span className="text-white/40 text-xs font-bold">{(Name || "?").charAt(0).toUpperCase()}</span>
       )}
@@ -5412,7 +5463,20 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
     setPulseType(user.panel_pulse_type || "pulse");
     setPanelOpacity(user.panel_opacity ?? 100);
     setPanelHidden(!!user.panel_hidden);
-  }, [user]);
+  }, [user?.id]);
+  // dragging in this preview saves by itself, shortly after the pointer stops
+  const [moved, setMoved] = useState<Record<string, number>>({});
+  const move = (key: string) => (x: number, y: number) => setMoved((m) => ({ ...m, [`${key}_offset_x`]: x, [`${key}_offset_y`]: y }));
+  const unsaved = useRef<Record<string, number> | null>(null);
+  const saveMoved = () => { if (unsaved.current) apiCall("update", { data: unsaved.current }); unsaved.current = null; };
+  useEffect(() => {
+    if (!Object.keys(moved).length) return;
+    unsaved.current = moved;
+    const t = setTimeout(saveMoved, 600);
+    return () => clearTimeout(t);
+  }, [moved]);
+  // leaving the panel inside the 600ms still saves
+  useEffect(() => saveMoved, []);
   const SaveColors = async () => {
     if (!user) return;
     setSavingColors(true);
@@ -5492,7 +5556,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
       <div className="lg:w-[45%] flex-1">
         <h1 className="text-lg font-semibold text-white/40 mb-8 lowercase">panel design</h1>
         <div>
-          <h3 className="text-sm font-semibold text-white/80 mb-4">Panel Opacity</h3>
+          <h3 id="sub-panel-opacity" className="text-sm font-semibold text-white/80 mb-4">Panel Opacity</h3>
           <div className="glass-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs text-white/50 font-semibold uppercase tracking-wider">Panel Opacity</span>
@@ -5516,7 +5580,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
           </div>
         </div>
         <div className="mt-8">
-          <h3 className="text-sm font-semibold text-white/80 mb-4">Color Customization</h3>
+          <h3 id="sub-color-customization" className="text-sm font-semibold text-white/80 mb-4">Color Customization</h3>
           <div className="rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden divide-y divide-white/[0.04]">
             {[
               { label: "accent color", value: accentColor, onChange: setAccentColor },
@@ -5636,7 +5700,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
         </div>
       </div>
       <div className="lg:w-[55%] flex-1 space-y-6">
-        <Preview user={user} desc={user?.description || ""} descEffect={(user as any)?.desc_effect || "none"} descSpeed={user?.desc_effect_speed ?? 50} descLines={user?.desc_lines?.length ? user.desc_lines : (user?.description ? [user.description] : [])} background={Bg} audio={AudioAsset} profileAvatar={Avatar} customCursor={Cursor} displayEffect={user?.display_effect ?? "none"} sparkleIntensity={user?.sparkle_intensity ?? 14} font={user?.font ?? "Inter"} customFontUrl={(user as any)?.custom_font_url ?? null} customFontName={(user as any)?.custom_font_name ?? null} fontScope={(user as any)?.custom_font_scope ?? "all"} videoBg={VideoBg} videoAudio={null} bgEffect={(user as any)?.bg_effect ?? "none"} avatarShape={(user as any)?.avatar_shape ?? "circle"} avatarSize={(user as any)?.avatar_size ?? 48} avatarOffsetX={(user as any)?.avatar_offset_x ?? 0} avatarOffsetY={(user as any)?.avatar_offset_y ?? 0} onAvatarOffsetChange={() => {}} banner={Banner} bannerEnabled={user?.banner_enabled ?? true} entryText={user?.entry_text || "click anywhere to enter"} entryFont={user?.entry_font || "Inter"} entryColor={user?.entry_color || "rgba(255,255,255,0.5)"} entryEffect={user?.entry_effect || "none"} songPlatform={(user as any)?.song_platform ?? ""} songId={(user as any)?.song_id ?? ""} showUsername={user?.show_username !== false} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={!!user?.panel_mouse_follow} cursorEffect={user?.cursor_effect || "none"} nameOffsetX={(user as any)?.name_offset_x ?? 0} nameOffsetY={(user as any)?.name_offset_y ?? 0} onNameOffsetChange={() => {}} badgeOffsetX={(user as any)?.badge_offset_x ?? 0} badgeOffsetY={(user as any)?.badge_offset_y ?? 0} onBadgeOffsetChange={() => {}} descOffsetX={(user as any)?.desc_offset_x ?? 0} descOffsetY={(user as any)?.desc_offset_y ?? 0} onDescOffsetChange={() => {}} songOffsetX={(user as any)?.song_offset_x ?? 0} songOffsetY={(user as any)?.song_offset_y ?? 0} onSongOffsetChange={() => {}} rpcOffsetX={(user as any)?.rpc_offset_x ?? 0} rpcOffsetY={(user as any)?.rpc_offset_y ?? 0} onRpcOffsetChange={() => {}} badges={[]} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={null} discordRpcEnabled={false} />
+        <Preview user={user} desc={user?.description || ""} descEffect={(user as any)?.desc_effect || "none"} descSpeed={user?.desc_effect_speed ?? 50} descLines={user?.desc_lines?.length ? user.desc_lines : (user?.description ? [user.description] : [])} background={Bg} audio={AudioAsset} profileAvatar={Avatar} customCursor={Cursor} displayEffect={user?.display_effect ?? "none"} sparkleIntensity={user?.sparkle_intensity ?? 14} font={user?.font ?? "Inter"} customFontUrl={(user as any)?.custom_font_url ?? null} customFontName={(user as any)?.custom_font_name ?? null} fontScope={(user as any)?.custom_font_scope ?? "all"} videoBg={VideoBg} videoAudio={null} bgEffect={(user as any)?.bg_effect ?? "none"} avatarShape={(user as any)?.avatar_shape ?? "circle"} avatarSize={(user as any)?.avatar_size ?? 48} avatarOffsetX={moved.avatar_offset_x ?? (user as any)?.avatar_offset_x ?? 0} avatarOffsetY={moved.avatar_offset_y ?? (user as any)?.avatar_offset_y ?? 0} onAvatarOffsetChange={move("avatar")} banner={Banner} bannerEnabled={user?.banner_enabled ?? true} entryText={user?.entry_text || "click anywhere to enter"} entryFont={user?.entry_font || "Inter"} entryColor={user?.entry_color || "rgba(255,255,255,0.5)"} entryEffect={user?.entry_effect || "none"} songPlatform={(user as any)?.song_platform ?? ""} songId={(user as any)?.song_id ?? ""} showUsername={user?.show_username !== false} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={!!user?.panel_mouse_follow} cursorEffect={user?.cursor_effect || "none"} nameOffsetX={moved.name_offset_x ?? (user as any)?.name_offset_x ?? 0} nameOffsetY={moved.name_offset_y ?? (user as any)?.name_offset_y ?? 0} onNameOffsetChange={move("name")} badgeOffsetX={moved.badge_offset_x ?? (user as any)?.badge_offset_x ?? 0} badgeOffsetY={moved.badge_offset_y ?? (user as any)?.badge_offset_y ?? 0} onBadgeOffsetChange={move("badge")} descOffsetX={moved.desc_offset_x ?? (user as any)?.desc_offset_x ?? 0} descOffsetY={moved.desc_offset_y ?? (user as any)?.desc_offset_y ?? 0} onDescOffsetChange={move("desc")} songOffsetX={moved.song_offset_x ?? (user as any)?.song_offset_x ?? 0} songOffsetY={moved.song_offset_y ?? (user as any)?.song_offset_y ?? 0} onSongOffsetChange={move("song")} rpcOffsetX={moved.rpc_offset_x ?? (user as any)?.rpc_offset_x ?? 0} rpcOffsetY={moved.rpc_offset_y ?? (user as any)?.rpc_offset_y ?? 0} onRpcOffsetChange={move("discord_rpc")} badges={[]} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={null} discordRpcEnabled={false} />
       </div>
     {Toast ? (
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[300] bg-black/85 border border-white/10 text-white/90 text-xs px-4 py-2 rounded-lg shadow-lg">{Toast}</div>
@@ -5676,8 +5740,8 @@ function Visibility({ user }: { user: User | null }) {
         embed_buttons: embedBtns.filter((b) => b.label.trim() || b.url.trim()),
       },
     });
-    if (error) console.error("seo save error:", error);
     setSaving(false);
+    if (error) return;
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -5688,7 +5752,7 @@ function Visibility({ user }: { user: User | null }) {
 
       <div className="glass-card rounded-2xl p-8 bg-blue-500/[0.04] border-blue-500/10 space-y-6">
         <div>
-          <p className="text-sm font-semibold text-white/80 mb-1">SEO Title</p>
+          <p id="sub-seo" className="text-sm font-semibold text-white/80 mb-1">SEO Title</p>
           <p className="text-[11px] text-white/30 mb-3">Shown as the blue clickable link title when your profile is shared on Discord, Twitter, etc.</p>
           <input
             value={seoTitle}
@@ -5744,7 +5808,7 @@ function Visibility({ user }: { user: User | null }) {
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-white/80 mb-1">Discord buttons</p>
+          <p id="sub-discord-buttons" className="text-sm font-semibold text-white/80 mb-1">Discord buttons</p>
           <p className="text-[11px] text-white/30 mb-3">Up to 4 link buttons shown under your Discord embed. Empty rows are skipped.</p>
           <div className="space-y-2">
             {embedBtns.map((b, i) => (
@@ -5872,7 +5936,7 @@ function Premium({ user }: { user: User | null }) {
 
         <div className="relative shine-effect rounded-2xl p-10 border border-blue-500/30 bg-gradient-to-br from-blue-600/15 via-blue-500/5 to-white/5 flex flex-col items-center justify-center gap-3 text-center glow-blue">
           <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(ellipse_60%_40%_at_50%_0%,rgba(255,255,255,0.1),transparent_70%)] pointer-events-none" />
-          {loaded && premium ? (
+          {!loaded ? null : premium ? (
             <>
               <img src="/emojis/premium.png" alt="premium" className="relative h-14 w-14 object-contain drop-shadow-[0_0_15px_rgba(37,99,235,0.5)]" />
               <p className="relative text-gradient-blue font-bold text-lg">you have premium</p>
@@ -5890,7 +5954,7 @@ function Premium({ user }: { user: User | null }) {
         </div>
 
         <div className="mt-8">
-          <p className="text-sm font-semibold text-white/80 mb-4">included features</p>
+          <p id="sub-what-you-get" className="text-sm font-semibold text-white/80 mb-4">included features</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="group relative rounded-2xl overflow-hidden border border-blue-500/20 bg-white/[0.03] p-4 transition-all hover:border-blue-400/50 hover:shadow-[0_0_30px_rgba(37,99,235,0.25)]">
               <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/60 to-transparent" />
@@ -6058,8 +6122,10 @@ function HostManager({
   };
 
   const remove = async (id: string) => {
+    if (!window.confirm("Delete this upload? Links to it will stop working.")) return;
     const token = getSessionToken();
-    await fetch(`/api/me?action=hostDelete&id=${encodeURIComponent(id)}&sessionToken=${encodeURIComponent(token)}`, { method: "DELETE" });
+    const r = await fetch(`/api/me?action=hostDelete&id=${encodeURIComponent(id)}&sessionToken=${encodeURIComponent(token)}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { window.alert("Could not delete, please try again."); return; }
     setItems(items.filter((i) => i.id !== id));
   };
 
@@ -6125,7 +6191,7 @@ function HostManager({
                 ? "drop an image or video here, or click to browse"
                 : "drop a file here, or click to browse"}
           </p>
-          <p className="relative text-[11px] text-blue-200/50">{hint}</p>
+          <p id="sub-limits" className="relative text-[11px] text-blue-200/50">{hint}</p>
           {error && <p className="relative text-xs text-red-400">{error}</p>}
           <input
             ref={inputRef}
@@ -6141,7 +6207,7 @@ function HostManager({
         </div>
 
         <div className="mt-8">
-          <p className="text-sm font-semibold text-white/80 mb-4">your files ({items.length})</p>
+          <p id={kind === "media" ? "sub-uploaded-media" : "sub-uploaded-files"} className="text-sm font-semibold text-white/80 mb-4">your files ({items.length})</p>
           {items.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 flex items-center justify-center border-blue-500/10">
               <p className="text-sm text-white/15 italic">{emptyText}</p>
@@ -6220,7 +6286,7 @@ function FileHost({ user }: { user: User | null }) {
       accept="*/*"
       hint="any type of file — max 10mb"
       emptyText="no files hosted yet"
-      lockedDesc="file host lets you upload any file up to 30mb and share it with a sire.lol link. only premium users can use it."
+      lockedDesc="file host lets you upload any file up to 10mb and share it with a sire.lol link. only premium users can use it."
     />
   );
 }
@@ -6318,6 +6384,19 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
       };
     });
 
+  const [uploading, setUploading] = useState<number | null>(null);
+  const uploadBanner = async (idx: number, file: File) => {
+    if (file.size > 5 * 1024 * 1024) { alert("File too large (max 5MB). Please compress your file to reduce the file size and try again."); return; }
+    setUploading(idx);
+    try {
+      const url = await sendAsset("project_banner", file, { keep: widgets.projects?.projects.map((p) => p.banner) });
+      patchProject(idx, { banner: url });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "upload failed");
+    }
+    setUploading(null);
+  };
+
   const findLocation = async () => {
     setLocating(true);
     try {
@@ -6368,7 +6447,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
         </div>
 
         <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
-          <p className="text-[11px] text-white/40 mb-3">number of pages on your biolink{premium ? "" : " · premium unlocks pages 3–4"}</p>
+          <p id="sub-pages" className="text-[11px] text-white/40 mb-3">number of pages on your biolink{premium ? "" : " · premium unlocks pages 3–4"}</p>
           <div className="flex gap-2">
             {[1, 2, 3, 4].map((n) => {
               const locked = !premium && n > 2;
@@ -6394,7 +6473,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
 
         {widgets.pages >= 2 && widgets.about && (
           <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-blue-300/80 mb-4">page 2 · about me</p>
+            <p id="sub-about" className="text-[10px] font-bold uppercase tracking-widest text-blue-300/80 mb-4">page 2 · about me</p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div>
@@ -6563,7 +6642,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                     <label className="text-[11px] font-semibold text-white/60">pin to main panel</label>
                     <span className="text-[10px] font-mono text-white/40">{(widgets.about.side || []).length}/{MAX_SIDE_WIDGETS}</span>
                   </div>
-                  <p className="text-[10px] text-white/30 mb-3 leading-relaxed">pick up to 2 widgets to dock on the right side of your main page, next to your info. off by default — pinned widgets stay on your about page too. hit save below when done.</p>
+                  <p id="sub-pinned-widgets" className="text-[10px] text-white/30 mb-3 leading-relaxed">pick up to 3 widgets to dock on the right side of your main page, next to your info. off by default — pinned widgets stay on your about page too. hit save below when done.</p>
                   <div className="flex gap-1.5 mb-3">
                     <div className="flex-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-2 text-center text-[10px] text-white/50">profile info</div>
                     {(widgets.about.side || []).map((k) => (
@@ -6627,7 +6706,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
 
         {widgets.pages >= 3 && widgets.song && (
           <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-blue-300/80 mb-4">page 3 · song + live lyrics</p>
+            <p id="sub-song" className="text-[10px] font-bold uppercase tracking-widest text-blue-300/80 mb-4">page 3 · song + live lyrics</p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div>
@@ -6654,7 +6733,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
         {widgets.pages >= 4 && widgets.projects && (
           <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
             <div className="flex items-center justify-between mb-4">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-blue-300/80">
+              <p id="sub-projects" className="text-[10px] font-bold uppercase tracking-widest text-blue-300/80">
                 page 4 · my projects ({widgets.projects.projects.length}/{MAX_PROJECTS})
               </p>
               <button
@@ -6672,7 +6751,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white/50">project {i + 1}</span>
                       {widgets.projects!.projects.length > 1 && (
-                        <button onClick={() => removeProject(i)} className="text-xs text-red-400/70 hover:text-red-300 transition-colors">
+                        <button onClick={() => removeProject(i)} disabled={uploading !== null} className="text-xs text-red-400/70 hover:text-red-300 transition-colors">
                           remove
                         </button>
                       )}
@@ -6686,6 +6765,23 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                         placeholder="https://example.com/banner.png"
                         className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none placeholder:text-white/10 focus:border-blue-500/50 transition-colors"
                       />
+                      {/(cdn\.discordapp\.com|media\.discordapp\.net)\/(ephemeral-)?attachments\//i.test(pr.banner) && (
+                        <p className="text-[10px] text-amber-300/80 mt-1">discord attachment links expire after about a day. upload the picture instead.</p>
+                      )}
+                      <label className={`mt-2 inline-block text-xs font-semibold text-blue-300 hover:text-blue-200 focus-within:underline transition-colors ${uploading === null ? "cursor-pointer" : "opacity-40"}`}>
+                        {uploading === i ? "uploading..." : "upload image (max 5mb), then save widgets"}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp"
+                          disabled={uploading !== null}
+                          className="sr-only"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (file) uploadBanner(i, file);
+                          }}
+                        />
+                      </label>
                     </div>
                     <div>
                       <label className="text-[11px] text-white/40 block mb-1">project name</label>

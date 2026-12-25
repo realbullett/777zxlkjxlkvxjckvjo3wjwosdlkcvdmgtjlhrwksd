@@ -10,6 +10,7 @@ import SongPlayer from "../components/SongPlayer";
 import VolumeControl from "../components/VolumeControl";
 import { PanelTracer } from "../components/PanelTracer";
 import DiscordRPC from "../components/DiscordRPC";
+import { avatarFallback } from "../lib/img";
 import DiscordServerCard from "../components/DiscordServerCard";
 import RobloxCard from "../components/RobloxCard";
 import LastfmCard from "../components/LastfmCard";
@@ -216,6 +217,12 @@ export default function Biolink() {
   const [hoveredUid, setHoveredUid] = useState(false);
   const [LinkWarn, SetLinkWarn] = useState<{ Url: string; Adult: boolean } | null>(null);
   const [activePage, setActivePage] = useState(0);
+  useEffect(() => {
+    if (!LinkWarn) return;
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") SetLinkWarn(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [LinkWarn]);
   const cardRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -224,7 +231,7 @@ export default function Biolink() {
   const lastNavRef = useRef(0);
   const wheelAccumRef = useRef(0);
   const scrollAnimRef = useRef(0);
-  const touchRef = useRef<{ y: number; allow: boolean; scroller: HTMLElement | null } | null>(null);
+  const touchRef = useRef<{ y: number; down: boolean; up: boolean; allow: boolean; scroller: HTMLElement | null } | null>(null);
   const enterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enteredAtRef = useRef(0);
   const [Volume, SetVolume] = useState(() => {
@@ -355,6 +362,13 @@ export default function Biolink() {
     if (!user || !entered) return;
     const pages = normalizeWidgets(user.widgets).pages;
     if (pages <= 1) return;
+    // tall pages scroll normally until their edge, then page
+    const hasMore = (dir: number) => {
+      const tops = getPageTops();
+      const y = window.scrollY;
+      if (dir > 0) return (tops.find((t) => t > y + 2) ?? document.documentElement.scrollHeight) - y - window.innerHeight > 2;
+      return y - ([...tops].reverse().find((t) => t <= y + 2) ?? 0) > 2;
+    };
     const onWheel = (e: WheelEvent) => {
       const target = e.target as HTMLElement | null;
       const scroller = target?.closest?.(".allow-scroll") as HTMLElement | null;
@@ -364,6 +378,7 @@ export default function Biolink() {
         const canUp = scroller.scrollTop > 2;
         if ((down && canDown) || (!down && canUp)) return;
       }
+      if (Date.now() - lastNavRef.current > 700 && hasMore(Math.sign(e.deltaY))) return;
       e.preventDefault();
       const now = Date.now();
       if (now - lastWheelRef.current > 400) wheelAccumRef.current = 0;
@@ -379,19 +394,22 @@ export default function Biolink() {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowDown" || e.key === "PageDown") {
+        if (hasMore(1)) return;
         e.preventDefault();
         goToPage(activePageRef.current + 1);
       } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+        if (hasMore(-1)) return;
         e.preventDefault();
         goToPage(activePageRef.current - 1);
       }
     };
     const onTouchStart = (e: TouchEvent) => {
       const target = e.target as HTMLElement | null;
-      touchRef.current = { y: e.touches[0].clientY, allow: !!target?.closest?.(".allow-scroll"), scroller: (target?.closest?.(".allow-scroll") as HTMLElement | null) || null };
+      touchRef.current = { y: e.touches[0].clientY, down: hasMore(1), up: hasMore(-1), allow: !!target?.closest?.(".allow-scroll"), scroller: (target?.closest?.(".allow-scroll") as HTMLElement | null) || null };
     };
     const onTouchMove = (e: TouchEvent) => {
-      if (!touchRef.current || touchRef.current.allow) return;
+      const t = touchRef.current;
+      if (!t || t.allow || (e.touches[0].clientY < t.y ? t.down : t.up)) return;
       e.preventDefault();
     };
     const onTouchEnd = (e: TouchEvent) => {
@@ -399,7 +417,7 @@ export default function Biolink() {
       touchRef.current = null;
       if (!t) return;
       const dy = e.changedTouches[0].clientY - t.y;
-      if (Math.abs(dy) <= 40) return;
+      if (Math.abs(dy) <= 40 || (dy < 0 ? t.down : t.up)) return;
       if (t.allow && t.scroller) {
         const next = dy < 0;
         const canDown = t.scroller.scrollHeight - t.scroller.scrollTop - t.scroller.clientHeight > 2;
@@ -939,7 +957,7 @@ export default function Biolink() {
                 cardRef.current.style.transform = "";
               }
             }}
-            className={`relative ${user?.panel_hidden ? "" : "glass-card rounded-3xl p-8 backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]"} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
+            className={`relative ${user?.panel_hidden ? "" : `glass-card rounded-3xl p-8 ${FlowMeta ? "" : "max-sm:pb-16"} backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]`} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
             style={{
               backgroundColor: (() => {
                 if (user?.panel_hidden) return "transparent";
@@ -1001,7 +1019,7 @@ export default function Biolink() {
                 const alignClass = IsLeft ? "" : "mx-auto";
                 return src ? (
                   <div className={`${roundClass} ${alignClass} mb-4 relative overflow-hidden`} style={{ width: size, height: size, transform: `translate(${offX}px, ${offY}px)` }}>
-                    <img src={src} className="h-full w-full object-cover" />
+                    <img src={src} className="h-full w-full object-cover" onError={avatarFallback} />
                     {decoUrl ? <img src={decoUrl} className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
                   </div>
                 ) : (
@@ -1470,6 +1488,13 @@ function EntryOverlay({ entered, handleEnter, text, fontFamily, color, effect }:
   effect: string;
 }) {
   const [displayText, setDisplayText] = useState(effect === "typewriter" ? "" : text);
+  // keyboard users have nothing to click
+  useEffect(() => {
+    if (entered) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleEnter(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [entered, handleEnter]);
 
   useEffect(() => {
     if (effect !== "typewriter" || entered) { setDisplayText(text); return; }

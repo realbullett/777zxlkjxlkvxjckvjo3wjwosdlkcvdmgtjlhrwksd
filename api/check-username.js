@@ -1,3 +1,4 @@
+import { RESERVED_NAMES } from "../lib/names.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
 
 export default async function handler(req, res) {
@@ -7,7 +8,7 @@ export default async function handler(req, res) {
   try {
     const Db = GetTurso();
     const Rs = await Db.execute({ sql: "SELECT id FROM users WHERE username = ? OR alias = ? LIMIT 1", args: [Name, Name] });
-    res.status(200).json({ available: !(Rs.rows?.length) });
+    res.status(200).json({ available: !(Rs.rows?.length) && !RESERVED_NAMES.has(Name) });
   } catch (Err) {
     res.status(500).json({ error: "Failed" });
   }

@@ -1,21 +1,5 @@
-import crypto from "crypto";
+import { UnsignToken } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
-
-const Secret = process.env.SESSION_SECRET || "sire-dev-secret-do-not-use-in-prod";
-
-function UnsignToken(Token) {
-  try {
-    if (!Token) return null;
-    const Payload = Buffer.from(Token, "base64url").toString();
-    const Colon = Payload.indexOf(":");
-    if (Colon === -1) return null;
-    const Uid = Payload.slice(0, Colon);
-    const Sig = Payload.slice(Colon + 1);
-    const Expected = crypto.createHmac("sha256", Secret).update(Uid).digest("hex");
-    if (Sig !== Expected || !Uid) return null;
-    return Number(Uid);
-  } catch { return null; }
-}
 
 async function EnsureTables(Db) {
   await Promise.allSettled([
@@ -30,7 +14,7 @@ export default async function handler(req, res) {
     const Db = GetTurso();
     await EnsureTables(Db);
     const Uid = UnsignToken(req.query.sessionToken || req.query.s);
-    const ListRs = await Db.execute({ sql: "SELECT t.*, u.username, u.alias, u.avatar_url FROM templates t JOIN users u ON u.id = t.user_id ORDER BY t.created_at DESC LIMIT 200", args: [] });
+    const ListRs = await Db.execute({ sql: "SELECT t.*, u.username, u.alias, u.avatar_url FROM templates t JOIN users u ON u.id = t.user_id WHERE COALESCE(u.suspended, 0) = 0 AND COALESCE(u.hidden, 0) = 0 ORDER BY t.created_at DESC LIMIT 200", args: [] });
     const Templates = (ListRs.rows || []).map((R) => {
       let Tags = [];
       try { Tags = typeof R.tags === "string" ? JSON.parse(R.tags) : (R.tags || []); } catch { Tags = []; }

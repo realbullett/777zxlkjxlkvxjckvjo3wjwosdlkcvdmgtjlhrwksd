@@ -1,19 +1,8 @@
+import { ClientIp as getClientIp } from "../lib/limit.js";
 import crypto from "crypto";
 import { GetTurso, HasTurso } from "../lib/turso.js";
 const IP_PEPPER = process.env.VIEW_IP_PEPPER || process.env.SESSION_SECRET || "sire-view-ip-secret";
 
-function getClientIp(req) {
-  const xvf = req.headers["x-vercel-forwarded-for"];
-  if (xvf) return String(xvf).split(",")[0].trim();
-  const xri = req.headers["x-real-ip"];
-  if (xri) return String(xri).split(",")[0].trim();
-  const xff = req.headers["x-forwarded-for"];
-  if (xff) {
-    const parts = String(xff).split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length) return parts[parts.length - 1];
-  }
-  return req.socket?.remoteAddress || "unknown";
-}
 
 function hashIp(ip) {
   return crypto.createHmac("sha256", IP_PEPPER).update(String(ip)).digest("hex");

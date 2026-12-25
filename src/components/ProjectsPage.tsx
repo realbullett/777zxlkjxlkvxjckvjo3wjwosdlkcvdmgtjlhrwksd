@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion, type Variants } from "motion/react";
 import type { ProjectsPageConfig } from "../lib/widgets";
 
@@ -14,6 +15,7 @@ const dropInView = { once: false, amount: 0.1 } as const;
 
 export default function ProjectsPage({ config, instant = false }: { config: ProjectsPageConfig; instant?: boolean }) {
   const projects = (config.projects || []).filter((p) => p.banner || p.name || p.description);
+  const [dead, setDead] = useState<string[]>([]);
   const scrollAnim = instant ? {} : { whileInView: "show" as const, viewport: dropInView };
   return (
     <motion.div
@@ -46,8 +48,8 @@ export default function ProjectsPage({ config, instant = false }: { config: Proj
               variants={dropItem}
               className="relative w-full shrink-0 overflow-hidden rounded-3xl border border-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.4)]"
             >
-              {pr.banner ? (
-                <img src={pr.banner} alt={pr.name || `project ${i + 1}`} className="h-72 w-full object-cover sm:h-80" />
+              {pr.banner && !dead.includes(pr.banner) ? (
+                <img src={pr.banner} alt={pr.name || `project ${i + 1}`} className="h-72 w-full object-cover sm:h-80" onError={() => setDead((d) => [...d, pr.banner])} />
               ) : (
                 <div className="flex h-48 w-full items-center justify-center bg-white/[0.03] sm:h-52">
                   <span className="text-sm text-white/25">{pr.name || `project ${i + 1}`}</span>

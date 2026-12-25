@@ -1,23 +1,9 @@
+import { RESERVED_NAMES } from "../lib/names.js";
+import { Hit, ClientIp } from "../lib/limit.js";
+import { UnsignToken as unsignToken } from "../lib/session.js";
 import crypto from "crypto";
 import { GetTurso } from "../lib/turso.js";
 import { NotifyAdminLog } from "../lib/notify.js";
-
-const SECRET = process.env.SESSION_SECRET || "sire-dev-secret-do-not-use-in-prod";
-
-function unsignToken(token) {
-  try {
-    const payload = Buffer.from(token, "base64url").toString();
-    const colon = payload.indexOf(":");
-    if (colon === -1) return null;
-    const uid = payload.slice(0, colon);
-    const sig = payload.slice(colon + 1);
-    const expected = crypto.createHmac("sha256", SECRET).update(uid).digest("hex");
-    if (sig !== expected || !uid) return null;
-    return Number(uid);
-  } catch {
-    return null;
-  }
-}
 
 function IsNeonHex(Hex) {
   const R = parseInt(Hex.slice(1, 3), 16);
@@ -48,9 +34,11 @@ const USER_FIELDS = new Set([
   "panel_pulse_color", "panel_pulse_speed", "badge_color", "hide_discord_decoration",
 ]);
 
+const TEXT_LIMITS = { display_name: 50, description: 2000, seo_title: 150, entry_text: 150, country: 64, use_case: 100 };
+
 const PREMIUM_VALUES = {
   display_effect: new Set(["glitch", "neon", "gradient-flow", "shine-sweep"]),
-  bg_effect: new Set(["particles", "galaxy", "matrix", "spotlight"]),
+  bg_effect: new Set(["particles", "galaxy", "matrix", "spotlight", "bubbles", "hearts", "leaves", "lightning"]),
 };
 
 const INT_FIELDS = new Set([
@@ -72,7 +60,7 @@ const TEMPLATE_FIELDS = new Set([
   "tags",
 ]);
 
-const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "banner", "custom_font", "click_sound"]);
+const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "banner", "custom_font", "click_sound", "project_banner"]);
 const BADGES = new Set(["og", "premium", "verified", "booster", "staff", "bug", "corrupt", "owner", "halloween", "gold", "silver", "bronze", "mostliked"]);
 const HALLOWEEN_END_MS = Date.parse("2026-11-02T00:00:00Z");
 const OG_MAX = 100;
@@ -82,12 +70,21 @@ const OgClaimSlotOpen = async (id) => {
   const first = row?.rows?.[0];
   return Number(first?.ok ?? first?.[0]) === 1;
 };
-const ADMIN_DELETE_TABLES = ["badges", "links", "page_views", "templates", "songs", "template_installs"];
+const USER_TABLES = ["badges", "badge_prefs", "links", "link_clicks", "page_views", "profile_votes", "templates", "songs", "assets", "hosted_files", "upload_chunks", "template_installs", "template_favorites"];
+
+// Everything that points at a user, run before the users row goes (presence is found through it).
+async function PurgeRows(Uid) {
+  const Run = (Sql) => Db().execute({ sql: Sql, args: [Uid] }).catch(() => {});
+  await Run("DELETE FROM discord_presence WHERE discord_id = (SELECT discord_id FROM users WHERE id = ?)");
+  await Run("DELETE FROM template_installs WHERE template_user_id = ?");
+  await Run("DELETE FROM template_favorites WHERE template_user_id = ?");
+  for (const Table of USER_TABLES) await Run(`DELETE FROM ${Table} WHERE user_id = ?`);
+}
 
 const HOST_MAX_BYTES = 10 * 1024 * 1024;
 const UPLOAD_CHUNK_CHARS = 2000000;
 const AssetCap = (t, premium) => {
-  if (t === "click_sound") return 5 * 1024 * 1024;
+  if (t === "click_sound" || t === "project_banner") return 5 * 1024 * 1024;
   if (t === "video_background" || String(t || "").startsWith("audio")) return premium ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
   return 10 * 1024 * 1024;
 };
@@ -191,6 +188,8 @@ function NormalizeUser(Row) {
   Out.reset_notices = ParseJson(Row.reset_notices, []);
   Out.embed_buttons = ParseJson(Row.embed_buttons, []);
   if (!Array.isArray(Out.embed_buttons)) Out.embed_buttons = [];
+  delete Out.password_hash;
+  delete Out.signup_ip;
   for (const K of BOOL_COLS) {
     if (Out[K] !== undefined && Out[K] !== null && typeof Out[K] === "number") Out[K] = !!Out[K];
   }
@@ -376,15 +375,19 @@ async function assetChunk(req, res) {
     res.status(400).json({ error: "Invalid chunk" });
     return;
   }
-  if (chunkType && ASSET_TYPES.has(chunkType)) {
+  if (!ASSET_TYPES.has(chunkType)) { res.status(400).json({ error: "Invalid asset slot" }); return; }
+  {
     const premium = await isPremiumUser(uid);
     const maxChunks = Math.ceil((AssetCap(chunkType, premium) * 4) / 3 / UPLOAD_CHUNK_CHARS) + 1;
     if (total > maxChunks) { res.status(413).json({ error: CapHint(chunkType, premium) }); return; }
   }
   if (!chunk.length || chunk.length > UPLOAD_CHUNK_CHARS + 1024) { res.status(400).json({ error: "Invalid chunk size" }); return; }
+  // shortcut: 60 parked chunks per account covers a few uploads at once, raise it if uploads get bigger
+  const Parked = await One("SELECT COUNT(*) AS c FROM upload_chunks WHERE user_id = ? AND upload_id != ?", [uid, uploadId]);
+  if (Number(Parked?.c || 0) >= 60) { res.status(429).json({ error: "Too many unfinished uploads. Try again later." }); return; }
   try {
     await Db().execute({
-      sql: "INSERT INTO upload_chunks (upload_id, user_id, idx, data) VALUES (?, ?, ?, ?) ON CONFLICT(upload_id, idx) DO UPDATE SET data = excluded.data",
+      sql: "INSERT INTO upload_chunks (upload_id, user_id, idx, data) VALUES (?, ?, ?, ?) ON CONFLICT(upload_id, idx) DO UPDATE SET data = excluded.data WHERE upload_chunks.user_id = excluded.user_id",
       args: [uploadId, uid, index, Buffer.from(chunk, "utf8")],
     });
     Db().execute({ sql: "DELETE FROM upload_chunks WHERE user_id = ? AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 hours')", args: [uid] }).catch(() => {});
@@ -409,6 +412,8 @@ async function assetUpload(req, res) {
   const ext = name.includes(".") ? name.split(".").pop() : "";
   const contentType = ext ? HOST_MEDIA_TYPES[ext] : null;
   if (!contentType) { res.status(400).json({ error: "Unsupported file type. Images, videos, audio and fonts only." }); return; }
+  const isBanner = assetType === "project_banner";
+  if (isBanner && !contentType.startsWith("image/")) { res.status(400).json({ error: "Project banners have to be an image." }); return; }
   const premium = await isPremiumUser(uid);
   const Cap = AssetCap(assetType, premium);
 
@@ -463,8 +468,10 @@ async function assetUpload(req, res) {
     if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium) }); return; }
   }
 
-  const id = `u${uid}-${assetType}`;
-  const path = `asset/${uid}/${assetType}.${ext}`;
+  // Banners get a fresh id per upload: one per project, and never stale in the immutable cache.
+  const slot = isBanner ? `${assetType}-${hostShortcode()}` : assetType;
+  const id = `u${uid}-${slot}`;
+  const path = `asset/${uid}/${slot}.${ext}`;
   try {
     await Db().execute({
       sql: "INSERT INTO hosted_files (id, user_id, kind, filename, content_type, size, path, content) VALUES (?, ?, 'asset', ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET filename = excluded.filename, content_type = excluded.content_type, size = excluded.size, path = excluded.path, content = excluded.content",
@@ -474,6 +481,20 @@ async function assetUpload(req, res) {
     console.error("asset upload insert error:", e);
     res.status(500).json({ error: "Could not store upload" });
     return;
+  }
+
+  if (isBanner) {
+    // Drop banners that neither the saved page nor the open editor still points to.
+    const keep = JSON.stringify([].concat(req.body.keep || []).slice(0, 4));
+    await Db().execute({
+      sql: "DELETE FROM hosted_files WHERE user_id = ? AND id LIKE ? AND id != ? AND instr(? || COALESCE((SELECT widgets FROM users WHERE id = ?), ''), id) = 0",
+      args: [uid, `u${uid}-project_banner-%`, id, keep, uid],
+    }).catch((e) => console.error("banner prune error:", e));
+    // keep is client input, so also cap the count: 4 saved + 4 in the editor + this one.
+    await Db().execute({
+      sql: "DELETE FROM hosted_files WHERE user_id = ? AND id LIKE ? AND id NOT IN (SELECT id FROM hosted_files WHERE user_id = ? AND id LIKE ? ORDER BY rowid DESC LIMIT 9)",
+      args: [uid, `u${uid}-project_banner-%`, uid, `u${uid}-project_banner-%`],
+    }).catch((e) => console.error("banner cap error:", e));
   }
 
   const appUrl = process.env.APP_URL || "https://sire.lol";
@@ -507,6 +528,19 @@ async function hostDelete(req, res) {
   res.status(200).json({ ok: true });
 }
 
+const INLINE_TYPES = /^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/[\w.+-]+|audio\/[\w.+-]+|font\/[\w-]+|text\/plain|application\/pdf)$/i;
+
+function SetFileSafety(res, row) {
+  const Type = String(row.content_type || "application/octet-stream");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  // The sandbox breaks the built-in PDF viewer, which does not run page scripts on this origin.
+  if (Type !== "application/pdf") res.setHeader("Content-Security-Policy", "sandbox");
+  const Inline = INLINE_TYPES.test(Type);
+  if (Inline && row.kind !== "file") return;
+  const Name = String(row.filename || "file").replace(/[^\w.\- ]/g, "_");
+  res.setHeader("Content-Disposition", `${Inline ? "inline" : "attachment"}; filename="${Name}"`);
+}
+
 async function hostServe(req, res) {
   const code = String(req.params?.code || req.query?.code || "").trim().split("?")[0].split("/")[0];
   const viaPath = String(req.path || "").startsWith("/f/");
@@ -525,9 +559,7 @@ async function hostServe(req, res) {
     .setHeader("Content-Length", buffer.byteLength)
     .setHeader("Cache-Control", "public, max-age=31536000, immutable")
     .setHeader("Access-Control-Allow-Origin", "*");
-  if (row.kind === "file") {
-    res.setHeader("Content-Disposition", `inline; filename="${String(row.filename || "file")}"`);
-  }
+  SetFileSafety(res, row);
   res.send(buffer);
 
   try {
@@ -561,9 +593,7 @@ async function assetServe(req, res) {
     .setHeader("Content-Length", buffer.byteLength)
     .setHeader("Cache-Control", "public, max-age=31536000, immutable")
     .setHeader("Access-Control-Allow-Origin", "*");
-  if (row.kind === "file") {
-    res.setHeader("Content-Disposition", `inline; filename="${String(row.filename || "file")}"`);
-  }
+  SetFileSafety(res, row);
   res.send(buffer);
   try {
     await Db().execute({ sql: "UPDATE hosted_files SET views = ? WHERE id = ?", args: [Number(row.views || 0) + 1, row.id] });
@@ -588,11 +618,13 @@ async function ogLoadFont() {
 
 async function ogAvatarDataUrl(url) {
   try {
+    const Own = new URL(process.env.APP_URL || "https://sire.lol").hostname;
+    if (![Own, "sire.lol", "www.sire.lol", "cdn.discordapp.com", "lh3.googleusercontent.com"].includes(new URL(url).hostname)) return null;
     const Ctrl = new AbortController();
     const Timer = setTimeout(() => Ctrl.abort(), 8000);
     let res;
     try {
-      res = await fetch(url, { signal: Ctrl.signal });
+      res = await fetch(url, { signal: Ctrl.signal, redirect: "error" });
     } finally {
       clearTimeout(Timer);
     }
@@ -616,6 +648,10 @@ async function ogImage(req, res) {
 
   let user = await One("SELECT id, username, display_name, avatar_url, background_color FROM users WHERE username = ? LIMIT 1", [username]);
   if (!user) user = await One("SELECT id, username, display_name, avatar_url, background_color FROM users WHERE alias = ? LIMIT 1", [username]);
+  if (user) {
+    const flags = await One("SELECT suspended, hidden FROM users WHERE id = ?", [user.id]);
+    if (Number(flags?.suspended || 0) === 1 || Number(flags?.hidden || 0) === 1) user = null;
+  }
   if (!user) {
     res.status(404).json({ error: "not found" });
     return;
@@ -751,6 +787,11 @@ export default async function handler(req, res) {
     if (action === "hostList") return hostList(req, res);
     if (action === "serveMedia" || action === "serveFile" || req.params?.code) return hostServe(req, res);
     if (action === "asset") return assetServe(req, res);
+    // These call outside services for anyone, so each address gets a budget.
+    if (["track", "lastfm", "roblox"].includes(action) && (await Hit(Db(), `look:${ClientIp(req)}`, 1)) > 120) {
+      res.status(429).json({ error: "Slow down" });
+      return;
+    }
     if (action === "track") return trackInfo(req, res);
     if (action === "lastfm") return lastfmInfo(req, res);
     if (action === "roblox") return robloxInfo(req, res);
@@ -766,6 +807,16 @@ export default async function handler(req, res) {
     }
     res.status(200).json({ user: NormalizeUser(Row) });
     return;
+  }
+
+  // Every write path below, checked once; both token places, so neither can stand in for the other.
+  for (const Token of [getSessionUid(req), unsignToken(req.body?.sessionToken)]) {
+    if (!Token) continue;
+    const Row = await One("SELECT suspended, suspended_reason FROM users WHERE id = ?", [Token]);
+    if (Number(Row?.suspended || 0) === 1) {
+      res.status(403).json({ error: "This account has been suspended", suspended: true, reason: Row.suspended_reason || null });
+      return;
+    }
   }
 
   if (req.method === "DELETE") {
@@ -926,10 +977,27 @@ export default async function handler(req, res) {
           data.desc_lines = null;
         }
       }
-      const premiumField = Object.keys(data).find((k) => PREMIUM_VALUES[k] && PREMIUM_VALUES[k].has(String(data[k])));
+      // Only a change is checked, so a value saved earlier can be sent again.
+      const current = (await One("SELECT * FROM users WHERE id = ?", [uid])) || {};
+      const premiumField = Object.keys(data).find((k) => PREMIUM_VALUES[k] && PREMIUM_VALUES[k].has(String(data[k])) && String(data[k]) !== String(current[k]));
       if (premiumField && !(await isPremiumUser(uid))) {
         res.status(403).json({ error: "This is a premium feature." });
         return;
+      }
+      for (const [k, v] of Object.entries(data)) {
+        if (k === "widgets" || v === null) continue;
+        const isJson = k === "desc_lines" || k === "embed_buttons";
+        if (typeof v === "object" && !isJson) { res.status(400).json({ error: `Invalid ${k}` }); return; }
+        const max = TEXT_LIMITS[k] || (isJson ? 4000 : 500);
+        const text = typeof v === "object" ? JSON.stringify(v) : String(v);
+        if (text.length > max && text !== String(current[k])) {
+          res.status(400).json({ error: `${k.replace(/_/g, " ")} is too long (max ${max} characters)` });
+          return;
+        }
+      }
+      for (const k of ["username", "alias"]) {
+        const v = String(data[k] ?? "").trim().toLowerCase();
+        if (RESERVED_NAMES.has(v) && v !== String(current[k] || "").toLowerCase()) { res.status(409).json({ error: "That name is reserved" }); return; }
       }
       if (data.username !== undefined) {
         data.username = String(data.username).trim().toLowerCase();
@@ -1136,7 +1204,7 @@ export default async function handler(req, res) {
     case "template_install": {
       const targetUserId = Number(req.body.targetUserId);
       if (!targetUserId || targetUserId === uid) { res.status(400).json({ error: "Invalid target" }); return; }
-      const exists = await One("SELECT user_id FROM templates WHERE user_id = ? LIMIT 1", [targetUserId]);
+      const exists = await One("SELECT t.user_id FROM templates t JOIN users u ON u.id = t.user_id WHERE t.user_id = ? AND COALESCE(u.suspended, 0) = 0 AND COALESCE(u.hidden, 0) = 0 LIMIT 1", [targetUserId]);
       if (!exists) { res.status(404).json({ error: "Template not found" }); return; }
       await Db().execute({ sql: "INSERT OR IGNORE INTO template_installs (user_id, template_user_id) VALUES (?, ?)", args: [uid, targetUserId] });
       const Assets = await All("SELECT type, url FROM assets WHERE user_id = ?", [targetUserId]);
@@ -1150,7 +1218,7 @@ export default async function handler(req, res) {
     case "template_favorite": {
       const targetUserId = Number(req.body.targetUserId);
       if (!targetUserId || targetUserId === uid) { res.status(400).json({ error: "Invalid target" }); return; }
-      const exists = await One("SELECT user_id FROM templates WHERE user_id = ? LIMIT 1", [targetUserId]);
+      const exists = await One("SELECT t.user_id FROM templates t JOIN users u ON u.id = t.user_id WHERE t.user_id = ? AND COALESCE(u.suspended, 0) = 0 AND COALESCE(u.hidden, 0) = 0 LIMIT 1", [targetUserId]);
       if (!exists) { res.status(404).json({ error: "Template not found" }); return; }
       await Db().execute({ sql: "INSERT OR IGNORE INTO template_favorites (user_id, template_user_id) VALUES (?, ?)", args: [uid, targetUserId] });
       res.status(200).json({ ok: true });
@@ -1173,11 +1241,7 @@ export default async function handler(req, res) {
 
     case "delete_account": {
       try {
-        for (const table of ["badges", "links", "page_views", "templates", "assets", "hosted_files", "template_installs", "template_favorites"]) {
-          try {
-            await Db().execute({ sql: `DELETE FROM ${table} WHERE user_id = ?`, args: [uid] });
-          } catch {}
-        }
+        await PurgeRows(uid);
         await Db().execute({ sql: "DELETE FROM users WHERE id = ?", args: [uid] });
       } catch (e) {
         console.error("me delete_account error:", e);
@@ -1194,11 +1258,7 @@ export default async function handler(req, res) {
       const targetUid = Number(req.body.targetUid);
       if (!targetUid) { res.status(400).json({ error: "Missing targetUid" }); return; }
       if (targetUid === 1) { res.status(403).json({ error: "That account cannot be deleted" }); return; }
-      for (const table of [...ADMIN_DELETE_TABLES, "assets", "hosted_files", "template_favorites"]) {
-        try {
-          await Db().execute({ sql: `DELETE FROM ${table} WHERE user_id = ?`, args: [targetUid] });
-        } catch {}
-      }
+      await PurgeRows(targetUid);
       try {
         await Db().execute({ sql: "DELETE FROM users WHERE id = ?", args: [targetUid] });
       } catch (e) {

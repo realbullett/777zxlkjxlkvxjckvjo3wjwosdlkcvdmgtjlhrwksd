@@ -5,6 +5,7 @@ import {
   ArrowRight, Check, Copy, ExternalLink, Lock, Megaphone, Share2, Ellipsis,
   Crown, PartyPopper, MessagesSquare, FileText, ShieldCheck, Loader2, Star, TrendingUp,
 } from "lucide-react";
+import { avatarFallback } from "../lib/img";
 
 type MeUser = {
   id: number;
@@ -413,7 +414,7 @@ export default function Welcome() {
                       <div key={t.user_id} className="flex items-center gap-3 rounded-2xl border border-blue-500/25 bg-blue-600/[0.07] px-4 py-3.5">
                         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/10">
                           {t.avatar_url ? (
-                            <img src={String(t.avatar_url)} alt="" className="h-full w-full object-cover" />
+                            <img src={String(t.avatar_url)} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-sm font-bold text-white/40">
                               {(String(t.alias || t.username))[0].toUpperCase()}
@@ -448,7 +449,7 @@ export default function Welcome() {
                       <div key={t.user_id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
                         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/10">
                           {t.avatar_url ? (
-                            <img src={String(t.avatar_url)} alt="" className="h-full w-full object-cover" />
+                            <img src={String(t.avatar_url)} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-xs font-bold text-white/40">
                               {(String(t.alias || t.username))[0].toUpperCase()}

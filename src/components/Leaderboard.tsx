@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Crown, Eye, Trophy, X } from "lucide-react";
+import { avatarFallback } from "../lib/img";
 
 type Entry = {
   rank: number;
@@ -111,7 +112,7 @@ export default function Leaderboard({ open, onClose }: { open: boolean; onClose:
                           <div className="relative mb-1.5">
                             <div className={`w-12 h-12 rounded-full overflow-hidden bg-white/[0.06] ring-2 ${p.ring}`}>
                               {entry.avatar_url ? (
-                                <img src={entry.avatar_url} alt="" className="w-full h-full object-cover" />
+                                <img src={entry.avatar_url} alt="" className="w-full h-full object-cover" onError={avatarFallback} />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-sm font-black text-white/20">
                                   {entry.username.charAt(0).toUpperCase()}
@@ -147,7 +148,7 @@ export default function Leaderboard({ open, onClose }: { open: boolean; onClose:
                         </span>
                         <div className="w-8 h-8 rounded-full bg-white/[0.06] overflow-hidden flex-shrink-0 border border-white/[0.06]">
                           {e.avatar_url ? (
-                            <img src={e.avatar_url} alt="" className="w-full h-full object-cover" />
+                            <img src={e.avatar_url} alt="" className="w-full h-full object-cover" onError={avatarFallback} />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-xs text-white/20 font-bold">
                               {e.username.charAt(0).toUpperCase()}

@@ -148,7 +148,7 @@ export function normalizeWidgets(raw: unknown): WidgetsConfig {
     if (!clock) return emptyWidgets();
     return {
       pages: 2,
-      about: { title: "About me", description: "", clock, tags: [], discordServer: null, lastfm: null, roblox: null, side: [] },
+      about: { title: "About me", description: "", clock: safeClock(clock), tags: [], discordServer: null, lastfm: null, roblox: null, side: [] },
       song: null,
       projects: null,
     };
@@ -179,7 +179,7 @@ export function normalizeWidgets(raw: unknown): WidgetsConfig {
     about: pages >= 2 ? {
       title: String(a?.title || "About me"),
       description: String(a?.description || ""),
-      clock: clock ? { ...clock } : null,
+      clock: clock ? safeClock(clock) : null,
       tags,
       discordServer: inviteCode ? { inviteCode } : null,
       lastfm: lastfmUser ? { username: lastfmUser } : null,
@@ -242,6 +242,16 @@ export const browserTimeZone = (): string => {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {
     return "UTC";
+  }
+};
+
+// Intl throws on an unknown zone, which would blank the whole profile
+const safeClock = (clock: ClockWidgetConfig): ClockWidgetConfig => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: clock.timeZone });
+    return { ...clock };
+  } catch {
+    return { ...clock, timeZone: "UTC" };
   }
 };
 

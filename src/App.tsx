@@ -13,6 +13,7 @@ import { Comparison } from "./components/Comparison";
 import { FAQ } from "./components/FAQ";
 import { Background } from "./components/Background";
 import SEO from "./components/SEO";
+import { avatarFallback } from "./lib/img";
 
 export default function App() {
   const { scrollYProgress } = useScroll();
@@ -166,6 +167,7 @@ export default function App() {
                     <img
                       key={i}
                       src={url}
+                      onError={avatarFallback}
                       className="w-16 h-16 rounded-full border-2 border-blue-500/20 flex-shrink-0 mr-6"
                     />
                   ))}

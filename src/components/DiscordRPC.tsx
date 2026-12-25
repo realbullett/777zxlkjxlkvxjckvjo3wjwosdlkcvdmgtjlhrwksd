@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { avatarFallback } from "../lib/img";
 
 type PresenceRow = {
   discord_id: string;
@@ -83,7 +84,7 @@ export default function DiscordRPC({ discordId, wide = false }: { discordId: str
     <div className="mx-auto w-fit max-w-full">
       <div className="flex items-center gap-3 rounded-[22px] bg-black/45 border border-white/10 px-4 py-2.5 backdrop-blur-md">
         <div className="relative flex-shrink-0">
-          <img src={avatarUrl} alt={data.username || ""} className="h-14 w-14 rounded-full" />
+          <img src={avatarUrl} alt={data.username || ""} className="h-14 w-14 rounded-full" onError={avatarFallback} />
           {decoUrl && <img src={decoUrl} alt="" className="pointer-events-none absolute inset-0 h-14 w-14" draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />}
           <span
             className="absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-[#17130f]"
@@ -110,7 +111,7 @@ export default function DiscordRPC({ discordId, wide = false }: { discordId: str
           <div className="flex items-center gap-1.5 mt-px min-w-0">
             {emoji && (
               emoji.id
-                ? <img src={`https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? "gif" : "png"}`} alt={emoji.name || ""} className="h-3.5 w-3.5 shrink-0" />
+                ? <img key={emoji.id} src={`https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? "gif" : "png"}`} alt={emoji.name || ""} className="h-3.5 w-3.5 shrink-0" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                 : <span className="shrink-0 text-xs">{emoji.name || ""}</span>
             )}
             <span className="truncate text-[13px] text-white/50">{textStatus || activity || "currently doing nothing"}</span>

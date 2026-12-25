@@ -25,6 +25,10 @@ export default function AuthPage() {
   const [otpTimer, setOtpTimer] = useState(0);
   const [resending, setResending] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [captchaBlocked, setCaptchaBlocked] = useState(false);
+  useEffect(() => {
+    if (/^[a-zA-Z0-9_]{1,20}$/.test(urlUsername)) document.cookie = `sl_claim=${urlUsername}; Path=/; Max-Age=600; SameSite=Lax`;
+  }, [urlUsername]);
   const oauthLocked = !!TurnstileSiteKey && !turnstileToken;
   const turnstileWidgetId = useRef<string | null>(null);
 
@@ -54,6 +58,7 @@ export default function AuthPage() {
       s.async = true;
       s.defer = true;
       s.onload = doRender;
+      s.onerror = () => { s.remove(); setCaptchaBlocked(true); };
       document.body.appendChild(s);
     } else doRender();
     return () => { dead = true; };
@@ -77,7 +82,7 @@ export default function AuthPage() {
       });
       const d = await r.json();
       if (!r.ok) { setError(d.error || "Failed to resend"); setResending(false); return; }
-      setOtpTimer(30);
+      setOtpTimer(60);
     } catch { setError("Failed to resend"); }
     setResending(false);
   };
@@ -88,6 +93,8 @@ export default function AuthPage() {
     const uid = params.get("uid");
     const token = params.get("token");
     if (params.get("suspended") === "1") { setError("This account has been suspended."); }
+    // the sign-in tab, because the closed sign-up tab hides errors
+    if (params.get("oauth_retry") === "1") { setIsSignUp(false); setError("Sign-in expired, try again."); }
     if (params.get("discord_success") === "true" || params.get("google_success") === "true") {
       if (uid && token) { navigate(`/dashboard?uid=${uid}&token=${encodeURIComponent(token)}`, { replace: true }); return; }
     }
@@ -219,7 +226,7 @@ export default function AuthPage() {
                   }
                   setPendingEmail(email);
                   setStep("otp");
-                  setOtpTimer(30);
+                  setOtpTimer(60);
                   setLoading(false);
                 } catch { setError("Something went wrong"); setLoading(false); }
               } else {
@@ -236,7 +243,7 @@ export default function AuthPage() {
                   if (d.needsOtp) {
                     setPendingEmail(d.email);
                     setStep("otp");
-                    setOtpTimer(30);
+                    setOtpTimer(60);
                     setLoading(false);
                     return;
                   }
@@ -415,7 +422,7 @@ export default function AuthPage() {
               continue with google
             </a>
             {oauthLocked && (
-              <p className="text-center text-[11px] text-white/30 mt-3">solve the captcha above to continue</p>
+              <p className="text-center text-[11px] text-white/30 mt-3">{captchaBlocked ? "the captcha was blocked. turn off your ad blocker and reload" : "solve the captcha above to continue"}</p>
             )}
 
             <p className="text-center text-xs text-white/20 mt-6">

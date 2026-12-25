@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
+import { avatarFallback } from "../lib/img";
 
 interface Entry {
   username: string;
@@ -43,7 +44,7 @@ const Card = ({ E, Active, Dimmed, onEnter, onLeave }: { key?: any; E: Entry; Ac
       <div className="relative flex h-full flex-col items-center px-4 pt-4 text-center">
         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/25 bg-white/10">
           {E.avatar_url ? (
-            <img src={String(E.avatar_url)} alt="" className="h-full w-full object-cover" />
+            <img src={String(E.avatar_url)} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs font-bold text-white/50">
               {(E.alias || E.username)[0].toUpperCase()}

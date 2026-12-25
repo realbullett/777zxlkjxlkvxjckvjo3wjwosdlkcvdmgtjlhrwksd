@@ -65,6 +65,7 @@ export default function VerificationGate({ Username, OnVerified }: { Username?: 
       s.async = true;
       s.defer = true;
       s.onload = doRender;
+      s.onerror = () => { s.remove(); SetStatus("failed"); SetErr("the human check was blocked, turn off your ad blocker and reload"); };
       document.body.appendChild(s);
     } else doRender();
     return () => { dead = true; };
