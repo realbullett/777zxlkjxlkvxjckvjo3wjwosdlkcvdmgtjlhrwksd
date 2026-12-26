@@ -94,7 +94,7 @@ const glyphs = (): Frame => {
   return (ctx, s) => {
     if (s.on && Math.hypot(s.x - lx, s.y - ly) > 18) {
       lx = s.x; ly = s.y;
-      drops.push({ x: s.x, y: s.y + 10, c: "01<>/{}*+"[Math.floor(Math.random() * 10)], life: 1 });
+      drops.push({ x: s.x, y: s.y + 10, c: "01<>/{}*+#"[Math.floor(Math.random() * 10)], life: 1 });
     }
     ctx.font = "bold 13px monospace";
     ctx.textAlign = "center";
@@ -126,7 +126,10 @@ const ripple = (): Frame => {
 
 export const CURSORS: Record<string, () => Frame> = { comet, ribbon, orbit, halo, web, glyphs, ripple };
 
-export default function CursorExtra({ type, Bounded }: { type: string; Bounded?: boolean }) {
+// A pointer that moves by itself, for the picker previews.
+export const demoPoint = (w: number, h: number, now: number) => ({ x: w * (0.5 + 0.36 * Math.cos(now / 420)), y: h * (0.5 + 0.28 * Math.sin(now / 210)) });
+
+export default function CursorExtra({ type, Bounded, demo }: { type: string; Bounded?: boolean; demo?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current, ctx = c?.getContext("2d"), make = CURSORS[type];
@@ -146,15 +149,24 @@ export default function CursorExtra({ type, Bounded }: { type: string; Bounded?:
     };
     const press = (e: PointerEvent) => { move(e); s.click = true; };
     const lift = (e: PointerEvent) => { if (e.pointerType === "touch") s.on = false; };
-    window.addEventListener("pointermove", move, { passive: true });
-    window.addEventListener("pointerdown", press, { passive: true });
-    window.addEventListener("pointerup", lift, { passive: true });
-    window.addEventListener("pointercancel", lift, { passive: true });
+    if (!demo) {
+      window.addEventListener("pointermove", move, { passive: true });
+      window.addEventListener("pointerdown", press, { passive: true });
+      window.addEventListener("pointerup", lift, { passive: true });
+      window.addEventListener("pointercancel", lift, { passive: true });
+    }
+    let clicked = 0;
     window.addEventListener("resize", size);
     const frame = make();
     let raf = 0;
     const loop = (now: number) => {
       s.now = now;
+      if (demo) {
+        Object.assign(s, demoPoint(c.width, c.height, now), { on: true });
+        s.trail.push({ x: s.x, y: s.y, t: now });
+        if (s.trail.length > 90) s.trail.shift();
+        if (now - clicked > 1600) { clicked = now; s.click = true; }
+      }
       ctx.clearRect(0, 0, c.width, c.height);
       if (s.on) frame(ctx, s);
       s.click = false;
@@ -169,6 +181,6 @@ export default function CursorExtra({ type, Bounded }: { type: string; Bounded?:
       window.removeEventListener("pointercancel", lift);
       window.removeEventListener("resize", size);
     };
-  }, [type, Bounded]);
+  }, [type, Bounded, demo]);
   return <canvas ref={ref} className={Bounded ? "absolute inset-0 h-full w-full pointer-events-none z-[2]" : "fixed inset-0 pointer-events-none z-[9999]"} />;
 }

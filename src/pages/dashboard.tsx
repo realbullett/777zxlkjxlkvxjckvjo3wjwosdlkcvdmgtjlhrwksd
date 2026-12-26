@@ -429,7 +429,7 @@ return (
                 <RouterLink to="/privacy" className="text-white/55 hover:text-white/70 transition-colors">Privacy</RouterLink>
                 <RouterLink to="/terms" className="text-white/55 hover:text-white/70 transition-colors">Terms</RouterLink>
                 <a
-                  href="https://discord.gg/npN6H47KEn"
+                  href="https://discord.gg/Ve5wsrfMhX"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-white/55 hover:text-white/70 transition-colors"
@@ -1269,6 +1269,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [monochromeBadges, setMonochromeBadges] = useState(user?.monochrome_badges || false);
   const [panelMouseFollow, setPanelMouseFollow] = useState(user?.panel_mouse_follow || false);
   const [cursorEffect, setCursorEffect] = useState(user?.cursor_effect || "none");
+  const [cursorPeek, setCursorPeek] = useState<string | null>(null); // last tapped, may be a locked one
   const [avatarShape, setAvatarShape] = useState(user?.avatar_shape || "circle");
   const [avatarSize, setAvatarSize] = useState(user?.avatar_size || 96);
   const [avatarOffsetX, setAvatarOffsetX] = useState(user?.avatar_offset_x || 0);
@@ -1997,7 +1998,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                   Hide my discord avatar decoration
                 </label>
                 <ol className="text-xs text-white/55 space-y-1 list-decimal list-inside">
-                  <li>Join our <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300">Discord server</a> (the sire bot can only see members who are in the server).</li>
+                  <li>Join our <a href="https://discord.gg/Ve5wsrfMhX" target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300">Discord server</a> (the sire bot can only see members who are in the server).</li>
                   <li>Run <span className="text-white/70 font-mono">/link</span> in the server to get the linked role.</li>
                   <li>Turn on the toggle above and save changes. Your status, custom status and activity show on your page within ~15 seconds.</li>
                 </ol>
@@ -2486,22 +2487,27 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
             {panelMouseFollow ? "on" : "off"}
           </button>
         </div>
-        <div className="flex items-center justify-between mt-4">
-          <div>
-            <p className="text-sm text-white/80">Cursor Effect</p>
-            <p className="text-xs text-white/55">Effects that follow your cursor</p>
+        <div className="mt-4">
+          <p className="text-sm text-white/80">Cursor Effect</p>
+          <p className="text-xs text-white/55">Effects that follow your cursor</p>
+          <div aria-hidden="true" className="relative mt-2 h-24 overflow-hidden rounded-lg border border-white/10 bg-black/40">
+            {(cursorPeek ?? cursorEffect) === "none"
+              ? <span className="flex h-full items-center justify-center text-xs text-white/55">no effect</span>
+              : <div key={cursorPeek ?? cursorEffect} className="absolute inset-0"><CursorEffect type={cursorPeek ?? cursorEffect} Bounded demo /></div>}
           </div>
-          <div className="flex flex-wrap justify-end gap-1">
+          <div className="mt-2 flex flex-wrap gap-1">
             {["none", "spark", "star", "comet", "ribbon", "orbit", "halo", "web", "glyphs", "ripple"].map((e) => (
               <button
                 key={e}
                 onClick={async () => {
+                  setCursorPeek(e);
                   if (!user) return;
                   if (["ribbon", "orbit", "halo", "web", "glyphs", "ripple"].includes(e) && !myBadges.includes("premium")) { showSaved("that's a premium effect", false); return; }
                   setCursorEffect(e);
                   await apiCall("update", { data: { cursor_effect: e } });
                   showSaved(`cursor: ${e}`);
                 }}
+                aria-pressed={cursorEffect === e}
                 className={`text-xs px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer ${
                   cursorEffect === e
                     ? "bg-blue-600/20 border-blue-500/40 text-blue-300"
@@ -5305,6 +5311,34 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
   );
 }
 
+function ImageUpload({ slot, onUrl }: { slot: "seo_image" | "seo_favicon"; onUrl: (url: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <label className="mt-2 inline-block cursor-pointer rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-white/80 focus-within:border-blue-500/40">
+      {busy ? "uploading..." : "upload image"}
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        className="sr-only"
+        disabled={busy}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          if (file.size > 4 * 1024 * 1024) { alert("File too large (max 4MB)."); return; }
+          setBusy(true);
+          try {
+            onUrl(`${await sendAsset(slot, file)}?t=${Date.now()}`);
+          } catch (err) {
+            alert(err instanceof Error ? err.message : "upload failed");
+          }
+          setBusy(false);
+        }}
+      />
+    </label>
+  );
+}
+
 function Visibility({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u: User) => void }) {
   const [seoTitle, setSeoTitle] = useState(user?.seo_title || "");
   const [seoDescription, setSeoDescription] = useState(user?.seo_description || "");
@@ -5364,13 +5398,14 @@ function Visibility({ user, onUpdateUser }: { user: User | null; onUpdateUser?: 
 
         <div>
           <p className="text-sm font-semibold text-white/80 mb-1">SEO Image URL</p>
-          <p className="text-xs text-white/55 mb-3">The large image shown below the link embed. Paste any image URL.</p>
+          <p className="text-xs text-white/55 mb-3">The large image shown below the link embed. Upload one (it never expires) or paste a URL, then save.</p>
           <input
             value={seoImage}
             onChange={(e) => setSeoImage(e.target.value)}
             placeholder="https://example.com/image.png"
             className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 focus:border-blue-500/30 transition-colors"
           />
+          <ImageUpload slot="seo_image" onUrl={setSeoImage} />
           {seoImage && (
             <div className="mt-3 rounded-xl overflow-hidden border border-white/[0.06]">
               <img src={seoImage} alt="" className="w-full max-h-48 object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
@@ -5387,6 +5422,7 @@ function Visibility({ user, onUpdateUser }: { user: User | null; onUpdateUser?: 
             placeholder="https://example.com/favicon.png"
             className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 focus:border-blue-500/30 transition-colors"
           />
+          <ImageUpload slot="seo_favicon" onUrl={setSeoFavicon} />
           {seoFavicon && (
             <div className="mt-3 flex items-center gap-3 rounded-xl bg-white/[0.02] border border-white/[0.06] px-4 py-3">
               <img src={seoFavicon} alt="" className="h-8 w-8 rounded object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
@@ -5531,7 +5567,7 @@ function Premium({ user }: { user: User | null }) {
               </div>
               <p className="relative font-semibold text-lg">you're on the free plan</p>
               <p className="relative text-sm text-white/50 max-w-sm">premium unlocks 4 widget pages, exclusive effects, the premium badge, and more.</p>
-              <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noopener noreferrer" className={`relative mt-2 ${buttonClass()}`}>Ask about Premium on Discord</a>
+              <a href="https://discord.gg/Ve5wsrfMhX" target="_blank" rel="noopener noreferrer" className={`relative mt-2 ${buttonClass()}`}>Ask about Premium on Discord</a>
             </>
           )}
         </div>

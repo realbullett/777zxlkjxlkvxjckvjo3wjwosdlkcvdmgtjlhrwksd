@@ -61,7 +61,7 @@ const TEMPLATE_FIELDS = new Set([
   "tags",
 ]);
 
-const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "banner", "custom_font", "click_sound", "project_banner"]);
+const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "banner", "custom_font", "click_sound", "project_banner", "seo_image", "seo_favicon"]);
 const BADGES = new Set(["og", "premium", "verified", "booster", "staff", "bug", "corrupt", "owner", "halloween", "gold", "silver", "bronze", "mostliked"]);
 const HALLOWEEN_END_MS = Date.parse("2026-11-02T00:00:00Z");
 const OG_MAX = 100;
@@ -86,6 +86,7 @@ const HOST_MAX_BYTES = 10 * 1024 * 1024;
 const UPLOAD_CHUNK_CHARS = 2000000;
 const AssetCap = (t, premium) => {
   if (t === "click_sound" || t === "project_banner") return 5 * 1024 * 1024;
+  if (t === "seo_image" || t === "seo_favicon") return 4 * 1024 * 1024;
   if (t === "video_background" || String(t || "").startsWith("audio")) return premium ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
   return 10 * 1024 * 1024;
 };
@@ -421,6 +422,7 @@ async function assetUpload(req, res) {
   if (!contentType) { res.status(400).json({ error: "Unsupported file type. Images, videos, audio and fonts only." }); return; }
   const isBanner = assetType === "project_banner";
   if (isBanner && !contentType.startsWith("image/")) { res.status(400).json({ error: "Project banners have to be an image." }); return; }
+  if (assetType.startsWith("seo_") && !/^image\/(png|jpeg|gif|webp)$/.test(contentType)) { res.status(400).json({ error: "Use a PNG, JPG, GIF or WebP image." }); return; }
   const premium = await isPremiumUser(uid);
   const Cap = AssetCap(assetType, premium);
 

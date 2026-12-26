@@ -4,7 +4,7 @@ import { Menu, X } from "lucide-react";
 import Logo from "./Logo";
 import { buttonClass } from "./ui";
 
-const DISCORD = "https://discord.gg/npN6H47KEn";
+const DISCORD = "https://discord.gg/Ve5wsrfMhX";
 const item = "inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-[var(--sl-text-2)] transition-colors hover:text-white";
 
 export const Navbar = () => {

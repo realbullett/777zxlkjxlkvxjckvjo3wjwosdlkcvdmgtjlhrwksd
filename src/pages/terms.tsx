@@ -65,8 +65,8 @@ export default function TermsPage() {
             <section>
               <h2 className="text-base font-semibold text-white mb-3">Contact</h2>
               <p>For questions about these terms, please reach out on our Discord server.</p>
-              <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-blue-400 hover:text-blue-300 transition-colors">
-                discord.gg/npN6H47KEn
+              <a href="https://discord.gg/Ve5wsrfMhX" target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-blue-400 hover:text-blue-300 transition-colors">
+                discord.gg/Ve5wsrfMhX
               </a>
             </section>
           </div>

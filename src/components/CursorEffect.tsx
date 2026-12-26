@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import CursorExtra, { CURSORS } from "./CursorExtra";
+import CursorExtra, { CURSORS, demoPoint } from "./CursorExtra";
 
 type Particle = {
   x: number;
@@ -12,11 +12,11 @@ type Particle = {
   hue: number;
 };
 
-export function CursorEffect(props: { type: string; Bounded?: boolean }) {
+export function CursorEffect(props: { type: string; Bounded?: boolean; demo?: boolean }) {
   return CURSORS[props.type] ? <CursorExtra {...props} /> : <Particles {...props} />;
 }
 
-function Particles({ type, Bounded }: { type: string; Bounded?: boolean }) {
+function Particles({ type, Bounded, demo }: { type: string; Bounded?: boolean; demo?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const mouseRef = useRef({ x: -1000, y: -1000 });
@@ -97,9 +97,14 @@ function Particles({ type, Bounded }: { type: string; Bounded?: boolean }) {
         });
       }
     };
-    window.addEventListener("pointermove", onMove);
+    if (!demo) window.addEventListener("pointermove", onMove);
 
     const animate = () => {
+      if (demo) {
+        const R = canvas.getBoundingClientRect();
+        const p = demoPoint(R.width, R.height, performance.now());
+        onMove({ clientX: R.left + p.x, clientY: R.top + p.y } as PointerEvent);
+      }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const ps = particlesRef.current;
       for (let i = ps.length - 1; i >= 0; i--) {
@@ -181,7 +186,7 @@ function Particles({ type, Bounded }: { type: string; Bounded?: boolean }) {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
     };
-  }, [type, Bounded]);
+  }, [type, Bounded, demo]);
 
   return (
     <canvas

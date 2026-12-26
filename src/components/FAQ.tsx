@@ -23,6 +23,10 @@ const faqs = [
     a: "You get full control over your page layout, colors, fonts, and links through our dashboard."
   },
   {
+    q: "How do I buy Premium?",
+    a: <>Join our <a href="https://discord.gg/Ve5wsrfMhX" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300">Discord</a> and create a ticket.</>
+  },
+  {
     q: "Is there a mobile app?",
     a: "Not yet. sire.lol works in any mobile browser."
   }

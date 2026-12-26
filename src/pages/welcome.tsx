@@ -525,7 +525,7 @@ export default function Welcome() {
 
                 <p className="mt-8 text-xl font-semibold">Support</p>
                 <div className="mt-3 flex flex-wrap gap-2.5">
-                  <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition hover:border-white/25">
+                  <a href="https://discord.gg/Ve5wsrfMhX" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition hover:border-white/25">
                     <MessagesSquare size={14} /> Discord Server
                   </a>
                   <button onClick={() => window.open("/terms", "_blank")} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition hover:border-white/25">
