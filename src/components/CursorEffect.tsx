@@ -41,12 +41,13 @@ function Particles({ type, Bounded }: { type: string; Bounded?: boolean }) {
     };
     resize();
     window.addEventListener("resize", resize);
+    let watcher: ResizeObserver | null = null;
     if (Bounded && canvas.parentElement && typeof ResizeObserver !== "undefined") {
-      const RO = new ResizeObserver(resize);
-      RO.observe(canvas.parentElement);
+      watcher = new ResizeObserver(resize);
+      watcher.observe(canvas.parentElement);
     }
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       let mx = ev.clientX;
       let my = ev.clientY;
       if (Bounded) {
@@ -96,7 +97,7 @@ function Particles({ type, Bounded }: { type: string; Bounded?: boolean }) {
         });
       }
     };
-    window.addEventListener("mousemove", onMove);
+    window.addEventListener("pointermove", onMove);
 
     const animate = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -176,8 +177,9 @@ function Particles({ type, Bounded }: { type: string; Bounded?: boolean }) {
 
     return () => {
       cancelAnimationFrame(rafRef.current);
+      watcher?.disconnect();
       window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("pointermove", onMove);
     };
   }, [type, Bounded]);
 

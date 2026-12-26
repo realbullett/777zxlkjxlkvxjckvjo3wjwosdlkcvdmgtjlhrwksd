@@ -3,7 +3,10 @@ import { useMemo, useRef, useEffect } from "react";
 export function accentColor(alpha: number, el?: Element) {
   if (typeof window === "undefined") return `rgba(96, 165, 250, ${alpha})`;
   const v = getComputedStyle(el || document.documentElement).getPropertyValue("--bg-effect-color").trim();
-  const m = v.match(/[\d.]+/g);
+  // the colour picker saves "#rrggbb"
+  const hex = v.match(/^#([\da-f]{6})/i);
+  const n = hex ? parseInt(hex[1], 16) : 0;
+  const m = hex ? [n >> 16, (n >> 8) & 255, n & 255] : v.match(/[\d.]+/g);
   if (m && m.length >= 3) return `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${alpha})`;
   return `rgba(96, 165, 250, ${alpha})`;
 }
@@ -314,7 +317,10 @@ export function MatrixEffect() {
     };
     draw();
 
-    const ro = new ResizeObserver(resize);
+    const ro = new ResizeObserver(() => {
+      resize();
+      while (cols.length < Math.ceil(canvas.width / spacing)) cols.push({ y: 0, speed: 0.5 + Math.random() * 1.5, active: false });
+    });
     ro.observe(parent);
     return () => { running = false; ro.disconnect(); };
   }, []);
@@ -465,7 +471,11 @@ export function StarsEffect() {
       requestAnimationFrame(draw);
     };
     draw();
-    const ro = new ResizeObserver(resize);
+    const ro = new ResizeObserver(() => {
+      const w = canvas.width, h = canvas.height;
+      resize();
+      for (const star of stars) { star.x *= canvas.width / (w || 1); star.y *= canvas.height / (h || 1); }
+    });
     ro.observe(parent);
     return () => { running = false; ro.disconnect(); };
   }, []);

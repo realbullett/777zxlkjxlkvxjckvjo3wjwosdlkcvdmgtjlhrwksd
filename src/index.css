@@ -270,7 +270,6 @@
   .fog-layer {
     position: absolute;
     inset: -20%;
-    filter: blur(60px);
     mix-blend-mode: screen;
     opacity: 0.5;
   }

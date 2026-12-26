@@ -90,7 +90,7 @@ const dropItem: Variants = {
 
 const PREMIUM_DISPLAY_EFFECTS = new Set(["glitch", "neon", "gradient-flow", "shine-sweep"]);
 const PREMIUM_CURSORS = new Set(["ribbon", "orbit", "halo", "web", "glyphs", "ripple"]);
-const PREMIUM_BG_EFFECTS = new Set(["particles", "galaxy", "matrix", "spotlight"]);
+const PREMIUM_BG_EFFECTS = new Set(["particles", "galaxy", "matrix", "spotlight", "bubbles", "hearts", "leaves", "lightning"]);
 
 type User = {
   id: number;
@@ -472,8 +472,9 @@ export default function Biolink() {
   useEffect(() => {
     if (!user || user.bg_effect !== "rain" || !entered) return;
     let timeout: ReturnType<typeof setTimeout>;
+    let audio: AudioContext | null = null; // browsers limit how many can exist, so reuse one
     const thunder = () => {
-      const ctx = new AudioContext();
+      const ctx = (audio ||= new AudioContext());
       const noise = ctx.createBufferSource();
       const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = buf.getChannelData(0);
@@ -491,7 +492,7 @@ export default function Biolink() {
       timeout = setTimeout(thunder, 8000 + Math.random() * 17000);
     };
     timeout = setTimeout(thunder, 5000 + Math.random() * 10000);
-    return () => clearTimeout(timeout);
+    return () => { clearTimeout(timeout); audio?.close(); };
   }, [user, entered]);
 
   useEffect(() => {
@@ -1027,14 +1028,13 @@ export default function Biolink() {
                 </AnimatePresence>
               </div>
               {visibleBadges.length > 0 && (
-                <motion.div variants={dropContainer} className={IsGrid ? "col-start-2 row-start-2" : IsBadgesFirst ? "order-first" : ""} style={{ transform: `translate(${user.badge_offset_x || 0}px, ${user.badge_offset_y || 0}px)` }}>
+                <motion.div variants={dropContainer} className={`max-w-full ${IsGrid ? "col-start-2 row-start-2" : IsBadgesFirst ? "order-first" : ""}`} style={{ transform: `translate(${user.badge_offset_x || 0}px, ${user.badge_offset_y || 0}px)` }}>
                   <div className={`flex items-center ${IsLeft ? "justify-start" : "justify-center"} ${IsGrid ? "mb-0" : "mb-4"}`}>
                     <LayoutGroup>
                       <motion.div
                         layout
                         onMouseLeave={() => setHoveredBadge(null)}
-                        className="flex items-center justify-center gap-2 h-12 rounded-xl bg-white/[0.06] px-4"
-                        style={{ width: `${visibleBadges.length * 36 + (visibleBadges.length - 1) * 8 + 32}px` }}
+                        className="flex w-fit max-w-full flex-wrap items-center justify-center gap-2 min-h-12 py-1.5 rounded-xl bg-white/[0.06] px-3"
                       >
                         {visibleBadges.map((b) => {
                           if (b === "verified") {

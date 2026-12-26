@@ -122,8 +122,8 @@ const warp = (color: (a: number) => string, w: number): Frame => {
 };
 
 // Rings on water: a few on their own, one wherever you click or tap.
-const ripples = (color: (a: number) => string): Frame => {
-  let rings = [0.35, 0.2, 0.05].map((age) => ({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight * 0.8, age }));
+const ripples = (color: (a: number) => string, w: number, h: number): Frame => {
+  let rings = [0.35, 0.2, 0.05].map((age) => ({ x: rand(0, w), y: rand(0, h * 0.8), age }));
   const stroke = color(1);
   return (ctx, W, H, p) => {
     if (p.down) rings.push({ x: p.x, y: p.y, age: 0 });

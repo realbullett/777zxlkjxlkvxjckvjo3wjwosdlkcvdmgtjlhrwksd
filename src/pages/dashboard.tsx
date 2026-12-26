@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useRef } from "react";
+﻿import { Fragment, useEffect, useState, useRef } from "react";
 import { Toggle, buttonClass, Loading } from "../components/ui";
 import SireBackdrop from "../components/SireBackdrop";
 import DashSidebar from "../components/DashSidebar";
@@ -2013,7 +2013,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     </div>
 
     <div className="lg:w-[55%] flex-1 space-y-6">
-      <Preview user={user} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
+      <Preview user={user} displayName={displayName} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
 
       <div className="sl-surface rounded-[20px] p-5 space-y-4">
         <div className="flex items-center justify-between">
@@ -2391,7 +2391,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
             );
           })}
         </div>
-        <div className="mb-4 relative p-4 rounded-xl bg-black/40 border border-white/[0.06] flex items-center justify-center min-h-[120px] overflow-hidden">
+        <div key={bgEffectColor} style={(bgEffectColor ? { "--bg-effect-color": bgEffectColor } : {}) as object} className="mb-4 relative p-4 rounded-xl bg-black/40 border border-white/[0.06] flex items-center justify-center min-h-[120px] overflow-hidden">
           {bgEffect === "rain" && <RainEffect />}
           {bgEffect === "snow" && <SnowEffect />}
           {bgEffect === "aurora" && <AuroraEffect />}
@@ -2839,7 +2839,7 @@ function FontLoadStatus({ url }: { url: string }) {
   return <p className="text-xs text-white/55 mt-1">checking font file…</p>;
 }
 
-function Preview({ user, desc, background, audio, profileAvatar, customCursor, displayEffect, sparkleIntensity, font, customFontUrl, customFontName, fontScope, videoBg, videoAudio, bgEffect, descEffect, descSpeed, descLines, avatarShape, avatarSize, avatarOffsetX, avatarOffsetY, onAvatarOffsetChange, banner, bannerEnabled, entryText, entryFont, entryColor, entryEffect, songPlatform, songId, showUsername, primaryColor, secondaryColor, accentColor, textColor, backgroundColor, iconColor, bgEffectColor, panelMouseFollow, cursorEffect: cursorEffectType, nameOffsetX, nameOffsetY, onNameOffsetChange, badgeOffsetX, badgeOffsetY, onBadgeOffsetChange, descOffsetX, descOffsetY, onDescOffsetChange, songOffsetX, songOffsetY, onSongOffsetChange, rpcOffsetX, rpcOffsetY, onRpcOffsetChange, badges, panelOpacity, panelHidden, glowMode, glowColor, glowColor2, glowSpread, pulseEnabled, pulseColor, pulseSpeed, pulseType, discordId, discordRpcEnabled }: { 
+function Preview({ user, displayName, desc, background, audio, profileAvatar, customCursor, displayEffect, sparkleIntensity, font, customFontUrl, customFontName, fontScope, videoBg, videoAudio, bgEffect, descEffect, descSpeed, descLines, avatarShape, avatarSize, avatarOffsetX, avatarOffsetY, onAvatarOffsetChange, banner, bannerEnabled, entryText, entryFont, entryColor, entryEffect, songPlatform, songId, showUsername, primaryColor, secondaryColor, accentColor, textColor, backgroundColor, iconColor, bgEffectColor, panelMouseFollow, cursorEffect: cursorEffectType, nameOffsetX, nameOffsetY, onNameOffsetChange, badgeOffsetX, badgeOffsetY, onBadgeOffsetChange, descOffsetX, descOffsetY, onDescOffsetChange, songOffsetX, songOffsetY, onSongOffsetChange, rpcOffsetX, rpcOffsetY, onRpcOffsetChange, badges, panelOpacity, panelHidden, glowMode, glowColor, glowColor2, glowSpread, pulseEnabled, pulseColor, pulseSpeed, pulseType, discordId, discordRpcEnabled }: { 
   user: User | null; 
   desc?: string;
   background: string | null; 
@@ -2907,6 +2907,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
   pulseColor?: string;
   pulseSpeed?: number;
   pulseType?: string;
+  displayName?: string;
   discordId?: string | null;
   discordRpcEnabled?: boolean;
 }) {
@@ -3009,6 +3010,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
         ) : (
           <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse at 50% 0%, ${bgEffectColor || "#ffffff"} 0%, transparent 70%)` }} />
         )}
+        <Fragment key={bgEffectColor}>
         {bgEffect === "rain" && <RainEffect />}
         {bgEffect === "snow" && <SnowEffect />}
         {bgEffect === "aurora" && <AuroraEffect />}
@@ -3029,6 +3031,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
         {bgEffect === "hearts" && <HeartsEffect />}
         {bgEffect === "leaves" && <LeavesEffect />}
         {bgEffect === "lightning" && <LightningEffect />}
+        </Fragment>
         {cursorEffectType && cursorEffectType !== "none" && <CursorEffect type={cursorEffectType} Bounded />}
         <div className="absolute inset-0 bg-black/30" />
 
@@ -3164,7 +3167,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
                     className={`inline-block text-2xl font-semibold tracking-tight mb-1 ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}
                     style={{ color: textColor || "#ffffff", fontFamily: ResolveFontFamily(font, !!customFontUrl) }}
                   >
-                    <NameFx effect={displayEffect} text={user?.display_name || user?.username || "Your Name"} count={sparkleIntensity ?? 14} />
+                    <NameFx effect={displayEffect} text={displayName || user?.display_name || user?.username || "Your Name"} count={sparkleIntensity ?? 14} />
                   </p>
                   {showUsername !== false && (
                     <p className="text-xs mb-3" style={{ color: textColor || "#ffffff", opacity: 0.4 }}>@{user?.username || "username"}</p>
@@ -3181,7 +3184,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
                   >
                     <div className="flex items-center justify-center mb-4">
                     <LayoutGroup>
-                      <motion.div layout className="flex items-center justify-center gap-2 h-11 rounded-xl bg-white/[0.06] px-4" style={{ width: `${(badges?.length || 0) * 32 + 20}px` }}>
+                      <motion.div layout className="flex w-fit max-w-full flex-wrap items-center justify-center gap-2 min-h-11 py-1.5 rounded-xl bg-white/[0.06] px-3">
                       {(badges || []).map((b) => {
                         if (b === "verified") {
                           return (
@@ -5291,7 +5294,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
         </div>
       </div>
       <div className="lg:w-[55%] flex-1 space-y-6">
-        <Preview user={user} desc={user?.description || ""} descEffect={(user as any)?.desc_effect || "none"} descSpeed={user?.desc_effect_speed ?? 50} descLines={user?.desc_lines?.length ? user.desc_lines : (user?.description ? [user.description] : [])} background={Bg} audio={AudioAsset} profileAvatar={Avatar} customCursor={Cursor} displayEffect={user?.display_effect ?? "none"} sparkleIntensity={user?.sparkle_intensity ?? 14} font={user?.font ?? "Inter"} customFontUrl={(user as any)?.custom_font_url ?? null} customFontName={(user as any)?.custom_font_name ?? null} fontScope={(user as any)?.custom_font_scope ?? "all"} videoBg={VideoBg} videoAudio={null} bgEffect={(user as any)?.bg_effect ?? "none"} avatarShape={(user as any)?.avatar_shape ?? "circle"} avatarSize={(user as any)?.avatar_size ?? 48} avatarOffsetX={moved.avatar_offset_x ?? (user as any)?.avatar_offset_x ?? 0} avatarOffsetY={moved.avatar_offset_y ?? (user as any)?.avatar_offset_y ?? 0} onAvatarOffsetChange={move("avatar")} banner={Banner} bannerEnabled={user?.banner_enabled ?? true} entryText={user?.entry_text || "click anywhere to enter"} entryFont={user?.entry_font || "Inter"} entryColor={user?.entry_color || "rgba(255,255,255,0.5)"} entryEffect={user?.entry_effect || "none"} songPlatform={(user as any)?.song_platform ?? ""} songId={(user as any)?.song_id ?? ""} showUsername={user?.show_username !== false} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={!!user?.panel_mouse_follow} cursorEffect={user?.cursor_effect || "none"} nameOffsetX={moved.name_offset_x ?? (user as any)?.name_offset_x ?? 0} nameOffsetY={moved.name_offset_y ?? (user as any)?.name_offset_y ?? 0} onNameOffsetChange={move("name")} badgeOffsetX={moved.badge_offset_x ?? (user as any)?.badge_offset_x ?? 0} badgeOffsetY={moved.badge_offset_y ?? (user as any)?.badge_offset_y ?? 0} onBadgeOffsetChange={move("badge")} descOffsetX={moved.desc_offset_x ?? (user as any)?.desc_offset_x ?? 0} descOffsetY={moved.desc_offset_y ?? (user as any)?.desc_offset_y ?? 0} onDescOffsetChange={move("desc")} songOffsetX={moved.song_offset_x ?? (user as any)?.song_offset_x ?? 0} songOffsetY={moved.song_offset_y ?? (user as any)?.song_offset_y ?? 0} onSongOffsetChange={move("song")} rpcOffsetX={moved.rpc_offset_x ?? (user as any)?.rpc_offset_x ?? 0} rpcOffsetY={moved.rpc_offset_y ?? (user as any)?.rpc_offset_y ?? 0} onRpcOffsetChange={move("discord_rpc")} badges={[]} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={null} discordRpcEnabled={false} />
+        <Preview user={user} desc={user?.description || ""} descEffect={(user as any)?.desc_effect || "none"} descSpeed={user?.desc_effect_speed ?? 50} descLines={user?.desc_lines?.length ? user.desc_lines : (user?.description ? [user.description] : [])} background={Bg} audio={AudioAsset} profileAvatar={Avatar} customCursor={Cursor} displayEffect={user?.display_effect ?? "none"} sparkleIntensity={user?.sparkle_intensity ?? 14} font={user?.font ?? "Inter"} customFontUrl={(user as any)?.custom_font_url ?? null} customFontName={(user as any)?.custom_font_name ?? null} fontScope={(user as any)?.custom_font_scope ?? "all"} videoBg={VideoBg} videoAudio={null} bgEffect={(user as any)?.bg_effect ?? "none"} avatarShape={(user as any)?.avatar_shape ?? "circle"} avatarSize={(user as any)?.avatar_size ?? 48} avatarOffsetX={moved.avatar_offset_x ?? (user as any)?.avatar_offset_x ?? 0} avatarOffsetY={moved.avatar_offset_y ?? (user as any)?.avatar_offset_y ?? 0} onAvatarOffsetChange={move("avatar")} banner={Banner} bannerEnabled={user?.banner_enabled ?? true} entryText={user?.entry_text || "click anywhere to enter"} entryFont={user?.entry_font || "Inter"} entryColor={user?.entry_color || "rgba(255,255,255,0.5)"} entryEffect={user?.entry_effect || "none"} songPlatform={(user as any)?.song_platform ?? ""} songId={(user as any)?.song_id ?? ""} showUsername={user?.show_username !== false} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={!!user?.panel_mouse_follow} cursorEffect={user?.cursor_effect || "none"} nameOffsetX={moved.name_offset_x ?? (user as any)?.name_offset_x ?? 0} nameOffsetY={moved.name_offset_y ?? (user as any)?.name_offset_y ?? 0} onNameOffsetChange={move("name")} badgeOffsetX={moved.badge_offset_x ?? (user as any)?.badge_offset_x ?? 0} badgeOffsetY={moved.badge_offset_y ?? (user as any)?.badge_offset_y ?? 0} onBadgeOffsetChange={move("badge")} descOffsetX={moved.desc_offset_x ?? (user as any)?.desc_offset_x ?? 0} descOffsetY={moved.desc_offset_y ?? (user as any)?.desc_offset_y ?? 0} onDescOffsetChange={move("desc")} songOffsetX={moved.song_offset_x ?? (user as any)?.song_offset_x ?? 0} songOffsetY={moved.song_offset_y ?? (user as any)?.song_offset_y ?? 0} onSongOffsetChange={move("song")} rpcOffsetX={moved.discord_rpc_offset_x ?? (user as any)?.discord_rpc_offset_x ?? 0} rpcOffsetY={moved.discord_rpc_offset_y ?? (user as any)?.discord_rpc_offset_y ?? 0} onRpcOffsetChange={move("discord_rpc")} badges={[]} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={null} discordRpcEnabled={false} />
       </div>
     {Toast ? (
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[300] bg-black/85 border border-white/10 text-white/90 text-xs px-4 py-2 rounded-lg shadow-lg">{Toast}</div>
@@ -5603,7 +5606,7 @@ function Premium({ user }: { user: User | null }) {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-white/55 mt-1">premium bg effects: particles, galaxy, matrix, spotlight.</p>
+              <p className="text-xs text-white/55 mt-1">premium bg effects: particles, galaxy, matrix, spotlight, bubbles, hearts, leaves, lightning.</p>
             </div>
             <div className="group relative rounded-2xl overflow-hidden border border-blue-500/20 bg-white/[0.03] p-4 transition hover:border-blue-400/50 ">
               <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/60 to-transparent" />

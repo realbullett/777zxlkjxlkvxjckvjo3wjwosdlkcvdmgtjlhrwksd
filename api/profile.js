@@ -30,6 +30,11 @@ async function EnsureUserColumns(Db) {
   try { await Db.execute("ALTER TABLE users ADD COLUMN panel_pulse_type TEXT NOT NULL DEFAULT 'pulse'"); } catch {}
   try { await Db.execute("ALTER TABLE users ADD COLUMN country TEXT NOT NULL DEFAULT ''"); } catch {}
   try { await Db.execute("ALTER TABLE users ADD COLUMN hide_discord_decoration INTEGER NOT NULL DEFAULT 0"); } catch {}
+  // Runs once: the ALTER only succeeds the first time. Turns off the lightning an old setup step forced on glow users.
+  try {
+    await Db.execute("ALTER TABLE users ADD COLUMN pulse_unforced INTEGER NOT NULL DEFAULT 0");
+    await Db.execute("UPDATE users SET panel_pulse_enabled = 0, panel_pulse_type = 'pulse', panel_pulse_color = '' WHERE panel_pulse_enabled = 1 AND panel_pulse_type = 'lightning' AND panel_pulse_color = '#38bdf8' AND panel_pulse_speed = 50 AND panel_glow_mode != 'none'");
+  } catch {}
 }
 async function EnsureVotes(Db) {
   if (VotesEnsured) return;

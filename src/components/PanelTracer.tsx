@@ -321,7 +321,7 @@ export function PanelTracer({ Type, Color, Speed }: { Type: string | null; Color
     RO.observe(El);
     Measure();
     return () => RO.disconnect();
-  }, []);
+  }, [T]); // "pulse" renders no box, so measure again when the style changes
 
   useEffect(() => {
     if (T === "pulse") {
