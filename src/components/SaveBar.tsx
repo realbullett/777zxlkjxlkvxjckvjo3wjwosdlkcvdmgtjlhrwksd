@@ -7,7 +7,7 @@ export const confirmLeave = () => !unsaved.dirty || window.confirm("Discard chan
 export function SaveBar({ dirty, saving, saved, error, onSave, onDiscard }: { dirty: boolean; saving: boolean; saved: boolean; error: string; onSave: () => void; onDiscard: () => void }) {
   if (!dirty && !saved) return null;
   return (
-    <div role="status" className="sl-glass sticky bottom-3 z-30 mx-auto mt-6 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[20px] px-4 py-3">
+    <div role="status" className="sl-savebar sl-glass sticky bottom-3 z-30 mx-auto mt-6 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[20px] px-4 py-3">
       {dirty ? (
         <>
           <div className="min-w-0">

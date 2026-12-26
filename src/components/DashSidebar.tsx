@@ -76,7 +76,7 @@ function Nav({ rail, group, onDone, ...p }: Props & { rail: boolean; group: stri
                       )}
                     </button>
                     {open ? (
-                      <div className="my-0.5 ml-5 flex flex-col border-l border-[var(--sl-line)] pl-3">
+                      <div className="sl-subs my-0.5 ml-5 flex flex-col border-l border-[var(--sl-line)] pl-3">
                         {subs!.map((s) => {
                           const lit = p.activeSub?.tab === t.id && p.activeSub?.sub === s;
                           return (
@@ -139,7 +139,7 @@ export default function DashSidebar(p: Props) {
   const toggle = () => { localStorage.setItem("sl_rail", rail ? "0" : "1"); setRail(!rail); };
   return (
     <>
-      <aside ref={panel} aria-label="Dashboard" style={shape ? { clipPath: `path("${shape}")` } : undefined} className={`sl-glass before:hidden sticky top-3 z-20 m-3 mr-0 hidden h-[calc(100vh-24px)] shrink-0 flex-col self-start rounded-[24px] py-3 pl-3 md:flex ${rail ? "w-[80px] pr-5" : "w-[276px] pr-10"}`}>
+      <aside ref={panel} aria-label="Dashboard" style={shape ? { clipPath: `path("${shape}")` } : undefined} className={`sl-glass before:hidden sticky top-3 z-20 m-3 mr-0 hidden h-[calc(100vh-24px)] shrink-0 flex-col self-start transition-[width] duration-200 motion-reduce:transition-none rounded-[24px] py-3 pl-3 md:flex ${rail ? "w-[80px] pr-5" : "w-[276px] pr-10"}`}>
         {shape ? (
           <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0" width={box.w} height={box.h} fill="none">
             <path d={shape} stroke="rgba(191,219,254,.6)" strokeWidth={2} />
@@ -153,15 +153,14 @@ export default function DashSidebar(p: Props) {
       <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-haspopup="dialog" className="sl-glass fixed left-3 top-3 z-40 grid h-12 w-12 cursor-pointer place-items-center rounded-2xl md:hidden">
         <Menu size={20} strokeWidth={1.75} />
       </button>
-      <dialog ref={sheet} aria-label="Dashboard menu" onClose={() => setOpen(false)} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }} className="m-0 h-[100dvh] max-h-none w-[min(300px,85vw)] border-r border-[var(--sl-line)] bg-[#0d1322] p-0 text-[var(--sl-text)] backdrop:bg-black/70 md:hidden">
-        {open ? (
+      <dialog ref={sheet} aria-label="Dashboard menu" onClose={() => setOpen(false)} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }} className="sl-drawer m-0 h-[100dvh] max-h-none w-[min(300px,85vw)] border-r border-[var(--sl-line)] bg-[#0d1322] p-0 text-[var(--sl-text)] backdrop:bg-black/70 md:hidden">
+        {/* always rendered so it is still there while the drawer slides out */}
           <div className="flex h-full flex-col p-3">
             <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="absolute right-3 top-3 grid h-11 w-11 cursor-pointer place-items-center rounded-xl">
               <X size={20} strokeWidth={1.75} />
             </button>
             <Nav {...p} rail={false} group="sheet" onDone={() => setOpen(false)} />
           </div>
-        ) : null}
       </dialog>
     </>
   );

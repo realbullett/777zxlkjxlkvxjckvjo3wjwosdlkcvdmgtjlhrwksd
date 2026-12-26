@@ -374,7 +374,7 @@ return (
       )}
       <SireBackdrop quiet />
 
-      <div className="relative flex flex-col min-h-[calc(100vh-1px)]">
+      <div className="sl-dash relative flex flex-col min-h-[calc(100vh-1px)]">
         <div className="relative flex flex-1 min-h-0">
           {apiError && (
             <button role="alert" onClick={() => setApiError("")} className="fixed top-3 left-1/2 -translate-x-1/2 z-[120] rounded-xl border border-red-500/40 bg-[#1a0d0d] px-4 py-2.5 text-[13px] text-red-300">
@@ -445,6 +445,7 @@ return (
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
+                className="sl-tab"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}

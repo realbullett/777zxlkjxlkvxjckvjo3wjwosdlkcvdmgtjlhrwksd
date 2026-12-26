@@ -545,3 +545,33 @@
 @keyframes sl-float { 50% { transform: translateY(-14px); } }
 @keyframes sl-draw { from { stroke-dashoffset: 1.02; } }
 @keyframes sl-flow { 0% { stroke-dashoffset: 1.1; opacity: .9; } 100% { stroke-dashoffset: .1; opacity: .9; } }
+
+/* dashboard motion: only translate, scale and opacity, so phones stay smooth */
+.sl-drawer { translate: -100% 0; transition: translate .24s cubic-bezier(.32,.72,0,1), overlay .24s allow-discrete, display .24s allow-discrete; }
+.sl-drawer[open] { translate: 0 0; }
+.sl-drawer::backdrop { opacity: 0; transition: opacity .24s ease, overlay .24s allow-discrete, display .24s allow-discrete; }
+.sl-drawer[open]::backdrop { opacity: 1; }
+@starting-style {
+  .sl-drawer[open] { translate: -100% 0; }
+  .sl-drawer[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sl-drawer, .sl-drawer::backdrop { transition: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sl-tab > * > * { animation: sl-in .32s cubic-bezier(.2,.8,.2,1) backwards; }
+  .sl-tab > * > :nth-child(2) { animation-delay: .04s; }
+  .sl-tab > * > :nth-child(3) { animation-delay: .08s; }
+  .sl-tab > * > :nth-child(4) { animation-delay: .12s; }
+  .sl-tab > * > :nth-child(n+5) { animation-delay: .16s; }
+  .sl-subs > * { animation: sl-in-left .22s cubic-bezier(.2,.8,.2,1) backwards; }
+  .sl-subs > :nth-child(2) { animation-delay: .025s; }
+  .sl-subs > :nth-child(3) { animation-delay: .05s; }
+  .sl-subs > :nth-child(n+4) { animation-delay: .075s; }
+  .sl-dash .fixed.inset-0[class*="bg-black/"] { animation: sl-fade .18s ease backwards; }
+  .sl-dash .fixed.inset-0[class*="bg-black/"] > * { animation: sl-pop .22s cubic-bezier(.2,.8,.2,1) backwards; }
+  .sl-savebar { animation: sl-in .25s cubic-bezier(.2,.8,.2,1) backwards; }
+  .sl-dash button:active:not(:disabled) { scale: .97; }
+}
+@keyframes sl-in { from { opacity: 0; translate: 0 12px; } }
+@keyframes sl-in-left { from { opacity: 0; translate: -10px 0; } }
+@keyframes sl-fade { from { opacity: 0; } }
+@keyframes sl-pop { from { opacity: 0; scale: .94; translate: 0 10px; } }
