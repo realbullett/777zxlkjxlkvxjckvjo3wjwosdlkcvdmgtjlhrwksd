@@ -8,3 +8,4 @@ discord-bot/token.txt
 discord-bot/*.tmp.mjs
 discord-bot/
 *.log
+Microsoft/
