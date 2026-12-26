@@ -774,7 +774,7 @@ async function ogImage(req, res) {
   res.setHeader("Cache-Control", "public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000");
   res.send(buf);
 }
-
+
 // http and https only, so a saved project can never carry a javascript: or data: address.
 function ProjectLink(raw) {
   try {
