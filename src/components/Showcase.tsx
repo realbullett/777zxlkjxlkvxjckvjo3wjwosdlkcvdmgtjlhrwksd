@@ -21,7 +21,7 @@ const Card = ({ E, copy }: { key?: any; E: Entry; copy?: boolean }) => (
     target="_blank"
     rel="noreferrer"
     tabIndex={copy ? -1 : undefined}
-    className="relative block w-[260px] shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d1322] transition-colors hover:border-white/50"
+    className="relative block w-[260px] shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d1322] transition-[transform,border-color] duration-300 hover:-translate-y-2 hover:scale-[1.04] hover:border-blue-300/70 motion-reduce:transform-none motion-reduce:transition-none"
   >
     <div className="flex items-center gap-1.5 border-b border-white/[0.06] bg-black/40 px-2.5 py-2">
       <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
@@ -85,7 +85,7 @@ export const Showcase = () => {
       </div>
       {rows.map((row, r) => (
         <div key={r} className="sl-show">
-          <div className="sl-track flex w-max py-2" style={{ animation: r ? "mq-right 65s linear infinite" : "mq-left 55s linear infinite" }}>
+          <div className="sl-track flex w-max py-4" style={{ animation: r ? "mq-right 65s linear infinite" : "mq-left 55s linear infinite" }}>
             {[0, 1].map((Copy) => (
               <div key={Copy} className="flex gap-4 pr-4" aria-hidden={Copy === 1 || undefined}>
                 {row.map((E, i) => <Card key={i} E={E} copy={Copy === 1} />)}

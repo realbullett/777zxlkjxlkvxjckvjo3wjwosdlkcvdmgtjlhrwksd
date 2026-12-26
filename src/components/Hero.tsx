@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "./ui";
+import HeroS from "./HeroS";
+import Reveal from "./Reveal";
 
 export const ClaimBar = ({ className = "" }: { className?: string }) => {
   const [username, setUsername] = useState("");
@@ -48,15 +50,28 @@ const HeroVideo = () => {
   );
 };
 
+const TITLE = "One link for everything".split(" ");
+
 export const Hero = () => (
-  <section id="hero" className="relative px-6 pt-28 pb-12 lg:pt-36 lg:pb-20">
-    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div>
-        <h1 className="font-display text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] text-white sm:text-6xl">One link for everything</h1>
-        <p className="mt-5 max-w-md text-base leading-relaxed text-[var(--sl-text-2)] sm:text-lg">the free biolink platform — your page, your files, your link.</p>
-        <ClaimBar className="mt-7" />
+  <>
+    <section id="hero" className="relative px-6 pt-28 pb-8 lg:flex lg:min-h-[88vh] lg:items-center lg:pt-24">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+        <div className="order-2 lg:order-1">
+          <h1 className="font-display text-[44px] font-semibold leading-[1.02] tracking-[-0.03em] text-white sm:text-7xl">
+            {TITLE.map((w, i) => (
+              <span key={w}><span className="sl-word" style={{ animationDelay: `${0.25 + i * 0.09}s` }}>{w}</span>{" "}</span>
+            ))}
+          </h1>
+          <p className="sl-rise mt-5 max-w-md text-base leading-relaxed text-[var(--sl-text-2)] sm:text-lg" style={{ animationDelay: ".7s" }}>the free biolink platform — your page, your files, your link.</p>
+          <div className="sl-rise" style={{ animationDelay: ".85s" }}><ClaimBar className="mt-7" /></div>
+        </div>
+        <div className="order-1 lg:order-2"><HeroS /></div>
       </div>
-      <HeroVideo />
-    </div>
-  </section>
+    </section>
+    <section className="relative px-6 pb-12 lg:pb-20">
+      <div className="mx-auto max-w-5xl">
+        <Reveal tilt><HeroVideo /></Reveal>
+      </div>
+    </section>
+  </>
 );

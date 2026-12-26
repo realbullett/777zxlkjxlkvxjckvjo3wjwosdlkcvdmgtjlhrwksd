@@ -12,7 +12,8 @@ import { Features } from "./components/Features";
 import { Showcase } from "./components/Showcase";
 import { Comparison } from "./components/Comparison";
 import { FAQ } from "./components/FAQ";
-import { Background } from "./components/Background";
+import SireBackdrop from "./components/SireBackdrop";
+import Reveal from "./components/Reveal";
 import SEO from "./components/SEO";
 import Logo from "./components/Logo";
 import { avatarFallback } from "./lib/img";
@@ -35,19 +36,29 @@ export default function App() {
   return (
     <div className="relative min-h-screen font-sans selection:bg-blue-500/30">
       <SEO title="sire.lol — free biolink | one link for everything" description="create your free biolink on sire.lol — drop your links, host your files, tell your story. no templates, no bullshit." path="/" />
-      <Background />
+      <SireBackdrop quiet />
       <Navbar />
       
-      <main>
+      <main
+        className="sl-home"
+        onPointerMove={(e) => {
+          // feeds the hover spotlight on whichever card is under the pointer
+          const card = (e.target as HTMLElement).closest<HTMLElement>(".sl-surface, .sl-glass");
+          if (!card) return;
+          const r = card.getBoundingClientRect();
+          card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+          card.style.setProperty("--my", `${e.clientY - r.top}px`);
+        }}
+      >
         <Hero />
         
         <Showcase />
 
-        <Features />
+        <Reveal><Features /></Reveal>
 
-        <Comparison />
+        <Reveal><Comparison /></Reveal>
 
-        <FAQ />
+        <Reveal><FAQ /></Reveal>
 
         <section ref={marqueeRef} className="px-6 py-16 sm:py-24">
           <div className="sl-glass mx-auto max-w-5xl overflow-hidden rounded-[28px] px-6 py-12 text-center sm:px-12">
