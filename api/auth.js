@@ -1,3 +1,4 @@
+import { SameOrigin } from "../lib/session.js";
 import LoginHandler from "../lib/auth/login.js";
 import RegisterHandler from "../lib/auth/register.js";
 import VerifyOtpHandler from "../lib/auth/verify-otp.js";
@@ -26,5 +27,6 @@ export default function handler(req, res, OpOverride) {
   const Op = OpOverride || req.query?.op || "";
   const Fn = Ops[Op];
   if (!Fn) { res.status(404).json({ error: "unknown auth op" }); return; }
+  if (req.method === "POST" && !SameOrigin(req)) { res.status(403).json({ error: "Cross-site request blocked" }); return; }
   return Fn(req, res);
 }

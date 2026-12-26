@@ -1,12 +1,14 @@
-import { UnsignToken } from "../lib/session.js";
+import { ReadSession } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
 
 export default async function handler(req, res) {
-  const Uid = UnsignToken(req.query.sessionToken || req.query.s);
-  if (!Uid) { res.status(403).json({ error: "Forbidden" }); return; }
+  res.setHeader("Cache-Control", "private, no-store");
   if (!HasTurso()) { res.status(500).json({ error: "No DB configured" }); return; }
   try {
     const Db = GetTurso();
+    const Session = await ReadSession(req, Db);
+    if (!Session || Session.Suspended) { res.status(403).json({ error: "Forbidden" }); return; }
+    const Uid = Session.Uid;
     if (Uid !== 1) {
       const AdminRs = await Db.execute({ sql: "SELECT is_admin FROM users WHERE id = ?", args: [Uid] });
       if (Number(AdminRs.rows?.[0]?.is_admin || 0) !== 1) { res.status(403).json({ error: "Forbidden" }); return; }

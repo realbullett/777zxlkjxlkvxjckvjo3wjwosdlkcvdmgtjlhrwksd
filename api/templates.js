@@ -1,4 +1,4 @@
-import { UnsignToken } from "../lib/session.js";
+import { ReadSession } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
 
 async function EnsureTables(Db) {
@@ -13,7 +13,8 @@ export default async function handler(req, res) {
   try {
     const Db = GetTurso();
     await EnsureTables(Db);
-    const Uid = UnsignToken(req.query.sessionToken || req.query.s);
+    const Session = await ReadSession(req, Db);
+    const Uid = Session && !Session.Suspended ? Session.Uid : null;
     const ListRs = await Db.execute({ sql: "SELECT t.*, u.username, u.alias, u.avatar_url FROM templates t JOIN users u ON u.id = t.user_id WHERE COALESCE(u.suspended, 0) = 0 AND COALESCE(u.hidden, 0) = 0 ORDER BY t.created_at DESC LIMIT 200", args: [] });
     const Templates = (ListRs.rows || []).map((R) => {
       let Tags = [];
@@ -37,7 +38,7 @@ export default async function handler(req, res) {
       Mine = MineRs.rows?.[0] || null;
       if (Mine && typeof Mine.tags === "string") { try { Mine = { ...Mine, tags: JSON.parse(Mine.tags) }; } catch { Mine = { ...Mine, tags: [] }; } }
     }
-    res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300");
+    res.setHeader("Cache-Control", "private, no-store");
     res.status(200).json({ templates: Templates, stats: Stats, mine: Mine });
   } catch (Err) {
     res.status(500).json({ error: "Failed" });

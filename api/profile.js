@@ -1,5 +1,6 @@
 import { ClientIp as getClientIp } from "../lib/limit.js";
 import crypto from "crypto";
+import { CookieToken, SignView, UnsignToken, ViewOk } from "../lib/session.js";
 import { GetTurso, HasTurso, PublicProfileCols } from "../lib/turso.js";
 const IP_PEPPER = process.env.VIEW_IP_PEPPER || process.env.SESSION_SECRET || "sire-view-ip-secret";
 
@@ -118,7 +119,6 @@ export default async function handler(req, res) {
       const Name = String(Body.username || "").trim().toLowerCase();
       const Voter = CleanVoter(Body.voter);
       const Vote = Number(Body.vote);
-      const Dwell = Number(Body.dwell_ms);
       if (!Name || !Voter || ![1, -1].includes(Vote)) { res.status(400).json({ error: "Bad vote" }); return; }
       const Ip = getClientIp(req);
       if (!VoteRateOk(Ip)) { res.status(429).json({ error: "Slow down" }); return; }
@@ -152,7 +152,7 @@ export default async function handler(req, res) {
         return;
       }
       const Had = (UidRs[1].rows || []).find((R) => Number(R.user_id) === Number(Uid))?.vote;
-      if (!Number.isInteger(Dwell) || Dwell < 3000) {
+      if (!ViewOk(Body.vt, Uid) || UnsignToken(CookieToken(req)) === Number(Uid)) {
         const C = await VoteCounts(Db, Uid);
         res.status(200).json({ likes: C.likes, dislikes: C.dislikes, mine: Number(Had || 0), counted: false });
         return;
@@ -288,7 +288,9 @@ if (!mostLikedBadge) badgesFinal = badgesFinal.filter((b) => b !== "mostliked");
       })(),
       likes: likeCount,
       dislikes: dislikeCount,
-      mine: Mine
+      mine: Mine,
+      // only on the uncached branch: a shared cache must not hand one token to everybody
+      ...(Voter ? { vt: SignView(Uid) } : {})
     });
   } catch (Err) {
     console.error("profile turso fail:", Err);

@@ -16,29 +16,19 @@ type MeUser = {
 };
 
 const apiUpdate = async (payload: Record<string, unknown>) => {
-  let sessionToken: string | null = null;
-  try {
-    const saved = localStorage.getItem("sl_auth");
-    if (saved) sessionToken = JSON.parse(saved).sessionToken;
-  } catch {}
   const r = await fetch("/api/me", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "update", sessionToken, data: payload }),
+    body: JSON.stringify({ action: "update", data: payload }),
   });
   return r.json().catch(() => ({}));
 };
 
 const apiAction = async (action: string, extra: Record<string, unknown> = {}) => {
-  let sessionToken: string | null = null;
-  try {
-    const saved = localStorage.getItem("sl_auth");
-    if (saved) sessionToken = JSON.parse(saved).sessionToken;
-  } catch {}
   const r = await fetch("/api/me", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, sessionToken, ...extra }),
+    body: JSON.stringify({ action, ...extra }),
   });
   return r.json().catch(() => ({}));
 };
@@ -155,22 +145,10 @@ export default function Welcome() {
   useEffect(() => {
     document.title = "welcome — sire.lol";
     const uid = searchParams.get("uid");
-    const token = searchParams.get("token");
     if (!uid) { navigate("/", { replace: true }); return; }
-    let storedToken: string | null = null;
-    try {
-      const saved = JSON.parse(localStorage.getItem("sl_auth") || "null");
-      storedToken = saved?.sessionToken || null;
-    } catch {}
-    const qs = token ? `token=${encodeURIComponent(token)}` : (storedToken ? `s=${encodeURIComponent(storedToken)}` : "");
-    if (!qs) { navigate("/auth", { replace: true }); return; }
-    fetch(`/api/auth/verify?${qs}`).then(r => r.json()).then((session) => {
+    fetch("/api/auth/verify").then(r => r.json()).then((session) => {
       if (!session?.authed) { localStorage.clear(); navigate("/auth", { replace: true }); return; }
-      if (session.sessionToken) {
-        localStorage.setItem("sl_auth", JSON.stringify({ uid: session.uid, sessionToken: session.sessionToken }));
-      }
-      if (token) navigate(`/welcome?uid=${session.uid}`, { replace: true });
-      fetch(`/api/me?sessionToken=${encodeURIComponent(session.sessionToken || storedToken || "")}`)
+      fetch("/api/me")
         .then(r => r.json()).then((d) => {
           if (!d.user) { localStorage.clear(); navigate("/auth", { replace: true }); return; }
           if (d.user.onboarding_done) { navigate(`/dashboard?uid=${d.user.id}`, { replace: true }); return; }
@@ -195,12 +173,7 @@ export default function Welcome() {
   useEffect(() => {
     if (step !== 3 || tplLoaded || tplLoading || !user) return;
     setTplLoading(true);
-    let token: string | null = null;
-    try {
-      const saved = JSON.parse(localStorage.getItem("sl_auth") || "null");
-      token = saved?.sessionToken || null;
-    } catch {}
-    fetch(`/api/templates?sessionToken=${encodeURIComponent(token || "")}`)
+    fetch("/api/templates")
       .then((r) => r.json()).then((j) => {
         const stats = (j?.stats || {}) as Record<number, { installs: number; stars: number }>;
         if (Array.isArray(j?.templates)) {

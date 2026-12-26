@@ -1,6 +1,6 @@
 import { RESERVED_NAMES } from "../lib/names.js";
 import { Hit, ClientIp } from "../lib/limit.js";
-import { UnsignToken as unsignToken } from "../lib/session.js";
+import { ReadSession, RevokeUser } from "../lib/session.js";
 import crypto from "crypto";
 import { GetTurso } from "../lib/turso.js";
 import { NotifyAdminLog } from "../lib/notify.js";
@@ -74,6 +74,7 @@ const USER_TABLES = ["badges", "badge_prefs", "links", "link_clicks", "page_view
 
 // Everything that points at a user, run before the users row goes (presence is found through it).
 async function PurgeRows(Uid) {
+  await RevokeUser(Db(), Uid);
   const Run = (Sql) => Db().execute({ sql: Sql, args: [Uid] }).catch(() => {});
   await Run("DELETE FROM discord_presence WHERE discord_id = (SELECT discord_id FROM users WHERE id = ?)");
   await Run("DELETE FROM template_installs WHERE template_user_id = ?");
@@ -143,8 +144,19 @@ function hostShortcode() {
   return out;
 }
 
-function getSessionUid(req) {
-  return unsignToken(req.query.sessionToken || req.query.s);
+const CLEAR_COOKIE = "sl_session=; HttpOnly; SameSite=Lax; Max-Age=0; Path=/";
+
+// The signed-in user's id, or null after answering 401/403.
+async function Authed(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
+  const Session = await ReadSession(req, Db());
+  if (!Session) { res.status(401).json({ error: "Unauthorized" }); return null; }
+  if (Session.Suspended) {
+    res.setHeader("Set-Cookie", CLEAR_COOKIE);
+    res.status(403).json({ error: "This account has been suspended", suspended: true, reason: Session.Reason });
+    return null;
+  }
+  return Session.Uid;
 }
 
 function Db() {
@@ -269,10 +281,8 @@ async function isPremiumUser(uid) {
 }
 
 async function hostPrepare(req, res) {
-  const uid = getSessionUid(req) || unsignToken(req.body?.sessionToken);
-  if (!uid) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const Me = await One("SELECT id FROM users WHERE id = ?", [uid]);
-  if (!Me) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const uid = await Authed(req, res);
+  if (!uid) return;
   const Prem = await One("SELECT badge FROM badges WHERE user_id = ? AND badge = 'premium'", [uid]);
   if (!Prem) { res.status(403).json({ error: "Media/file hosting is a premium feature." }); return; }
 
@@ -364,8 +374,8 @@ async function LogAdmin(adminId, action, targetUid, detail) {
 }
 
 async function assetChunk(req, res) {
-  const uid = getSessionUid(req) || unsignToken(req.body?.sessionToken);
-  if (!uid) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const uid = await Authed(req, res);
+  if (!uid) return;
   const uploadId = String(req.body.uploadId || "");
   const index = Number(req.body.index);
   const total = Number(req.body.total);
@@ -400,10 +410,8 @@ async function assetChunk(req, res) {
 }
 
 async function assetUpload(req, res) {
-  const uid = getSessionUid(req) || unsignToken(req.body?.sessionToken);
-  if (!uid) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const Me = await One("SELECT id FROM users WHERE id = ?", [uid]);
-  if (!Me) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const uid = await Authed(req, res);
+  if (!uid) return;
 
   const assetType = String(req.body.assetType || req.body.type || "");
   if (!ASSET_TYPES.has(assetType)) { res.status(400).json({ error: "Invalid asset slot" }); return; }
@@ -502,8 +510,8 @@ async function assetUpload(req, res) {
 }
 
 async function hostList(req, res) {
-  const uid = getSessionUid(req);
-  if (!uid) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const uid = await Authed(req, res);
+  if (!uid) return;
   try {
     const Rows = await All(
       "SELECT id, kind, filename, content_type, size, views, created_at FROM hosted_files WHERE user_id = ? AND kind IN ('media', 'file') ORDER BY created_at DESC",
@@ -518,8 +526,8 @@ async function hostList(req, res) {
 }
 
 async function hostDelete(req, res) {
-  const uid = getSessionUid(req);
-  if (!uid) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const uid = await Authed(req, res);
+  if (!uid) return;
   const id = String(req.query.id || "");
   if (!id) { res.status(400).json({ error: "Missing id" }); return; }
   const row = await One("SELECT id FROM hosted_files WHERE id = ? AND user_id = ?", [id, uid]);
@@ -536,6 +544,8 @@ function SetFileSafety(res, row) {
   // The sandbox breaks the built-in PDF viewer, which does not run page scripts on this origin.
   if (Type !== "application/pdf") res.setHeader("Content-Security-Policy", "sandbox");
   const Inline = INLINE_TYPES.test(Type);
+  // a neutral type plus nosniff: an uploaded .js cannot be used as a script on this origin
+  if (!Inline) res.setHeader("Content-Type", "application/octet-stream");
   if (Inline && row.kind !== "file") return;
   const Name = String(row.filename || "file").replace(/[^\w.\- ]/g, "_");
   res.setHeader("Content-Disposition", `${Inline ? "inline" : "attachment"}; filename="${Name}"`);
@@ -631,6 +641,8 @@ async function ogAvatarDataUrl(url) {
     if (!res.ok) return null;
     const buf = await res.arrayBuffer();
     const type = (res.headers.get("content-type") || "image/png").split(";")[0];
+    // raster only: an uploaded SVG or anything else never reaches the image renderer
+    if (!/^image\/(png|jpe?g|gif)$/i.test(type)) return null;
     return `data:${type};base64,${Buffer.from(buf).toString("base64")}`;
   } catch {
     return null;
@@ -795,28 +807,11 @@ export default async function handler(req, res) {
     if (action === "track") return trackInfo(req, res);
     if (action === "lastfm") return lastfmInfo(req, res);
     if (action === "roblox") return robloxInfo(req, res);
-    const sessionToken = req.query.sessionToken || req.query.s;
-    const uid = unsignToken(sessionToken);
-    if (!uid) { res.status(401).json({ error: "Unauthorized" }); return; }
+    const uid = await Authed(req, res);
+    if (!uid) return;
     const Row = await One("SELECT * FROM users WHERE id = ?", [uid]);
-    if (!Row) { res.status(404).json({ error: "User not found" }); return; }
-    if (Number(Row.suspended || 0) === 1) {
-      res.setHeader("Set-Cookie", "sl_session=; HttpOnly; SameSite=Lax; Max-Age=0; Path=/");
-      res.status(403).json({ error: "This account has been suspended", suspended: true, reason: Row.suspended_reason || null });
-      return;
-    }
     res.status(200).json({ user: NormalizeUser(Row) });
     return;
-  }
-
-  // Every write path below, checked once; both token places, so neither can stand in for the other.
-  for (const Token of [getSessionUid(req), unsignToken(req.body?.sessionToken)]) {
-    if (!Token) continue;
-    const Row = await One("SELECT suspended, suspended_reason FROM users WHERE id = ?", [Token]);
-    if (Number(Row?.suspended || 0) === 1) {
-      res.status(403).json({ error: "This account has been suspended", suspended: true, reason: Row.suspended_reason || null });
-      return;
-    }
   }
 
   if (req.method === "DELETE") {
@@ -840,9 +835,9 @@ export default async function handler(req, res) {
     return assetChunk(req, res);
   }
 
-  const { action, sessionToken } = req.body;
-  const uid = unsignToken(sessionToken);
-  if (!uid) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const { action } = req.body || {};
+  const uid = await Authed(req, res);
+  if (!uid) return;
   const TouchRev = () => Db().execute({ sql: "UPDATE users SET updated_at = ? WHERE id = ?", args: [new Date().toISOString(), uid] }).catch(() => {});
   TouchRev();
 
@@ -1248,7 +1243,7 @@ export default async function handler(req, res) {
         res.status(500).json({ error: "Failed to delete account" });
         return;
       }
-      res.setHeader("Set-Cookie", "sl_session=; HttpOnly; SameSite=Lax; Max-Age=0; Path=/");
+      res.setHeader("Set-Cookie", CLEAR_COOKIE);
       res.status(200).json({ ok: true });
       return;
     }
@@ -1324,6 +1319,7 @@ export default async function handler(req, res) {
       const reason = String(req.body.reason || "").trim().slice(0, 200) || null;
       if (action === "admin_suspend") {
         await Db().execute({ sql: "UPDATE users SET suspended = ?, suspended_reason = ? WHERE id = ?", args: [val, val ? reason : null, targetUid] });
+        if (val) await RevokeUser(Db(), targetUid);
         await LogAdmin(uid, val ? "suspended" : "unsuspended", targetUid, val ? reason : null);
         res.status(200).json({ ok: true, suspended: !!val, reason: val ? reason : null });
       } else {
@@ -1366,9 +1362,7 @@ export default async function handler(req, res) {
     }
 
     case "dismiss_notices": {
-      const did = getSessionUid(req) || unsignToken(req.body?.sessionToken);
-      if (!did) { res.status(401).json({ error: "Unauthorized" }); return; }
-      await Db().execute({ sql: "UPDATE users SET reset_notices = NULL WHERE id = ?", args: [did] });
+      await Db().execute({ sql: "UPDATE users SET reset_notices = NULL WHERE id = ?", args: [uid] });
       res.status(200).json({ ok: true });
       return;
     }

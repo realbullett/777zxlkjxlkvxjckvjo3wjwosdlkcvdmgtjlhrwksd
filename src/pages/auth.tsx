@@ -91,27 +91,13 @@ export default function AuthPage() {
 
   useEffect(() => {
     const uid = params.get("uid");
-    const token = params.get("token");
     if (params.get("suspended") === "1") { setError("This account has been suspended."); }
     // the sign-in tab, because the closed sign-up tab hides errors
     if (params.get("oauth_retry") === "1") { setIsSignUp(false); setError("Sign-in expired, try again."); }
     if (params.get("discord_success") === "true" || params.get("google_success") === "true") {
-      if (uid && token) { navigate(`/dashboard?uid=${uid}&token=${encodeURIComponent(token)}`, { replace: true }); return; }
+      if (uid) { navigate(`/dashboard?uid=${uid}`, { replace: true }); return; }
     }
-    const saved = localStorage.getItem("sl_auth");
-    if (saved) {
-      try {
-        const { uid: savedUid, sessionToken } = JSON.parse(saved);
-        if (savedUid && sessionToken) {
-          fetch(`/api/me?sessionToken=${encodeURIComponent(sessionToken)}`).then(r => r.json()).then((d) => {
-            if (d.user) navigate(`/dashboard?uid=${savedUid}`, { replace: true });
-            else localStorage.removeItem("sl_auth");
-          }).catch(() => {});
-          return;
-        }
-      } catch {}
-      localStorage.removeItem("sl_auth");
-    }
+    localStorage.removeItem("sl_auth"); // where older builds kept the token
     fetch("/api/auth/verify").then(r => r.json()).then((data) => {
       if (data.authed) navigate(`/dashboard?uid=${data.uid}`, { replace: true });
     });
@@ -199,8 +185,7 @@ export default function AuthPage() {
                   });
                   const d = await r.json();
                   if (!r.ok) { setError(d.error || "Verification failed"); setLoading(false); return; }
-                  localStorage.setItem("sl_auth", JSON.stringify({ uid: d.uid, sessionToken: d.sessionToken }));
-                  navigate(`/welcome?uid=${d.uid}&token=${encodeURIComponent(d.sessionToken)}`, { replace: true });
+                  navigate(`/welcome?uid=${d.uid}`, { replace: true });
                 } catch { setError("Something went wrong"); setLoading(false); }
                 return;
               }
@@ -247,8 +232,7 @@ export default function AuthPage() {
                     setLoading(false);
                     return;
                   }
-                  localStorage.setItem("sl_auth", JSON.stringify({ uid: d.uid, sessionToken: d.sessionToken }));
-                  navigate(`/dashboard?uid=${d.uid}&token=${encodeURIComponent(d.sessionToken)}`, { replace: true });
+                  navigate(`/dashboard?uid=${d.uid}`, { replace: true });
                 } catch { setError("Something went wrong"); setLoading(false); }
               }
             }} className="space-y-4">

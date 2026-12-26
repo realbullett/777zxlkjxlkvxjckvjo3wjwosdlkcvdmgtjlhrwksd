@@ -233,7 +233,8 @@ export default function Biolink() {
   const scrollAnimRef = useRef(0);
   const touchRef = useRef<{ y: number; down: boolean; up: boolean; allow: boolean; scroller: HTMLElement | null } | null>(null);
   const enterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const enteredAtRef = useRef(0);
+  // The server's proof of when the profile was opened; refreshes keep the first one.
+  const viewRef = useRef({ uid: 0, at: 0, vt: "" });
   const [Volume, SetVolume] = useState(() => {
     const Stored = localStorage.getItem("sire_volume");
     if (Stored === null) return 100;
@@ -256,6 +257,9 @@ export default function Biolink() {
       .then((R) => (R.ok ? R.json().catch(() => null) : null))
       .catch(() => null);
     if (!J?.user) return false;
+    if (J.vt && (viewRef.current.uid !== J.user.id || Date.now() - viewRef.current.at > 12 * 3600000)) {
+      viewRef.current = { uid: J.user.id, at: Date.now(), vt: J.vt };
+    }
     setUser(J.user);
     if (typeof J.views === "number") setViewCount(J.views);
     if (typeof J.likes === "number") setLikes(J.likes);
@@ -647,7 +651,7 @@ export default function Biolink() {
       const r = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: user.username, voter: getVisitorId(), vote, dwell_ms: Date.now() - enteredAtRef.current }),
+        body: JSON.stringify({ username: user.username, voter: getVisitorId(), vote, vt: viewRef.current.vt }),
       });
       const J = await r.json().catch(() => null);
       if (!r.ok || J?.counted === false) {
@@ -702,8 +706,6 @@ export default function Biolink() {
     setEntered(true);
     const wcfg = user ? normalizeWidgets(user.widgets) : null;
     const hasSongPage = !!wcfg && wcfg.pages >= 3 && !!wcfg.song;
-    const enteredAt = Date.now();
-    enteredAtRef.current = enteredAt;
     if (user && !user.views_blacklisted) {
       enterTimerRef.current = setTimeout(async () => {
         if (document.visibilityState !== "visible") return;
@@ -711,7 +713,7 @@ export default function Biolink() {
         const r = await fetch("/api/track-view", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id: user.id, visitor_id: vid, dwell_ms: Date.now() - enteredAt, referrer: document.referrer }),
+          body: JSON.stringify({ user_id: user.id, visitor_id: vid, vt: viewRef.current.vt, referrer: document.referrer }),
         });
         const res = await r.json().catch(() => ({}));
         if (res.counted) setViewCount((prev) => (prev !== null ? prev + 1 : prev));

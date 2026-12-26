@@ -1,4 +1,4 @@
-import { UnsignToken } from "../lib/session.js";
+import { ReadSession } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
 
 function IsoDaysAgo(Days) {
@@ -18,11 +18,13 @@ function FullDay(D) {
 }
 
 export default async function handler(req, res) {
-  const Uid = UnsignToken(req.query.sessionToken || req.query.s);
-  if (!Uid) { res.status(401).json({ error: "Unauthorized" }); return; }
+  res.setHeader("Cache-Control", "private, no-store");
   if (!HasTurso()) { res.status(500).json({ error: "No DB configured" }); return; }
   try {
     const Db = GetTurso();
+    const Session = await ReadSession(req, Db);
+    if (!Session || Session.Suspended) { res.status(401).json({ error: "Unauthorized" }); return; }
+    const Uid = Session.Uid;
     const SevenAgo = IsoDaysAgo(7);
     const ThirtyAgo = IsoDaysAgo(30);
     const [TotalRs, RecentRs, ViewRs, LikeRs, VisitorRs, UserRs, CountryRs, ReferrerRs, DeviceRs, ClickRs] = await Promise.all([

@@ -171,21 +171,16 @@ const TAB_SUBS: Record<string, string[]> = {
 
 let apiFailed = false;
 const apiCall = async (action: string, payload: Record<string, unknown> = {}) => {
-  let sessionToken: string | null = null;
-  try {
-    const saved = localStorage.getItem("sl_auth");
-    if (saved) sessionToken = JSON.parse(saved).sessionToken;
-  } catch {}
   let d: any;
   try {
     const r = await fetch("/api/me", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, sessionToken, ...payload }),
+      body: JSON.stringify({ action, ...payload }),
     });
     d = await r.json().catch(() => null);
     if (!r.ok || !d) d = { ...d, error: d?.error || "that didn't save, please try again" };
-    if (r.status === 401) { localStorage.removeItem("sl_auth"); window.location.href = "/auth"; }
+    if (r.status === 401) window.location.href = "/auth";
   } catch {
     d = { error: "network error, nothing was saved" };
   }
@@ -193,14 +188,6 @@ const apiCall = async (action: string, payload: Record<string, unknown> = {}) =>
   if (d.error) window.dispatchEvent(new CustomEvent("sire-error", { detail: d.error }));
   else if (d.user) window.dispatchEvent(new CustomEvent("sire-user", { detail: d.user }));
   return d;
-};
-
-const getSessionToken = () => {
-  try {
-    const saved = localStorage.getItem("sl_auth");
-    if (saved) return JSON.parse(saved).sessionToken || null;
-  } catch {}
-  return null;
 };
 
 const FetchProfile = async (Username: string) => {
@@ -221,12 +208,11 @@ const FileToBase64 = (File: File): Promise<string> => new Promise((Resolve, Reje
 });
 
 const uploadFile = async (file: File, kind: "media" | "file") => {
-  const token = getSessionToken();
   const contentBase64 = await FileToBase64(file);
   const r = await fetch(`/api/me?action=hostPrepare`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionToken: token, filename: file.name, contentBase64, contentType: file.type || null, kind }),
+    body: JSON.stringify({ filename: file.name, contentBase64, contentType: file.type || null, kind }),
   });
   const d = await r.json();
   if (!r.ok || d.error) throw new Error(d.error || "Upload failed");
@@ -236,13 +222,12 @@ const uploadFile = async (file: File, kind: "media" | "file") => {
 // Stores a file in one of the user's asset slots (chunked when large) and returns its URL.
 const sendAsset = async (type: string, file: File, extra: Record<string, unknown> = {}): Promise<string> => {
   apiFailed = false;
-  const token = getSessionToken();
   const contentBase64 = await FileToBase64(file);
   const post = async (action: string, body: Record<string, unknown>) => {
     const r = await fetch(`/api/me?action=${action}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionToken: token, assetType: type, ...body }),
+      body: JSON.stringify({ assetType: type, ...body }),
     });
     const d = await r.json().catch(() => null);
     if (!r.ok || !d || d.error) throw new Error(d?.error || "upload failed");
@@ -265,16 +250,10 @@ const sendAsset = async (type: string, file: File, extra: Record<string, unknown
   return d.url;
 };
 
-const fetchMe = async () => {
-  let sessionToken: string | null = null;
-  try {
-    const saved = localStorage.getItem("sl_auth");
-    if (saved) sessionToken = JSON.parse(saved).sessionToken;
-  } catch {}
-  const r = await fetch(`/api/me?sessionToken=${encodeURIComponent(sessionToken || "")}`);
-  const d = await r.json();
-  return d;
-};
+const fetchMe = async () => (await fetch("/api/me")).json();
+
+// POST so another site cannot sign people out, and the server revokes this login.
+const signOut = () => fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -307,14 +286,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     const uid = searchParams.get("uid");
-    const token = searchParams.get("token");
     if (!uid) { navigate("/", { replace: true }); return; }
-    let storedToken: string | null = null;
-    try {
-      const saved = JSON.parse(localStorage.getItem("sl_auth") || "null");
-      storedToken = saved?.sessionToken || null;
-    } catch {}
-    const qs = token ? `token=${encodeURIComponent(token)}` : (storedToken ? `s=${encodeURIComponent(storedToken)}` : "");
+    localStorage.removeItem("sl_auth"); // where older builds kept the token
     const loadMe = () => {
       fetchMe().then((data) => {
         const u = data?.user || null;
@@ -324,30 +297,10 @@ export default function Dashboard() {
         else { localStorage.clear(); setUnauth(true); }
       });
     };
-    fetch(`/api/auth/verify?${qs}`).then(r => r.json()).then((session) => {
-      if (session?.authed) {
-        if (session.sessionToken) {
-          localStorage.setItem("sl_auth", JSON.stringify({ uid: session.uid, sessionToken: session.sessionToken }));
-        }
-        if (session.uid !== Number(uid)) {
-          navigate(`/dashboard?uid=${session.uid}`, { replace: true });
-          return;
-        }
-        if (token) navigate(`/dashboard?uid=${session.uid}`, { replace: true });
-        loadMe();
-        return;
-      }
-      if (token && storedToken) {
-        fetch(`/api/auth/verify?s=${encodeURIComponent(storedToken)}`).then(r => r.json()).then((s2) => {
-          if (s2?.authed) {
-            navigate(`/dashboard?uid=${s2.uid}`, { replace: true });
-            return;
-          }
-          localStorage.clear(); setUnauth(true);
-        }).catch(() => { localStorage.clear(); setUnauth(true); });
-        return;
-      }
-      localStorage.clear(); setUnauth(true);
+    fetch("/api/auth/verify").then(r => r.json()).then((session) => {
+      if (!session?.authed) { localStorage.clear(); setUnauth(true); return; }
+      if (session.uid !== Number(uid)) { navigate(`/dashboard?uid=${session.uid}`, { replace: true }); return; }
+      loadMe();
     }).catch(() => { localStorage.clear(); setUnauth(true); });
   }, [searchParams]);
 
@@ -367,16 +320,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (!unauth) return;
     localStorage.clear();
-    try {
-      const h = window.location.hostname;
-      const labels = h.split(".");
-      const apex = labels.length > 2 ? labels.slice(1).join(".") : h;
-      for (const d of [h, "." + h, apex, "." + apex]) {
-        document.cookie = `sl_session=; Max-Age=0; Path=/; Domain=${d}`;
-      }
-      document.cookie = "sl_session=; Max-Age=0; Path=/";
-    } catch {}
-    fetch("/api/auth/logout").catch(() => {});
+    signOut();
   }, [unauth]);
 
   if (unauth) return (
@@ -543,8 +487,8 @@ return (
                   </div>
                   <button
                     onClick={async () => {
-                      localStorage.removeItem("sl_auth");
-                      window.location.href = "/api/auth/logout";
+                      await signOut();
+                      window.location.href = "/";
                     }}
                     className="h-7 w-7 rounded-lg flex items-center justify-center text-white/20 hover:text-red-400 hover:bg-red-500/10 transition-all shrink-0"
                     title="Sign out"
@@ -712,9 +656,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
 
   useEffect(() => {
     if (!user) return;
-    const token = getSessionToken();
-    if (!token) return;
-    fetch(`/api/stats?sessionToken=${encodeURIComponent(token)}`).then(async (R) => {
+    fetch("/api/stats").then(async (R) => {
       const J = await R.json().catch(() => null);
       if (!J || J.error) return;
       if (typeof J.totalViews === "number") setTotalViews(J.totalViews);
@@ -3926,8 +3868,7 @@ function AdminBadges() {
     if (!search.trim()) return;
     setLoading(true);
     setMsg("");
-    const token = getSessionToken();
-    const R = await fetch(`/api/admin-user?u=${encodeURIComponent(search.trim())}&sessionToken=${encodeURIComponent(token || "")}`);
+    const R = await fetch(`/api/admin-user?u=${encodeURIComponent(search.trim())}`);
     const J = await R.json().catch(() => null);
     if (J?.user) {
       setTargetUser(J.user);
@@ -4226,8 +4167,7 @@ function AdminBanUser() {
     setLoading(true);
     setMsg("");
     try {
-      const token = getSessionToken();
-      const R = await fetch(`/api/admin-user?u=${encodeURIComponent(search.trim().toLowerCase())}&sessionToken=${encodeURIComponent(token || "")}`);
+      const R = await fetch(`/api/admin-user?u=${encodeURIComponent(search.trim().toLowerCase())}`);
       const J = await R.json().catch(() => null);
       if (J?.user) {
         setTargetUser({ id: J.user.id, username: J.user.username, alias: J.user.alias });
@@ -4694,8 +4634,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
   useEffect(() => {
     if (!user) return;
     setLoading(true);
-    const token = getSessionToken();
-    fetch(`/api/templates?sessionToken=${encodeURIComponent(token || "")}`).then(async (R) => {
+    fetch("/api/templates").then(async (R) => {
       const J = await R.json().catch(() => null);
       if (J?.mine) {
         setEnabled(true);
@@ -4834,8 +4773,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
   };
 
   const refreshStats = () => {
-    const token = getSessionToken();
-    fetch(`/api/templates?sessionToken=${encodeURIComponent(token || "")}&_=${Date.now()}`).then(async (R) => {
+    fetch("/api/templates").then(async (R) => {
       const J = await R.json().catch(() => null);
       if (J?.stats) {
         const map: Record<number, { installs: number; stars: number; recent_installs: number }> = {};
@@ -6091,10 +6029,8 @@ function HostManager({
   }, [user]);
 
   const loadItems = async () => {
-    const token = getSessionToken();
-    if (!token) return;
     try {
-      const r = await fetch(`/api/me?action=hostList&sessionToken=${encodeURIComponent(token)}`);
+      const r = await fetch("/api/me?action=hostList");
       if (!r.ok) { setError("Couldn't load your files (server returned " + r.status + ")."); return; }
       const d = await r.json();
       if (d.items) setItems(d.items);
@@ -6123,8 +6059,7 @@ function HostManager({
 
   const remove = async (id: string) => {
     if (!window.confirm("Delete this upload? Links to it will stop working.")) return;
-    const token = getSessionToken();
-    const r = await fetch(`/api/me?action=hostDelete&id=${encodeURIComponent(id)}&sessionToken=${encodeURIComponent(token)}`, { method: "DELETE" }).catch(() => null);
+    const r = await fetch(`/api/me?action=hostDelete&id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { window.alert("Could not delete, please try again."); return; }
     setItems(items.filter((i) => i.id !== id));
   };
@@ -6828,7 +6763,6 @@ function DataSettings({ user }: { user: User | null }) {
     try {
       const r = await apiCall("delete_account");
       if (r.error) { alert(r.error || "Failed to delete account"); setDeleting(false); return; }
-      localStorage.removeItem("sl_auth");
       window.location.href = "/";
     } catch { alert("Something went wrong"); setDeleting(false); }
   };

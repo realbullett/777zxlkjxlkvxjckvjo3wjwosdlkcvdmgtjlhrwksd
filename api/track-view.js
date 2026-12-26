@@ -1,5 +1,6 @@
 import { ClientIp as getClientIp } from "../lib/limit.js";
 import crypto from "crypto";
+import { CookieToken, UnsignToken, ViewOk } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
 const IP_PEPPER = process.env.VIEW_IP_PEPPER || process.env.SESSION_SECRET || "sire-view-ip-secret";
 
@@ -126,12 +127,12 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { user_id, visitor_id, dwell_ms } = Body;
+  const { user_id, visitor_id, vt } = Body;
   if (!Number.isInteger(user_id) || typeof visitor_id !== "string" || !visitor_id.trim()) {
     res.status(400).json({ error: "Missing fields" });
     return;
   }
-  if (!Number.isInteger(dwell_ms) || dwell_ms < 3000) {
+  if (!ViewOk(vt, user_id) || UnsignToken(CookieToken(req)) === user_id) {
     res.status(200).json({ counted: false });
     return;
   }
