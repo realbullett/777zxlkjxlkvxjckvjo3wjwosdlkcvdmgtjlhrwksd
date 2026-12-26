@@ -29,24 +29,48 @@ export const ClaimBar = ({ className = "" }: { className?: string }) => {
   );
 };
 
-// the video is only fetched once its frame is on screen; reduced motion leaves it to the visitor
-const HeroVideo = () => {
-  const ref = useRef<HTMLVideoElement>(null);
+// Three profile demos fanned in 3D; tapping a back one swings it to the front.
+// The videos are only fetched once on screen; reduced motion leaves them to the visitor.
+const DEMOS = ["mobile1", "mobile2", "mobile3"];
+
+const HeroVideos = () => {
+  const box = useRef<HTMLDivElement>(null);
+  const [front, setFront] = useState(0);
   const [still] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
-    const v = ref.current;
-    if (!v || still) return;
+    const el = box.current;
+    if (!el || still) return;
     const seen = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) v.play().catch(() => {});
-      else v.pause();
+      el.querySelectorAll("video").forEach((v) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()));
     }, { threshold: 0.25 });
-    seen.observe(v);
+    seen.observe(el);
     return () => seen.disconnect();
   }, [still]);
   return (
-    <video ref={ref} muted loop playsInline preload="none" controls={still} poster="/video/mobile1-poster.jpg" aria-label="A sire.lol profile page" className="aspect-video w-full rounded-[28px] border border-white/15 bg-[#0d1322] object-cover">
-      <source src="/video/mobile1-web.mp4" type="video/mp4" />
-    </video>
+    <div ref={box} className="relative [--fan:26%] [perspective:1400px] sm:[--fan:36%]">
+      <div className="mx-auto aspect-video w-[78%] sm:w-[66%]" />
+      {DEMOS.map((name, i) => {
+        // 0 is in front, 1 sits to the right, 2 to the left
+        const slot = (i - front + DEMOS.length) % DEMOS.length;
+        const side = slot === 1 ? 1 : -1;
+        return (
+          <div
+            key={name}
+            className="absolute left-1/2 top-0 aspect-video w-[78%] overflow-hidden rounded-[18px] border border-white/15 bg-[#0d1322] shadow-[0_24px_60px_rgba(0,0,0,0.55)] transition-[transform,filter] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none sm:w-[66%] sm:rounded-[28px]"
+            style={{
+              zIndex: slot === 0 ? 2 : 1,
+              filter: slot === 0 ? "none" : "brightness(0.5)",
+              transform: slot === 0 ? "translateX(-50%)" : `translateX(calc(-50% + var(--fan) * ${side})) rotateY(${-22 * side}deg) scale(0.8)`,
+            }}
+          >
+            <video muted loop playsInline preload="none" controls={still && slot === 0} poster={`/video/${name}-poster.jpg`} aria-label={`A sire.lol profile page, demo ${i + 1}`} className="h-full w-full object-cover">
+              <source src={`/video/${name}-web.mp4`} type="video/mp4" />
+            </video>
+            {slot !== 0 && <button type="button" onClick={() => setFront(i)} aria-label={`Show demo ${i + 1}`} className="absolute inset-0 cursor-pointer" />}
+          </div>
+        );
+      })}
+    </div>
   );
 };
 
@@ -70,7 +94,7 @@ export const Hero = () => (
     </section>
     <section className="relative px-6 pb-12 lg:pb-20">
       <div className="mx-auto max-w-5xl">
-        <Reveal tilt><HeroVideo /></Reveal>
+        <Reveal tilt><HeroVideos /></Reveal>
       </div>
     </section>
   </>
