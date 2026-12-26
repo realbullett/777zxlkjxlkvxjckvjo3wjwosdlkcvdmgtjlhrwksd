@@ -337,7 +337,8 @@ export function SpotlightEffect() {
     el.style.background = "radial-gradient(650px circle at 50% 30%, rgba(255,244,220,0.16) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0.85) 65%)";
     const move = (e: PointerEvent | TouchEvent) => {
       const at = "touches" in e ? e.touches[0] : e;
-      el.style.background = `radial-gradient(650px circle at ${at.clientX}px ${at.clientY}px, rgba(255,244,220,0.16) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0.85) 65%)`;
+      const box = el.getBoundingClientRect(); // the dashboard preview does not start at the window corner
+      el.style.background = `radial-gradient(650px circle at ${at.clientX - box.left}px ${at.clientY - box.top}px, rgba(255,244,220,0.16) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0.85) 65%)`;
     };
     const events = ["pointermove", "pointerdown", "touchmove"] as const;
     events.forEach((n) => window.addEventListener(n, move, { passive: true }));

@@ -2013,7 +2013,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     </div>
 
     <div className="lg:w-[55%] flex-1 space-y-6">
-      <Preview user={user} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
+      <Preview user={user} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
 
       <div className="sl-surface rounded-[20px] p-5 space-y-4">
         <div className="flex items-center justify-between">
@@ -2489,14 +2489,15 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
         <div className="flex items-center justify-between mt-4">
           <div>
             <p className="text-sm text-white/80">Cursor Effect</p>
-            <p className="text-xs text-white/55">Particles that follow your cursor (spark / star)</p>
+            <p className="text-xs text-white/55">Effects that follow your cursor</p>
           </div>
-          <div className="flex gap-1">
-            {["none", "spark", "star"].map((e) => (
+          <div className="flex flex-wrap justify-end gap-1">
+            {["none", "spark", "star", "comet", "ribbon", "orbit", "halo", "web", "glyphs", "ripple"].map((e) => (
               <button
                 key={e}
                 onClick={async () => {
                   if (!user) return;
+                  if (["ribbon", "orbit", "halo", "web", "glyphs", "ripple"].includes(e) && !myBadges.includes("premium")) { showSaved("that's a premium effect", false); return; }
                   setCursorEffect(e);
                   await apiCall("update", { data: { cursor_effect: e } });
                   showSaved(`cursor: ${e}`);
@@ -2508,6 +2509,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                 }`}
               >
                 {e === "none" ? "off" : e}
+                {["ribbon", "orbit", "halo", "web", "glyphs", "ripple"].includes(e) && <Crown size={10} className="ml-1 inline text-blue-300" />}
               </button>
             ))}
           </div>
@@ -2999,7 +3001,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
         <style>{CustomFontFace(customFontUrl, customFontName)}</style>
       ) : null}
       <h3 className="text-sm font-semibold text-white/80 mb-4">Live Preview (depends on screen resolution)</h3>
-      <div className="sl-surface rounded-[20px] flex-1 flex flex-col min-h-0 relative" style={{ backgroundColor: backgroundColor || "#080808", cursor: customCursor ? `url("${ToSameOriginUrl(customCursor)}"), auto` : undefined }}>
+      <div className="sl-surface rounded-[20px] flex-1 flex flex-col min-h-0 relative overflow-hidden" style={{ ...(bgEffectColor ? ({ "--bg-effect-color": bgEffectColor } as object) : {}), backgroundColor: backgroundColor || "#080808", cursor: customCursor ? `url("${ToSameOriginUrl(customCursor)}"), auto` : undefined }}>
         {videoBg ? (
           <video src={videoBg} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
         ) : background ? (
@@ -3054,7 +3056,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
           initial={{ opacity: 0, y: 20 }}
           animate={entered ? { opacity: 1, y: 0 } : {}}
           transition={{ duration: 0.5 }}
-          className="relative z-0 flex items-start justify-center flex-1 p-3"
+          className="relative z-0 flex items-start justify-center flex-1 min-h-0 overflow-y-auto p-3"
         >
           <div className="text-center w-full max-w-4xl px-2 mx-auto my-auto">
             <div

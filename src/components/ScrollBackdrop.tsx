@@ -75,7 +75,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
       const v = clip.current;
       // played faster, not seeked: phones stutter badly when asked to jump to a frame on every step
       if (v) {
-        const rate = Math.round((1 + energy * 2) * 4) / 4;
+        const rate = Math.round((1 + energy * 0.5) * 4) / 4; // 1.5x at most: faster means more frames to decode, which stutters
         if (v.playbackRate !== rate) v.playbackRate = rate;
       }
       if (decoder) {

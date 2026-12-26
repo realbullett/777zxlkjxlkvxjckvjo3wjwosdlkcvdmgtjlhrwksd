@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import CursorExtra, { CURSORS } from "./CursorExtra";
 
 type Particle = {
   x: number;
@@ -11,7 +12,11 @@ type Particle = {
   hue: number;
 };
 
-export function CursorEffect({ type, Bounded }: { type: string; Bounded?: boolean }) {
+export function CursorEffect(props: { type: string; Bounded?: boolean }) {
+  return CURSORS[props.type] ? <CursorExtra {...props} /> : <Particles {...props} />;
+}
+
+function Particles({ type, Bounded }: { type: string; Bounded?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const mouseRef = useRef({ x: -1000, y: -1000 });

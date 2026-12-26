@@ -89,6 +89,7 @@ const dropItem: Variants = {
 };
 
 const PREMIUM_DISPLAY_EFFECTS = new Set(["glitch", "neon", "gradient-flow", "shine-sweep"]);
+const PREMIUM_CURSORS = new Set(["ribbon", "orbit", "halo", "web", "glyphs", "ripple"]);
 const PREMIUM_BG_EFFECTS = new Set(["particles", "galaxy", "matrix", "spotlight"]);
 
 type User = {
@@ -858,7 +859,7 @@ export default function Biolink() {
       {bgEffect === "ripples" && <RipplesEffect />}
       </div>
       )}
-      {user?.cursor_effect && user?.cursor_effect !== "none" && <CursorEffect type={user.cursor_effect} />}
+      {user?.cursor_effect && user?.cursor_effect !== "none" && (isPremium || !PREMIUM_CURSORS.has(user.cursor_effect)) && <CursorEffect type={user.cursor_effect} />}
       <div className="absolute inset-0 bg-black/30" />
 
       <VolumeControl Volume={Volume} Muted={Muted} OnVolume={ChangeVolume} OnMute={ToggleMute} />

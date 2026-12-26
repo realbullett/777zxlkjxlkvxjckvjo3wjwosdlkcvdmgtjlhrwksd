@@ -37,6 +37,7 @@ const USER_FIELDS = new Set([
 const TEXT_LIMITS = { display_name: 50, description: 2000, seo_title: 150, entry_text: 150, country: 64, use_case: 100 };
 
 const PREMIUM_VALUES = {
+  cursor_effect: new Set(["ribbon", "orbit", "halo", "web", "glyphs", "ripple"]),
   display_effect: new Set(["glitch", "neon", "gradient-flow", "shine-sweep"]),
   bg_effect: new Set(["particles", "galaxy", "matrix", "spotlight", "bubbles", "hearts", "leaves", "lightning"]),
 };
