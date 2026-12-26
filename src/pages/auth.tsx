@@ -238,31 +238,31 @@ export default function AuthPage() {
             }} className="space-y-4">
               {step === "otp" ? (
                 <>
-                <p className="text-xs text-white/40">Enter the 6-digit code sent to <span className="text-white/70">{pendingEmail}</span></p>
+                <p className="text-xs text-white/55">Enter the 6-digit code sent to <span className="text-white/70">{pendingEmail}</span></p>
                 <input
                   type="text"
                   placeholder="000000"
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 text-sm text-white text-center tracking-[0.5em] font-mono outline-none placeholder:text-white/10 focus:border-white/[0.15] transition-colors"
+                  className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 text-sm text-white text-center font-mono outline-none placeholder:text-white/45 focus:border-white/[0.15] transition-colors"
                   autoFocus
                 />
                 <button
                   type="submit"
                   disabled={otp.length !== 6 || loading}
-                  className="shimmer w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white active:scale-[.985] transition disabled:opacity-40 disabled:cursor-not-allowed "
                 >
                   {loading ? "verifying..." : "continue"}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setStep("form"); setOtp(""); setError(""); }}
-                  className="w-full text-xs text-white/30 hover:text-white/50 transition-colors"
+                  className="w-full text-xs text-white/55 hover:text-white/50 transition-colors"
                 >
                   back
                 </button>
                 {otpTimer > 0 ? (
-                  <p className="text-[11px] text-white/20 text-center">resend in {otpTimer}s</p>
+                  <p className="text-xs text-white/55 text-center">resend in {otpTimer}s</p>
                 ) : (
                   <button
                     type="button"
@@ -273,7 +273,7 @@ export default function AuthPage() {
                     {resending ? "sending..." : "resend code"}
                   </button>
                 )}
-                {error && <p className="text-[11px] text-red-400/80 text-center">{error}</p>}
+                {error && <p className="text-xs text-red-400/80 text-center">{error}</p>}
                 </>
               ) : (isSignUp && emailRegistrationsDisabled ? (
                 <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-4 text-center">
@@ -282,14 +282,14 @@ export default function AuthPage() {
                   </p>
                 </div>
               ) : (<>
-                <div className="relative flex items-center bg-white/[0.04] border border-blue-500/25 rounded-xl focus-within:border-blue-500/50 focus-within:shadow-[0_0_16px_rgba(59,130,246,0.1)] transition-all">
+                <div className="relative flex items-center bg-white/[0.04] border border-blue-500/25 rounded-xl focus-within:border-blue-500/50 transition">
                   <span className="absolute left-4 text-sm font-semibold tracking-tight pointer-events-none select-none"><span className="text-white/70">sire</span><span className="text-blue-500">.</span><span className="text-white/70">lol/</span></span>
                   <input
                     type="text"
                     placeholder="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-transparent border-0 rounded-xl pl-[4.5rem] pr-4 py-3.5 text-sm text-white font-medium outline-none placeholder:text-white/10 transition-colors"
+                    className="w-full bg-transparent border-0 rounded-xl pl-[4.5rem] pr-4 py-3.5 text-sm text-white font-medium outline-none placeholder:text-white/45 transition-colors"
                   />
                 </div>
               {isSignUp && (
@@ -300,10 +300,10 @@ export default function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   onBlur={() => setEmailTouched(true)}
-                  className={`w-full bg-white/[0.03] border rounded-xl px-4 py-3 text-sm text-white outline-none placeholder:text-white/10 focus:border-white/[0.15] transition-colors ${emailTouched && !isValidEmail(email) && email ? "border-red-500/40" : "border-white/[0.06]"}`}
+                  className={`w-full bg-white/[0.03] border rounded-xl px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 focus:border-white/[0.15] transition-colors ${emailTouched && !isValidEmail(email) && email ? "border-red-500/40" : "border-white/[0.06]"}`}
                 />
                 {emailTouched && !isValidEmail(email) && email && (
-                  <p className="text-[10px] text-red-400/60 mt-1">enter a valid email</p>
+                  <p className="text-xs text-red-400/60 mt-1">enter a valid email</p>
                 )}
               </div>
               )}
@@ -316,13 +316,13 @@ export default function AuthPage() {
                     placeholder="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 pr-20 text-sm text-white outline-none placeholder:text-white/10 focus:border-white/[0.15] transition-colors"
+                    className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 pr-20 text-sm text-white outline-none placeholder:text-white/45 focus:border-white/[0.15] transition-colors"
                   />
                   {isSignUp && (
                   <button
                     type="button"
                     onClick={generatePassword}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase tracking-wider text-white/30 hover:text-blue-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/[0.04]"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-white/55 hover:text-blue-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/[0.04]"
                   >
                     generate
                   </button>
@@ -331,7 +331,7 @@ export default function AuthPage() {
                 {isSignUp && (
                   <div className="mt-3 space-y-2">
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 h-1 rounded-full bg-white/[0.05] overflow-hidden shadow-[0_0_8px_rgba(59,130,246,0.15)]">
+                      <div className="flex-1 h-1 rounded-full bg-white/[0.05] overflow-hidden ">
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${(strength / 5) * 100}%` }}
@@ -339,13 +339,13 @@ export default function AuthPage() {
                           style={{ boxShadow: strength > 0 ? `0 0 12px ${strengthGlow}` : "0 0 8px rgba(59,130,246,0.15)" }}
                         />
                       </div>
-                      <span className="text-[10px] font-semibold text-white/30 tracking-wider leading-none">{strengthLabel}</span>
+                      <span className="text-xs font-semibold text-white/55 leading-none">{strengthLabel}</span>
                     </div>
                     {password && (
                       <motion.p
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-[11px] text-white/40 leading-relaxed"
+                        className="text-xs text-white/55 leading-relaxed"
                       >
                         <span className="text-blue-400/60">suggestion: </span>
                         {advice}
@@ -356,11 +356,11 @@ export default function AuthPage() {
               </div>
               <button
                 type="submit"
-                disabled={isSignUp ? (!isValidEmail(email) || !username.trim()) : (!password || (!email.trim() && !username.trim()))}                className="shimmer w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
+                disabled={isSignUp ? (!isValidEmail(email) || !username.trim()) : (!password || (!email.trim() && !username.trim()))}                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white active:scale-[.985] transition disabled:opacity-40 disabled:cursor-not-allowed "
               >
                 {loading ? "please wait..." : (isSignUp ? "create account" : "sign in")}
               </button>
-              {error && <p className="text-[11px] text-red-400/80 text-center">{error}</p>}
+              {error && <p className="text-xs text-red-400/80 text-center">{error}</p>}
               </>
               ))}
             </form>
@@ -370,7 +370,7 @@ export default function AuthPage() {
                 <div className="w-full border-t border-white/[0.06]" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="bg-[#0a0a0a] px-2 text-white/20">or</span>
+                <span className="bg-[#0a0a0a] px-2 text-white/55">or</span>
               </div>
             </div>
 
@@ -382,7 +382,7 @@ export default function AuthPage() {
               href="/api/auth/discord"
               onClick={(e) => { if (oauthLocked) e.preventDefault(); }}
               aria-disabled={oauthLocked}
-              className={`flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition-all ${oauthLocked ? "opacity-40 cursor-not-allowed" : "hover:scale-[1.02] active:scale-[0.98]"}`}
+              className={`flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition ${oauthLocked ? "opacity-40 cursor-not-allowed" : "active:scale-[.985]"}`}
               style={{ backgroundColor: "#5865F2" }}
             >
               <svg className="w-4 h-4" viewBox="0 0 127.14 96.36" fill="currentColor">
@@ -395,7 +395,7 @@ export default function AuthPage() {
               href="/api/auth/google"
               onClick={(e) => { if (oauthLocked) e.preventDefault(); }}
               aria-disabled={oauthLocked}
-              className={`mt-3 flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition-all border border-white/[0.06] bg-white/[0.02] ${oauthLocked ? "opacity-40 cursor-not-allowed" : "hover:scale-[1.02] active:scale-[0.98]"}`}
+              className={`mt-3 flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition border border-white/[0.06] bg-white/[0.02] ${oauthLocked ? "opacity-40 cursor-not-allowed" : "active:scale-[.985]"}`}
             >
               <svg className="w-4 h-4" viewBox="0 0 48 48">
                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -406,10 +406,10 @@ export default function AuthPage() {
               continue with google
             </a>
             {oauthLocked && (
-              <p className="text-center text-[11px] text-white/30 mt-3">{captchaBlocked ? "the captcha was blocked. turn off your ad blocker and reload" : "solve the captcha above to continue"}</p>
+              <p className="text-center text-xs text-white/55 mt-3">{captchaBlocked ? "the captcha was blocked. turn off your ad blocker and reload" : "solve the captcha above to continue"}</p>
             )}
 
-            <p className="text-center text-xs text-white/20 mt-6">
+            <p className="text-center text-xs text-white/55 mt-6">
               {isSignUp ? "already have an account? " : "don't have an account? "}
               <button
                 onClick={() => setIsSignUp(!isSignUp)}

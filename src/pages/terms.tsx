@@ -1,25 +1,26 @@
 import { useNavigate } from "react-router-dom";
 import SEO from "../components/SEO";
 import Logo from "../components/Logo";
+import SireBackdrop from "../components/SireBackdrop";
 
 export default function TermsPage() {
   const navigate = useNavigate();
   return (
-    <div className="relative min-h-screen bg-black">
+    <div className="relative isolate min-h-screen">
       <SEO title="sire.lol — terms of service" description="terms of service for sire.lol — rules and guidelines." path="/terms" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(37,99,235,0.08),transparent_70%)]" />
-      <div className="relative px-6 py-12 max-w-3xl mx-auto">
+      <SireBackdrop quiet />
+      <div className="relative px-6 py-12 max-w-[calc(68ch+6rem)] mx-auto">
         <div className="flex items-center justify-between mb-10">
           <button onClick={() => navigate("/")} className="hover:opacity-70 transition-opacity">
             <Logo ClassName="h-7 w-7" />
           </button>
-          <button onClick={() => navigate(-1)} className="text-sm text-white/40 hover:text-white/70 transition-colors">
+          <button onClick={() => navigate(-1)} className="text-sm text-white/55 hover:text-white/70 transition-colors">
             go back
           </button>
         </div>
-        <div className="glass-card rounded-2xl p-8 md:p-12 border border-white/10">
-          <h1 className="text-3xl md:text-4xl font-black tracking-tighter text-white mb-2">Terms of Service</h1>
-          <p className="text-sm text-white/30 mb-10">Last updated: July 2026</p>
+        <div className="sl-surface rounded-[20px] p-6 md:p-12">
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tighter text-white mb-2">Terms of Service</h1>
+          <p className="text-sm text-white/55 mb-10">Last updated: July 2026</p>
 
           <div className="space-y-8 text-sm text-white/60 leading-relaxed">
             <section>
@@ -71,7 +72,7 @@ export default function TermsPage() {
           </div>
         </div>
         <footer className="mt-10 text-center">
-          <p className="text-[10px] font-bold tracking-[0.2em] text-white/10">&copy; 2026 sire.lol refined identity</p>
+          <p className="text-xs font-semibold text-white/55">&copy; 2026 sire.lol refined identity</p>
         </footer>
       </div>
     </div>

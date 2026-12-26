@@ -21,6 +21,8 @@ import AboutPage from "../components/AboutPage";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
 import OwnerPage from "../components/OwnerPage";
+import SireBackdrop from "../components/SireBackdrop";
+import { buttonClass } from "../components/ui";
 import { normalizeWidgets } from "../lib/widgets";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { PlayClickSound } from "../lib/click-sounds";
@@ -752,74 +754,12 @@ export default function Biolink() {
 
   if (notFound) {
     return (
-      <div className="relative min-h-screen flex flex-col items-center justify-center bg-black overflow-hidden px-6">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_30%,rgba(37,99,235,0.12),transparent_70%)]" />
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-500/40 to-transparent" />
-
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-          className="relative flex flex-col items-center"
-        >
-          {/* 404 animation */}
-          <div className="relative select-none">
-            {/* glow */}
-            <div className="absolute inset-0 rounded-full bg-blue-500/15 blur-3xl" />
-
-            <motion.img
-              src="https://assets.dochipo.com/editor/animations/404-error/3acd113a-bcf3-4aae-9785-1dbbe6a2cb7c.gif"
-              alt="404"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="relative h-56 w-auto max-w-full object-contain select-none"
-              draggable={false}
-            />
-
-            {/* floating question mark */}
-            <motion.div
-              animate={{ y: [0, -6, 0], rotate: [-6, 6, -6] }}
-              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-              className="absolute -right-1 top-1 font-display text-5xl font-black text-blue-500 drop-shadow-[0_0_14px_rgba(59,130,246,0.7)]"
-            >
-              ?
-            </motion.div>
-          </div>
-
-          {/* copy */}
-          <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15, duration: 0.6 }}
-            className="mt-10 text-center font-display text-2xl md:text-3xl font-black lowercase tracking-tight text-white/85"
-          >
-            you weren't supposed to be here,
-            <br />
-            <span className="text-gradient">welcome to the 404 club</span>
-          </motion.p>
-
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3, duration: 0.6 }}
-            className="mt-3 text-sm text-white/30"
-          >
-            this page doesn't exist, but hey, at least you found the club.
-          </motion.p>
-
-          <motion.button
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.6 }}
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => navigate("/")}
-            className="shimmer mt-8 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-[0_0_30px_rgba(37,99,235,0.4)]"
-          >
-            take me home
-          </motion.button>
-        </motion.div>
+      <div className="relative isolate flex min-h-screen flex-col items-center justify-center px-6 text-center">
+        <SireBackdrop />
+        <div className="sl-glass max-w-md rounded-[28px] p-8">
+          <h1 className="font-display text-3xl font-semibold tracking-tight">This page doesn't exist</h1>
+          <button type="button" onClick={() => navigate("/")} className={`mt-6 ${buttonClass()}`}>Go to sire.lol</button>
+        </div>
       </div>
     );
   }

@@ -1,31 +1,38 @@
-import {StrictMode} from 'react';
+import {StrictMode, lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import {BrowserRouter, Routes, Route} from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { Analytics } from '@vercel/analytics/react';
-import App from './App.tsx';
-import AuthPage from './pages/auth.tsx';
-import Dashboard from './pages/dashboard.tsx';
-import Welcome from './pages/welcome.tsx';
-import Biolink from './pages/biolink.tsx';
-import LeaderboardPage from './pages/leaderboard.tsx';
-import PrivacyPage from './pages/privacy.tsx';
-import TermsPage from './pages/terms.tsx';
 import './index.css';
+
+// Each screen is its own download, so a visitor to a profile never fetches the dashboard.
+const App = lazy(() => import('./App.tsx'));
+const AuthPage = lazy(() => import('./pages/auth.tsx'));
+const Dashboard = lazy(() => import('./pages/dashboard.tsx'));
+const Welcome = lazy(() => import('./pages/welcome.tsx'));
+const Biolink = lazy(() => import('./pages/biolink.tsx'));
+const LeaderboardPage = lazy(() => import('./pages/leaderboard.tsx'));
+const PrivacyPage = lazy(() => import('./pages/privacy.tsx'));
+const TermsPage = lazy(() => import('./pages/terms.tsx'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<App />} />
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/welcome" element={<Welcome />} />
-        <Route path="/leaderboard" element={<LeaderboardPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/terms" element={<TermsPage />} />
-        <Route path="/:username" element={<Biolink />} />
-      </Routes>
-    </BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<App />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/welcome" element={<Welcome />} />
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/:username" element={<Biolink />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </MotionConfig>
     <Analytics />
   </StrictMode>,
 );

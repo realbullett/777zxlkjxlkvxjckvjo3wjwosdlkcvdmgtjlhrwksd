@@ -240,14 +240,14 @@ export default function Welcome() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_40%_at_50%_0%,rgba(37,99,235,0.14),transparent_70%)]" />
       <div className="relative mx-auto flex min-h-screen w-full max-w-xl flex-col px-6 py-6">
         <div className="flex items-center justify-between">
-          <button onClick={() => navigate("/")} className="text-lg font-bold tracking-tight">
+          <button onClick={() => navigate("/")} className="text-lg font-semibold tracking-tight">
             <span className="text-blue-400">sire</span>.lol
           </button>
           <div className="flex items-center gap-1.5">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex items-center gap-1.5">
-                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-all ${
-                  i < step ? "bg-blue-600 text-white" : i === step ? "bg-blue-600/25 border border-blue-500/50 text-blue-200" : "bg-white/[0.06] text-white/40"
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition ${
+                  i < step ? "bg-blue-600 text-white" : i === step ? "bg-blue-600/25 border border-blue-500/50 text-blue-200" : "bg-white/[0.06] text-white/55"
                 }`}>
                   {i < step ? <Check size={13} /> : i + 1}
                 </div>
@@ -261,14 +261,14 @@ export default function Welcome() {
           <AnimatePresence mode="wait">
             {step === 0 && (
               <motion.div key="s0" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">How are you planning to use sire.lol?</h1>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">How are you planning to use sire.lol?</h1>
                 <p className="mt-2 text-sm leading-relaxed text-white/50">Understanding your intended use of sire.lol enables us to optimize our platform, ensuring it supports your goals.</p>
                 <div className="mt-6 flex flex-col gap-3">
                   {USE_CASES.map((c) => (
                     <button
                       key={c.id}
                       onClick={() => setUseCase(c.id)}
-                      className={`flex items-center gap-3 rounded-2xl border px-5 py-4 text-left text-sm font-medium transition-all ${
+                      className={`flex items-center gap-3 rounded-2xl border px-5 py-4 text-left text-sm font-medium transition ${
                         useCase === c.id ? "border-blue-500/60 bg-blue-600/10 text-white" : "border-white/10 bg-white/[0.03] text-white/80 hover:border-white/25"
                       }`}
                     >
@@ -281,11 +281,11 @@ export default function Welcome() {
                   <button
                     onClick={() => saveUseCase(false)}
                     disabled={!useCase || saving}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition-all hover:bg-blue-600/35 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : <>Continue <ArrowRight size={16} /></>}
                   </button>
-                  <button onClick={() => saveUseCase(true)} className="rounded-xl border border-white/10 bg-white/[0.04] px-6 py-3 text-sm font-medium text-white/70 transition-all hover:border-white/25">
+                  <button onClick={() => saveUseCase(true)} className="rounded-xl border border-white/10 bg-white/[0.04] px-6 py-3 text-sm font-medium text-white/70 transition hover:border-white/25">
                     Skip
                   </button>
                 </div>
@@ -294,12 +294,12 @@ export default function Welcome() {
 
             {step === 1 && (
               <motion.div key="s1" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Are you ready to upgrade yet?</h1>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Are you ready to upgrade yet?</h1>
                 <p className="mt-2 text-sm text-white/50">Get to a new level of creativity with sire.lol Premium</p>
                 <div className="relative mt-6 overflow-hidden rounded-3xl border border-blue-500/25 bg-gradient-to-br from-blue-600/20 via-blue-500/[0.07] to-white/[0.03] p-7">
                   <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_40%_at_50%_0%,rgba(255,255,255,0.08),transparent_70%)]" />
                   <Crown size={40} className="relative text-blue-300 drop-shadow-[0_0_15px_rgba(37,99,235,0.6)]" />
-                  <p className="relative mt-3 text-2xl font-bold">Premium</p>
+                  <p className="relative mt-3 text-2xl font-semibold">Premium</p>
                   <p className="relative mt-1 text-sm text-white/55">The perfect plan to discover your creativity & unlock more features.</p>
                   <div className="relative mt-5 flex flex-col gap-2.5">
                     {PREMIUM_FEATURES.map((f) => (
@@ -311,14 +311,14 @@ export default function Welcome() {
                   </div>
                   <button
                     onClick={() => finish("premium")}
-                    className="relative mt-6 w-full rounded-xl border border-white/10 bg-black/40 py-3 text-sm font-semibold text-white/85 transition-all hover:border-blue-500/40 hover:text-white"
+                    className="relative mt-6 w-full rounded-xl border border-white/10 bg-black/40 py-3 text-sm font-semibold text-white/85 transition hover:border-blue-500/40 hover:text-white"
                   >
                     Learn more
                   </button>
                 </div>
                 <button
                   onClick={next}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition-all hover:bg-blue-600/35"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35"
                 >
                   Continue <ArrowRight size={16} />
                 </button>
@@ -327,7 +327,7 @@ export default function Welcome() {
 
             {step === 2 && (
               <motion.div key="s2" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Let's set up your profile</h1>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Let's set up your profile</h1>
                 <p className="mt-2 text-sm text-white/50">Pick a display name and write a short bio. You can change everything later.</p>
                 <div className="mt-6 flex flex-col gap-3">
                   <div>
@@ -336,7 +336,7 @@ export default function Welcome() {
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value.slice(0, 32))}
                       placeholder={user?.username || "your name"}
-                      className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-blue-500/50"
+                      className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 focus:border-blue-500/50"
                     />
                   </div>
                   <div>
@@ -346,7 +346,7 @@ export default function Welcome() {
                       onChange={(e) => setBio(e.target.value.slice(0, 160))}
                       placeholder="tell the world who you are..."
                       rows={3}
-                      className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-blue-500/50"
+                      className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 focus:border-blue-500/50"
                     />
                   </div>
                 </div>
@@ -354,11 +354,11 @@ export default function Welcome() {
                   <button
                     onClick={() => saveProfile(false)}
                     disabled={saving}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition-all hover:bg-blue-600/35 disabled:opacity-40"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:opacity-40"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : <>Continue <ArrowRight size={16} /></>}
                   </button>
-                  <button onClick={() => saveProfile(true)} className="rounded-xl border border-white/10 bg-white/[0.04] px-6 py-3 text-sm font-medium text-white/70 transition-all hover:border-white/25">
+                  <button onClick={() => saveProfile(true)} className="rounded-xl border border-white/10 bg-white/[0.04] px-6 py-3 text-sm font-medium text-white/70 transition hover:border-white/25">
                     Skip
                   </button>
                 </div>
@@ -367,7 +367,7 @@ export default function Welcome() {
 
             {step === 3 && (
               <motion.div key="s3" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Steal a starting look?</h1>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Steal a starting look?</h1>
                 <p className="mt-2 text-sm text-white/50">Pick one of the community's trending templates and make it yours. Totally optional — you can change everything later.</p>
                 <div className="mt-6 flex flex-col gap-3">
                   {tplLoading && (
@@ -389,14 +389,14 @@ export default function Welcome() {
                           {t.avatar_url ? (
                             <img src={String(t.avatar_url)} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-sm font-bold text-white/40">
+                            <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-white/55">
                               {(String(t.alias || t.username))[0].toUpperCase()}
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-white">{String(t.alias || t.username)}</p>
-                          <p className="mt-0.5 flex items-center gap-2 text-[11px] text-white/45">
+                          <p className="mt-0.5 flex items-center gap-2 text-xs text-white/45">
                             <span className="flex items-center gap-1 text-emerald-400"><TrendingUp size={11} /> trending</span>
                             <span>{s.installs} user{s.installs === 1 ? "" : "s"}</span>
                             <span className="flex items-center gap-1"><Star size={11} className="text-yellow-400" />{s.stars}</span>
@@ -405,7 +405,7 @@ export default function Welcome() {
                         <button
                           onClick={() => installStarter(t)}
                           disabled={installing !== null}
-                          className="shrink-0 rounded-xl border border-blue-500/40 bg-blue-600/25 px-4 py-2 text-xs font-semibold transition-all hover:bg-blue-600/35 disabled:opacity-40"
+                          className="shrink-0 rounded-xl border border-blue-500/40 bg-blue-600/25 px-4 py-2 text-xs font-semibold transition hover:bg-blue-600/35 disabled:opacity-40"
                         >
                           {busy ? <Loader2 size={14} className="animate-spin" /> : "use this"}
                         </button>
@@ -413,7 +413,7 @@ export default function Welcome() {
                     );
                   })}
                   {templates.length > 3 && (
-                    <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-white/35">more templates</p>
+                    <p className="mt-1 text-xs font-semibold text-white/55">more templates</p>
                   )}
                   {templates.slice(3).map((t) => {
                     const s = tplStats[t.user_id] || { installs: 0, stars: 0 };
@@ -424,14 +424,14 @@ export default function Welcome() {
                           {t.avatar_url ? (
                             <img src={String(t.avatar_url)} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-xs font-bold text-white/40">
+                            <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-white/55">
                               {(String(t.alias || t.username))[0].toUpperCase()}
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-white/85">{String(t.alias || t.username)}</p>
-                          <p className="mt-0.5 flex items-center gap-2 text-[11px] text-white/40">
+                          <p className="mt-0.5 flex items-center gap-2 text-xs text-white/55">
                             <span>{s.installs} user{s.installs === 1 ? "" : "s"}</span>
                             <span className="flex items-center gap-1"><Star size={11} className="text-yellow-400" />{s.stars}</span>
                           </p>
@@ -439,7 +439,7 @@ export default function Welcome() {
                         <button
                           onClick={() => installStarter(t)}
                           disabled={installing !== null}
-                          className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white/75 transition-all hover:border-white/25 disabled:opacity-40"
+                          className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white/75 transition hover:border-white/25 disabled:opacity-40"
                         >
                           {busy ? <Loader2 size={14} className="animate-spin" /> : "use this"}
                         </button>
@@ -450,7 +450,7 @@ export default function Welcome() {
                 <button
                   onClick={next}
                   disabled={installing !== null}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] py-3 text-sm font-medium text-white/70 transition-all hover:border-white/25 disabled:opacity-40"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] py-3 text-sm font-medium text-white/70 transition hover:border-white/25 disabled:opacity-40"
                 >
                   Skip for now <ArrowRight size={16} />
                 </button>
@@ -459,14 +459,14 @@ export default function Welcome() {
 
             {step === 4 && (
               <motion.div key="s4" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Pick your profile layout</h1>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Pick your profile layout</h1>
                 <p className="mt-2 text-sm text-white/50">Choose how your panel looks. You can switch it anytime from the dashboard.</p>
                 <div className="mt-6 grid grid-cols-2 gap-3">
                   {LAYOUTS.map((L) => (
                     <button
                       key={L.id}
                       onClick={() => setLayout(L.id)}
-                      className={`rounded-2xl border p-2.5 text-left transition-all ${
+                      className={`rounded-2xl border p-2.5 text-left transition ${
                         layout === L.id ? "border-blue-500/60 bg-blue-600/10" : "border-white/10 bg-white/[0.03] hover:border-white/25"
                       }`}
                     >
@@ -479,11 +479,11 @@ export default function Welcome() {
                   <button
                     onClick={saveLayout}
                     disabled={saving}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition-all hover:bg-blue-600/35 disabled:opacity-40"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:opacity-40"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : <>Continue <ArrowRight size={16} /></>}
                   </button>
-                  <button onClick={next} className="rounded-xl border border-white/10 bg-white/[0.04] px-6 py-3 text-sm font-medium text-white/70 transition-all hover:border-white/25">
+                  <button onClick={next} className="rounded-xl border border-white/10 bg-white/[0.04] px-6 py-3 text-sm font-medium text-white/70 transition hover:border-white/25">
                     Skip
                   </button>
                 </div>
@@ -492,7 +492,7 @@ export default function Welcome() {
 
             {step === 5 && (
               <motion.div key="s5" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-                <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                   <PartyPopper size={24} className="text-blue-300" /> You've reached the end!
                 </h1>
                 <p className="mt-2 text-sm leading-relaxed text-white/50">You can now start customizing your profile! Don't forget to share your page with your friends as well.</p>
@@ -507,13 +507,13 @@ export default function Welcome() {
                     href={`/${user?.username}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-semibold text-white/80 transition-all hover:border-white/25"
+                    className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-semibold text-white/80 transition hover:border-white/25"
                   >
                     Open Page <ExternalLink size={13} />
                   </a>
                 </div>
 
-                <p className="mt-8 text-xl font-bold">Quick Links</p>
+                <p className="mt-8 text-xl font-semibold">Quick Links</p>
                 <div className="mt-3 flex flex-col gap-1.5 text-sm">
                   {[
                     { label: "Account overview", tab: "overview", hint: "sire.lol/dashboard" },
@@ -523,21 +523,21 @@ export default function Welcome() {
                   ].map((l) => (
                     <button key={l.tab} onClick={() => finish(l.tab)} className="group flex items-center gap-2 text-left">
                       <span className="text-white/75 transition-colors group-hover:text-white">{l.label}</span>
-                      <span className="text-white/30">•</span>
+                      <span className="text-white/55">•</span>
                       <span className="text-white/45 transition-colors group-hover:text-blue-300">{l.hint}</span>
                     </button>
                   ))}
                 </div>
 
-                <p className="mt-8 text-xl font-bold">Support</p>
+                <p className="mt-8 text-xl font-semibold">Support</p>
                 <div className="mt-3 flex flex-wrap gap-2.5">
-                  <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition-all hover:border-white/25">
+                  <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition hover:border-white/25">
                     <MessagesSquare size={14} /> Discord Server
                   </a>
-                  <button onClick={() => window.open("/terms", "_blank")} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition-all hover:border-white/25">
+                  <button onClick={() => window.open("/terms", "_blank")} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition hover:border-white/25">
                     <FileText size={14} /> Terms
                   </button>
-                  <button onClick={() => window.open("/privacy", "_blank")} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition-all hover:border-white/25">
+                  <button onClick={() => window.open("/privacy", "_blank")} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-semibold text-white/80 transition hover:border-white/25">
                     <ShieldCheck size={14} /> Privacy
                   </button>
                 </div>
@@ -545,7 +545,7 @@ export default function Welcome() {
                 <button
                   onClick={() => finish()}
                   disabled={saving}
-                  className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition-all hover:bg-blue-600/35 disabled:opacity-40"
+                  className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:opacity-40"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <>Finish <ArrowRight size={16} /></>}
                 </button>

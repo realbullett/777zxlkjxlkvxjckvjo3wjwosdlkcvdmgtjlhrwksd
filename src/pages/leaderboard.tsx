@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, Crown, Eye, Heart, TrendingUp, Trophy } from "lucide-react";
 import SEO from "../components/SEO";
+import SireBackdrop from "../components/SireBackdrop";
 import { Navbar } from "../components/Navbar";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 // fuhhh profile reads go via /api now cuhhh :broken_heart:
@@ -163,31 +164,17 @@ export default function LeaderboardPage() {
   const totalViews = data.reduce((a, b) => a + b.views, 0);
   const totalLikes = data.reduce((a, b) => a + b.likes, 0);
   const Metric = sort === "likes" ? totalLikes : totalViews;
-  const stars = useRef(Array.from({ length: 28 }, (_, i) => ({
-    x: (i * 37 + 11) % 100,
-    y: (i * 53 + 7) % 100,
-    s: 1 + (i % 3),
-    d: (i * 0.23).toFixed(2),
-  })));
-
   const pods = [
-    { e: top3.find((x) => x.rank === 2), cls: "p2", rank: 2, delay: 1200 },
-    { e: top3.find((x) => x.rank === 1), cls: "p1", rank: 1, delay: 350 },
-    { e: top3.find((x) => x.rank === 3), cls: "p3", rank: 3, delay: 2100 },
+    { e: top3.find((x) => x.rank === 2), cls: "p2", rank: 2, delay: 100 },
+    { e: top3.find((x) => x.rank === 1), cls: "p1", rank: 1, delay: 0 },
+    { e: top3.find((x) => x.rank === 3), cls: "p3", rank: 3, delay: 200 },
   ];
 
   return (
-    <div className="relative min-h-screen bg-black overflow-hidden" style={{ background: "#0a0a0a" }}>
+    <div className="relative isolate min-h-screen overflow-hidden">
       <SEO title="sire.lol — leaderboard" description="top profiles on sire.lol ranked by views." path="/leaderboard" />
       <Navbar />
-      <div className="lb-bgfx">
-        <div className="lb-orb lb-o1" />
-        <div className="lb-orb lb-o2" />
-        <div className="lb-orb lb-o3" />
-        {stars.current.map((s, i) => (
-          <span key={i} className="lb-star" style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, animationDelay: `${s.d}s` }} />
-        ))}
-      </div>
+      <SireBackdrop quiet />
 
       <div className="lb-wrap">
         <div className="lb-hero">
@@ -241,7 +228,7 @@ export default function LeaderboardPage() {
           </div>
         ) : data.length === 0 ? (
           <div className="text-center py-24">
-            <p className="text-sm text-white/20">No data yet</p>
+            <p className="text-sm text-white/55">No data yet</p>
           </div>
         ) : (
           <>
@@ -319,7 +306,7 @@ export default function LeaderboardPage() {
           }}
         >
           <b style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#fff" }}>{tip.name}</b>
-          <span style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,.55)", marginTop: 2 }}>{tip.desc}</span>
+          <span style={{ display: "block", fontSize: 12, color: "rgba(255,255,255,.55)", marginTop: 2 }}>{tip.desc}</span>
         </div>
       )}
     </div>

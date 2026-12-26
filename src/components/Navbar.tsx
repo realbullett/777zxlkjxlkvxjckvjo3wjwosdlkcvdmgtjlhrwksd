@@ -1,62 +1,65 @@
-import { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Menu, X } from "lucide-react";
 import Logo from "./Logo";
+import { buttonClass } from "./ui";
+
+const DISCORD = "https://discord.gg/npN6H47KEn";
+const item = "inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-[var(--sl-text-2)] transition-colors hover:text-white";
 
 export const Navbar = () => {
-  const [shrunk, setShrunk] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const onScroll = () => setShrunk(window.scrollY > 60);
+    const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  return (
-    <div className="pointer-events-none fixed top-0 left-0 z-50 w-full px-4 py-4">
-      <motion.nav
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1, maxWidth: shrunk ? "48rem" : "64rem" }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-        className="pointer-events-auto mx-auto flex h-12 max-w-5xl items-center justify-between glass-card rounded-full px-5 glow-blue"
-      >
-        <div className="flex items-center gap-6">
-          <Link to="/" className="block shrink-0">
-            <Logo ClassName="h-7 w-7 text-base" />
-          </Link>
-          
-          <div className="hidden items-center gap-6 md:flex">
-            <Link to="/" className="text-sm font-semibold text-white/40 transition-all hover:text-white">
-              Home
-            </Link>
-            <Link to="/leaderboard" className="text-sm font-semibold text-white/40 transition-all hover:text-white">
-              Leaderboard
-            </Link>
-            <Link to="/privacy" className="text-sm font-semibold text-white/40 transition-all hover:text-white">
-              Privacy
-            </Link>
-            <Link to="/terms" className="text-sm font-semibold text-white/40 transition-all hover:text-white">
-              Terms
-            </Link>
-            <a
-              href="https://discord.gg/npN6H47KEn"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-semibold text-white/40 transition-all hover:text-white"
-            >
-              Discord
-            </a>
-          </div>
-        </div>
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      menuButton.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
-        <div className="flex items-center gap-4">
-          <Link to="/auth" className="text-sm font-semibold text-white/50 hover:text-white transition-colors">
-            sign in
+  const links = (
+    <>
+      <Link to="/" className={item} onClick={() => setOpen(false)}>Home</Link>
+      <Link to="/leaderboard" className={item} onClick={() => setOpen(false)}>Leaderboard</Link>
+      <a href={DISCORD} target="_blank" rel="noopener noreferrer" className={item}>Discord</a>
+    </>
+  );
+
+  return (
+    <header className="pointer-events-none fixed left-0 top-0 z-50 w-full px-4 py-3">
+      <nav aria-label="Main" className="sl-glass pointer-events-auto mx-auto flex h-14 max-w-5xl items-center justify-between rounded-full px-3 sm:px-5">
+        <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full bg-[#05070c]/60 transition-opacity duration-200 ${scrolled ? "opacity-100" : "opacity-0"}`} />
+        <div className="relative flex items-center gap-6">
+          <Link to="/" aria-label="sire.lol home" className="grid h-11 w-11 shrink-0 place-items-center rounded-full">
+            <Logo ClassName="h-7 w-7" />
           </Link>
-          <Link to="/auth" className="shimmer rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition-all hover:bg-white hover:text-black hover:scale-105 active:scale-95 shadow-[0_0_20px_rgba(37,99,235,0.3)]">
-            register
-          </Link>
+          <div className="hidden items-center gap-6 md:flex">{links}</div>
         </div>
-      </motion.nav>
-    </div>
+        <div className="relative flex items-center gap-2 sm:gap-4">
+          <Link to="/auth" className={`${item} max-md:hidden`}>Sign in</Link>
+          <Link to="/auth" className={buttonClass("primary", true)}>Register</Link>
+          <button ref={menuButton} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="nav-menu" aria-label="Menu" className="grid h-11 w-11 cursor-pointer place-items-center rounded-full md:hidden">
+            {open ? <X size={18} strokeWidth={1.75} /> : <Menu size={18} strokeWidth={1.75} />}
+          </button>
+        </div>
+      </nav>
+      {open ? (
+        <div id="nav-menu" className="sl-surface pointer-events-auto mx-auto mt-2 flex max-w-5xl flex-col rounded-[20px] !bg-[#0d1322] px-5 py-3 md:hidden">
+          {links}
+          <Link to="/auth" className={item}>Sign in</Link>
+        </div>
+      ) : null}
+    </header>
   );
 };
