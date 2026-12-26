@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState, useRef } from "react";
-import { Toggle, buttonClass } from "../components/ui";
+import { Toggle, buttonClass, Loading } from "../components/ui";
 import SireBackdrop from "../components/SireBackdrop";
 import DashSidebar from "../components/DashSidebar";
 import { SaveBar, useDraft, confirmLeave } from "../components/SaveBar";
@@ -3392,7 +3392,7 @@ function UserBadges({ user, onTab }: { user: User | null; onTab?: (t: TabId) => 
     await apiCall("badge_pref", { badge, hidden: next.hidden, byName: next.byName });
   };
 
-  if (loading) return <div className="sl-surface rounded-[20px] p-6"><p className="text-sm text-white/55">loading...</p></div>;
+  if (loading) return <Loading className="min-h-[240px]" />;
 
   const applyColor = async (Next: string) => {
     const Prev = badgeColor;
@@ -4625,9 +4625,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
       )}
 
       {loading ? (
-        <div className="sl-surface rounded-[20px] p-12 flex items-center justify-center">
-          <p className="text-sm text-white/55 italic">loading templates...</p>
-        </div>
+        <Loading className="min-h-[420px]" />
       ) : filtered.length === 0 ? (
         <div className="sl-surface rounded-[20px] p-12 flex items-center justify-center">
           <p className="text-sm text-white/55 italic">
@@ -5493,9 +5491,10 @@ function Premium({ user }: { user: User | null }) {
           </span>
         </div>
 
-        <div className="relative sl-surface rounded-[20px] p-6 sm:p-10 flex flex-col items-center justify-center gap-3 text-center ">
+        {!loaded ? <Loading className="min-h-[260px]" /> : (
+        <div className="relative sl-surface rounded-[20px] p-6 sm:p-10 flex min-h-[260px] flex-col items-center justify-center gap-3 text-center ">
           <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(ellipse_60%_40%_at_50%_0%,rgba(255,255,255,0.1),transparent_70%)] pointer-events-none" />
-          {!loaded ? null : premium ? (
+          {premium ? (
             <>
               <img src="/emojis/premium.png" alt="premium" className="relative h-14 w-14 object-contain drop-shadow-[0_0_15px_rgba(37,99,235,0.5)]" />
               <p className="relative font-semibold text-lg">you have premium</p>
@@ -5508,9 +5507,11 @@ function Premium({ user }: { user: User | null }) {
               </div>
               <p className="relative font-semibold text-lg">you're on the free plan</p>
               <p className="relative text-sm text-white/50 max-w-sm">premium unlocks 4 widget pages, exclusive effects, the premium badge, and more.</p>
+              <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noopener noreferrer" className={`relative mt-2 ${buttonClass()}`}>Ask about Premium on Discord</a>
             </>
           )}
         </div>
+        )}
 
         <div className="mt-8">
           <p id="sub-what-you-get" className="text-sm font-semibold text-white/80 mb-4">included features</p>
@@ -5660,10 +5661,6 @@ function HostManager({
     }
   };
 
-  useEffect(() => {
-    loadItems();
-  }, [user]);
-
   const upload = async (file: File) => {
     setError("");
     if (file.size > 10 * 1024 * 1024) { setError("File too large (max 10MB). Please compress your file to reduce the file size and try again."); return; }
@@ -5699,7 +5696,17 @@ function HostManager({
     return `${bytes}b`;
   };
 
-  if (premiumChecked && !premium) {
+  if (!premiumChecked) {
+    return (
+      <div>
+        <h1 className={`${TITLE} mb-8`}>{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
+        <Loading className="min-h-[220px]" />
+        <Loading className="mt-8 min-h-[120px]" />
+      </div>
+    );
+  }
+
+  if (!premium) {
     return (
       <div className="relative">
         <div className="relative z-10 flex flex-col items-center justify-center text-center py-20 gap-4">
@@ -5762,7 +5769,9 @@ function HostManager({
 
         <div className="mt-8">
           <p id={kind === "media" ? "sub-uploaded-media" : "sub-uploaded-files"} className="text-sm font-semibold text-white/80 mb-4">your files ({items.length})</p>
-          {items.length === 0 ? (
+          {!loaded ? (
+            <Loading className="min-h-[120px]" />
+          ) : items.length === 0 ? (
             <div className="sl-surface rounded-[20px] p-8 flex items-center justify-center">
               <p className="text-sm text-white/55 italic">{emptyText}</p>
             </div>

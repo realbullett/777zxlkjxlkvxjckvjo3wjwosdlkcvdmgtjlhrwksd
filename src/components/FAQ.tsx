@@ -8,7 +8,7 @@ const faqs = [
   },
   {
     q: "Is sire.lol free?",
-    a: "Yes, we offer a lifetime free plan that includes all essential features. For power users, our Premium plan offers advanced customization for a one-time fee."
+    a: "Yes, we offer a lifetime free plan that includes all essential features. For power users, our Premium plan offers advanced customization."
   },
   {
     q: "Why choose sire.lol?",

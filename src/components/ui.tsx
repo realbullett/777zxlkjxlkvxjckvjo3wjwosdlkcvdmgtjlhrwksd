@@ -1,4 +1,4 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
 const variants = {
@@ -33,6 +33,20 @@ export function Field({ label, hint, error, after, className = "", ...rest }: In
         {after ? <div className="absolute inset-y-0 right-1 flex items-center">{after}</div> : null}
       </div>
       {note ? <p id={`${id}-note`} role={error ? "alert" : undefined} className={`mt-1.5 text-[13px] leading-snug ${error ? "text-red-300" : "text-[var(--sl-text-2)]"}`}>{note}</p> : null}
+    </div>
+  );
+}
+
+// Holds the space while data loads; the word only appears if it takes more than a moment.
+export function Loading({ className = "" }: { className?: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 300);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div role="status" className={`sl-surface flex items-center justify-center rounded-[20px] text-sm text-[var(--sl-text-2)] ${className}`}>
+      {slow ? "Loading..." : ""}
     </div>
   );
 }

@@ -40,22 +40,24 @@ function SafeImg({ src, ClassName, Fallback }: { src: string; ClassName: string;
 }
 
 export default function LastfmCard({ config, instant = false }: { config: LastfmConfig; instant?: boolean }) {  const [info, setInfo] = useState<FmInfo | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const username = (config.username || "").trim();
 
   useEffect(() => {
     if (!username) return;
     let alive = true;
     setInfo(null);
-    setFailed(false);
+    setFailed("");
     fetch(`/api/me?action=lastfm&user=${encodeURIComponent(username)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
+      .then(async (r) => {
+        const j = await r.json().catch(() => null);
         if (!alive) return;
-        if (!j || !j.name) { setFailed(true); return; }
-        setInfo(j as FmInfo);
+        if (r.ok && j?.name) { setInfo(j as FmInfo); return; }
+        if (r.status === 404) setFailed("couldn't find this last.fm profile, check the username");
+        else if (r.status === 503 && j?.error) setFailed(j.error);
+        else setFailed("last.fm isn't answering right now");
       })
-      .catch(() => { if (alive) setFailed(true); });
+      .catch(() => { if (alive) setFailed("last.fm isn't answering right now"); });
     return () => { alive = false; };
   }, [username]);
 
@@ -79,7 +81,7 @@ export default function LastfmCard({ config, instant = false }: { config: Lastfm
       )}
       {failed && (
         <p className="text-sm" style={{ color: "var(--text-color, #ffffff)", opacity: 0.5 }}>
-          couldn't load this last.fm profile — check the username
+          {failed}
         </p>
       )}
       {info && (

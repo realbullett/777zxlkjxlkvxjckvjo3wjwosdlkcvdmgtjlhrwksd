@@ -1586,16 +1586,24 @@ async function lastfmInfo(req, res) {
   const username = String(req.query.user || "").trim().slice(0, 64);
   const key = process.env.LASTFM_API_KEY || "";
   if (!username) { res.status(400).json({ error: "Missing user" }); return; }
-  if (!key) { res.status(500).json({ error: "Last.fm not configured" }); return; }
+  const notSetUp = (why) => {
+    console.error(`lastfm: ${why}`);
+    res.status(503).json({ error: "Last.fm isn't set up on this site (LASTFM_API_KEY)." });
+  };
+  if (!key) { notSetUp("LASTFM_API_KEY is not set"); return; }
   try {
     const base = `https://ws.audioscrobbler.com/2.0/?api_key=${encodeURIComponent(key)}&format=json&user=${encodeURIComponent(username)}`;
     const [infoR, recentR] = await Promise.all([
       fetch(`${base}&method=user.getinfo`),
       fetch(`${base}&method=user.getrecenttracks&limit=4&extended=0`),
     ]);
-    if (!infoR.ok || !recentR.ok) { res.status(502).json({ error: "Last.fm fetch failed" }); return; }
     const info = await infoR.json().catch(() => null);
-    const recent = await recentR.json().catch(() => null);
+    // Last.fm's own codes: 6 no such user, 10 bad key, 26 key suspended
+    if (info?.error === 10 || info?.error === 26) { notSetUp("LASTFM_API_KEY was rejected by Last.fm"); return; }
+    if (info?.error === 6) { res.status(404).json({ error: "Last.fm user not found" }); return; }
+    if (!infoR.ok) { res.status(502).json({ error: "Last.fm fetch failed" }); return; }
+    // some users hide their recent tracks; that must not hide the whole card
+    const recent = recentR.ok ? await recentR.json().catch(() => null) : null;
     const u = info?.user;
     if (!u || u.name === undefined) { res.status(404).json({ error: "Last.fm user not found" }); return; }
     const pickImg = (arr) => {
