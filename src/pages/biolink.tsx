@@ -201,6 +201,7 @@ export default function Biolink() {
   const [decoUrl, setDecoUrl] = useState<string>("");
   const [assets, setAssets] = useState<Asset[]>([]);
   const [notFound, setNotFound] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [Verified, SetVerified] = useState(() => {
     if (localStorage.getItem("sl_verified") !== "1") return false;
     const At = Number(localStorage.getItem("sl_verified_at") || 0);
@@ -258,10 +259,11 @@ export default function Biolink() {
       vid = crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36);
       localStorage.setItem("sl_visitor", vid);
     }
+    let Status = 0;
     const J = await fetch(`/api/profile?username=${encodeURIComponent(username)}&voter=${encodeURIComponent(vid)}`)
-      .then((R) => (R.ok ? R.json().catch(() => null) : null))
+      .then((R) => { Status = R.status; return R.ok ? R.json().catch(() => null) : null; })
       .catch(() => null);
-    if (!J?.user) return false;
+    if (!J?.user) return Status === 404 ? "missing" : "error";
     if (J.vt && (viewRef.current.uid !== J.user.id || Date.now() - viewRef.current.at > 12 * 3600000)) {
       viewRef.current = { uid: J.user.id, at: Date.now(), vt: J.vt };
     }
@@ -274,7 +276,7 @@ export default function Biolink() {
     if (J.badgePrefs && typeof J.badgePrefs === "object") setBadgePrefs(J.badgePrefs);
     if (J.links) setLinks(J.links);
     if (Array.isArray(J.assets)) setAssets(J.assets);
-    return true;
+    return "ok";
   }, [username, Verified]);
 
   useEffect(() => {
@@ -283,8 +285,11 @@ export default function Biolink() {
     setActivePage(0);
     if (!username || !Verified) return;
     // son turso via /api kills cached egress :sob:
-    UserRefresh().then((ok) => {
-      if (!ok) setNotFound(true);
+    setNotFound(false);
+    setLoadFailed(false);
+    UserRefresh().then((Result) => {
+      if (Result === "missing") setNotFound(true);
+      if (Result === "error") setLoadFailed(true);
     });
   }, [username, Verified]);
 
@@ -645,42 +650,60 @@ export default function Biolink() {
     return () => window.removeEventListener("click", OnClick);
   }, [user?.click_sound, user?.id]);
 
-  const castVote = async (vote: 1 | -1) => {
-    if (!user) return;
-    const prevVote = myVote, prevLikes = likes, prevDislikes = dislikes;
-    const next = prevVote === vote ? 0 : vote;
-    setMyVote(next);
-    setLikes(prevLikes + (next === 1 ? 1 : 0) - (prevVote === 1 ? 1 : 0));
-    setDislikes(prevDislikes + (next === -1 ? 1 : 0) - (prevVote === -1 ? 1 : 0));
-    try {
-      const r = await fetch("/api/profile", {
+  // Posts with the view token. A stale one (new network, long-open tab) is refetched and
+  // tried once more; a token is only accepted a few seconds after it is issued.
+  const postWithToken = async (url: string, body: Record<string, unknown>) => {
+    const send = async () => {
+      const r = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: user.username, voter: getVisitorId(), vote, vt: viewRef.current.vt }),
+        body: JSON.stringify({ ...body, vt: viewRef.current.vt }),
       });
-      const J = await r.json().catch(() => null);
-      if (!r.ok || J?.counted === false) {
-        setMyVote(prevVote); setLikes(prevLikes); setDislikes(prevDislikes);
-        return;
-      }
+      return { ok: r.ok, J: await r.json().catch(() => null) };
+    };
+    const first = await send();
+    if (first.J?.token !== "stale" && first.J?.token !== "early") return first;
+    if (first.J.token === "stale") {
+      viewRef.current = { uid: 0, at: 0, vt: "" };
+      await UserRefresh();
+    }
+    await new Promise((done) => setTimeout(done, 3200));
+    return send();
+  };
+
+  const voting = useRef(false);
+  const castVote = async (vote: 1 | -1) => {
+    if (!user || voting.current) return;
+    voting.current = true;
+    const prevVote = myVote;
+    const failed = () => showVoteToast("That vote didn't count.", "Wait a moment and try again.", true);
+    try {
+      const { ok, J } = await postWithToken("/api/profile", { username: user.username, voter: getVisitorId(), vote });
       if (typeof J?.likes === "number") setLikes(J.likes);
       if (typeof J?.dislikes === "number") setDislikes(J.dislikes);
-      const mine = typeof J?.mine === "number" ? J.mine : next;
+      if (!ok || !J || J.counted !== true) {
+        if (J?.own) showVoteToast("That vote didn't count.", "You can't vote on your own page.", true);
+        else failed();
+        return;
+      }
+      const mine = Number(J.mine || 0);
       setMyVote(mine);
       playVoteSound(mine !== 0);
       if (mine === 1) showVoteToast("Your like got saved.", "The author will see it in their counter.");
       else if (mine === -1) showVoteToast("Your dislike got saved.", "The author will see it in their counter.");
       else showVoteToast(prevVote === 1 ? "Your like was removed." : "Your dislike was removed.", "The author will see it in their counter.");
     } catch {
-      setMyVote(prevVote); setLikes(prevLikes); setDislikes(prevDislikes);
+      failed();
+    } finally {
+      voting.current = false;
     }
   };
 
   const voteToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [voteToast, setVoteToast] = useState<{ title: string; sub: string } | null>(null);
-  const showVoteToast = (title: string, sub: string) => {
+  const [voteToast, setVoteToast] = useState<{ title: string; sub: string; bad?: boolean } | null>(null);
+  const showVoteToast = (title: string, sub: string, bad = false) => {
     if (voteToastTimer.current) clearTimeout(voteToastTimer.current);
-    setVoteToast({ title, sub });
+    setVoteToast({ title, sub, bad });
     voteToastTimer.current = setTimeout(() => setVoteToast(null), 3000);
   };
 
@@ -709,13 +732,8 @@ export default function Biolink() {
       enterTimerRef.current = setTimeout(async () => {
         if (document.visibilityState !== "visible") return;
         const vid = getVisitorId();
-        const r = await fetch("/api/track-view", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id: user.id, visitor_id: vid, vt: viewRef.current.vt, referrer: document.referrer }),
-        });
-        const res = await r.json().catch(() => ({}));
-        if (res.counted) setViewCount((prev) => (prev !== null ? prev + 1 : prev));
+        const { J: res } = await postWithToken("/api/track-view", { user_id: user.id, visitor_id: vid, referrer: document.referrer });
+        if (res?.counted) setViewCount((prev) => (prev !== null ? prev + 1 : prev));
       }, 3000);
     }
   };
@@ -750,6 +768,19 @@ export default function Biolink() {
 
   if (!Verified) {
     return <VerificationGate Username={username || undefined} OnVerified={() => SetVerified(true)} />;
+  }
+
+  if (loadFailed && !user) {
+    return (
+      <div className="relative isolate flex min-h-screen flex-col items-center justify-center px-6 text-center">
+        <SireBackdrop />
+        <div className="sl-glass max-w-md rounded-[28px] p-8">
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Couldn't load this page</h1>
+          <p className="mt-2 text-sm text-[var(--sl-text-2)]">Wait a minute, then try again.</p>
+          <button type="button" onClick={() => window.location.reload()} className={`mt-6 ${buttonClass()}`}>Try again</button>
+        </div>
+      </div>
+    );
   }
 
   if (notFound) {
@@ -960,12 +991,13 @@ export default function Biolink() {
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: -12, x: "-50%" }}
             transition={{ type: "spring", stiffness: 400, damping: 30 }}
-            className="fixed top-6 left-1/2 z-[100] flex items-center gap-3 rounded-2xl border border-emerald-500/25 bg-[#0a2e1f]/95 px-4 py-3 shadow-xl shadow-black/50 backdrop-blur-md max-w-[calc(100vw-2rem)]"
+            role="status"
+            className={`${voteToast.bad ? "border-amber-500/30 bg-[#2e220a]/95" : "border-emerald-500/25 bg-[#0a2e1f]/95"} fixed top-6 left-1/2 z-[100] flex items-center gap-3 rounded-2xl border px-4 py-3 shadow-xl shadow-black/50 backdrop-blur-md max-w-[calc(100vw-2rem)]`}
           >
-            <CheckCircle2 size={22} className="text-emerald-400 shrink-0" />
+            {voteToast.bad ? <X size={22} className="text-amber-400 shrink-0" /> : <CheckCircle2 size={22} className="text-emerald-400 shrink-0" />}
             <div className="min-w-0 text-left">
               <p className="text-sm font-semibold text-white whitespace-nowrap">{voteToast.title}</p>
-              <p className="text-xs text-emerald-100/60">{voteToast.sub}</p>
+              <p className="text-xs text-white/60">{voteToast.sub}</p>
             </div>
             <button onClick={() => setVoteToast(null)} aria-label="dismiss" className="ml-1 text-emerald-100/40 hover:text-white transition-colors cursor-pointer shrink-0">
               <X size={16} />

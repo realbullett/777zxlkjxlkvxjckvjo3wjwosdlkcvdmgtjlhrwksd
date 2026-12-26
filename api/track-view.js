@@ -1,6 +1,6 @@
 import { ClientIp as getClientIp } from "../lib/limit.js";
 import crypto from "crypto";
-import { CookieToken, UnsignToken, ViewOk } from "../lib/session.js";
+import { CheckView, CookieToken, UnsignToken } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
 const IP_PEPPER = process.env.VIEW_IP_PEPPER || process.env.SESSION_SECRET || "sire-view-ip-secret";
 
@@ -132,7 +132,7 @@ export default async function handler(req, res) {
     res.status(400).json({ error: "Missing fields" });
     return;
   }
-  if (!ViewOk(vt, user_id) || UnsignToken(CookieToken(req)) === user_id) {
+  if (UnsignToken(CookieToken(req)) === user_id) {
     res.status(200).json({ counted: false });
     return;
   }
@@ -142,6 +142,8 @@ export default async function handler(req, res) {
   const Referrer = ParseReferrer(Body.referrer);
   const Device = ParseDevice(req.headers["user-agent"]);
   try {
+    const Token = await CheckView(GetTurso(), vt, user_id, req);
+    if (Token !== "ok") { res.status(200).json({ counted: false, token: Token }); return; }
     const Out = await TrackTurso(user_id, Visitor, IpHash, Country, Referrer, Device);
     if (Out.status !== 404) { res.status(Out.status).json(Out.body || { counted: false }); return; }
     res.status(404).json({ error: "User not found" });
