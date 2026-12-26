@@ -175,7 +175,7 @@ export default async function handler(req, res) {
   if (!Name) { res.status(400).json({ error: "Missing username" }); return; }
     // The human check cannot guard this data without locking out preview bots and the
     // dashboard, so it is rate limited instead. A limiter fault must not hide every page.
-    if ((await Hit(Db, `prof:${getClientIp(req)}`, 1).catch(() => 0)) > 300) {
+    if ((await Hit(Db, `prof:${HashIp(getClientIp(req))}`, 1).catch(() => 0)) > 300) {
       res.setHeader("Cache-Control", "private, no-store");
       res.status(429).json({ error: "Slow down" });
       return;
