@@ -559,3 +559,8 @@
   .sl-hs-light { display: none; }
 }
 .sl-paused * { animation-play-state: paused !important; }
+
+/* blur over a moving video is redrawn every frame */
+@media (pointer: coarse) {
+  .sl-scrollbg .glass-card, .sl-scrollbg [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}

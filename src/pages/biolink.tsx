@@ -808,7 +808,7 @@ export default function Biolink() {
         <style>{CustomFontFace(customFontUrl, (customFontAsset as any)?.filename)}</style>
       ) : null}
       {seo}
-      <div className={`relative min-h-screen overflow-clip ${scrollBg ? "isolate" : ""}`} style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
+      <div className={`relative min-h-screen overflow-clip ${scrollBg ? "isolate sl-scrollbg" : ""}`} style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
       {/* one screen tall and pinned: stretched over every page, the picture zoomed in */}
       {scrollBg ? <ScrollBackdrop image={bg} video={videoBg} /> : (
       <div className={`pointer-events-none overflow-hidden ${Preview ? "absolute inset-0" : "fixed inset-x-0 top-0 h-[100lvh]"}`}>

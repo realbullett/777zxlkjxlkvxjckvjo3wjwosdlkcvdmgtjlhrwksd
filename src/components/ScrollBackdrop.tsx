@@ -53,16 +53,30 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
       })().catch(() => {});
     }
 
-    const tick = () => {
+    let then = 0;
+    const tick = (now: number) => {
+      const was = at;
       at += (target - at) * 0.14;
+      const seconds = then ? (now - then) / 1000 : 1 / 60;
+      then = now;
       if (stage.current) stage.current.style.transform = `translate(${px}%, ${py + Math.sin(at / 900) * 2}%) scale(${1.08 + Math.sin(at / 700) * 0.04})`;
       const v = clip.current;
-      if (v?.duration && !v.seeking) v.currentTime = (at / 240) % v.duration;
+      // played, not seeked: phones stutter badly when asked to jump to a frame on every step
+      if (v) {
+        const rate = Math.round(Math.min(3, (at - was) / 240 / Math.max(seconds, 0.001)) * 4) / 4;
+        if (rate < 0.25) v.pause();
+        else {
+          const next = Math.max(0.5, rate);
+          if (v.playbackRate !== next) v.playbackRate = next;
+          if (v.paused) v.play().catch(() => {});
+        }
+      }
       if (decoder && !busy) {
         const i = Math.floor(at / 28) % count;
         if (i !== shown) draw(i);
       }
       raf = Math.abs(target - at) > 0.5 || busy ? requestAnimationFrame(tick) : 0;
+      if (!raf) { then = 0; v?.pause(); }
     };
     const move = (by: number) => {
       target += Math.abs(by);
@@ -75,6 +89,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
     const scroll = (e: Event) => { if (e.timeStamp - lastInput > 200) move(window.scrollY - y); y = window.scrollY; };
     // the picture leans away from the mouse or finger
     const lean = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return; // a scrolling finger would yank the picture
       px = (0.5 - e.clientX / window.innerWidth) * 2.4;
       py = (0.5 - e.clientY / window.innerHeight) * 2.4;
       if (!raf) raf = requestAnimationFrame(tick);
@@ -103,7 +118,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
     <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[100lvh] overflow-hidden" aria-hidden="true">
       <div ref={stage} className="absolute inset-0 scale-[1.08]">
         {video ? (
-          <video ref={clip} src={video} onError={() => setDead(true)} muted playsInline preload="auto" className={fill} />
+          <video ref={clip} src={video} onError={() => setDead(true)} muted loop playsInline preload="auto" className={fill} />
         ) : (
           <>
             <img src={image!} alt="" onError={() => setDead(true)} className={`${fill} ${frames ? "invisible" : ""}`} />
