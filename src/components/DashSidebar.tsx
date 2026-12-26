@@ -109,6 +109,12 @@ function Nav({ rail, group, onDone, ...p }: Props & { rail: boolean; group: stri
   );
 }
 
+// Straight left edge, right edge bowed inward by d px at the middle.
+function curve(w: number, h: number, d: number) {
+  const r = 24, c = w - (d * 4) / 3;
+  return `M${r} 0H${w - r}Q${w} 0 ${w} ${r}C${c} ${h * 0.3} ${c} ${h * 0.7} ${w} ${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z`;
+}
+
 export default function DashSidebar(p: Props) {
   const [rail, setRail] = useState(() => localStorage.getItem("sl_rail") === "1");
   const [open, setOpen] = useState(false);
@@ -120,10 +126,25 @@ export default function DashSidebar(p: Props) {
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  const panel = useRef<HTMLElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => setBox({ w: el.offsetWidth, h: el.offsetHeight }));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const shape = box.w ? curve(box.w, box.h, rail ? 10 : 28) : "";
   const toggle = () => { localStorage.setItem("sl_rail", rail ? "0" : "1"); setRail(!rail); };
   return (
     <>
-      <aside aria-label="Dashboard" className={`sl-glass sticky top-3 z-20 m-3 mr-0 hidden h-[calc(100vh-24px)] shrink-0 flex-col self-start rounded-[28px] p-3 md:flex ${rail ? "w-[72px]" : "w-[248px]"}`}>
+      <aside ref={panel} aria-label="Dashboard" style={shape ? { clipPath: `path("${shape}")` } : undefined} className={`sl-glass before:hidden sticky top-3 z-20 m-3 mr-0 hidden h-[calc(100vh-24px)] shrink-0 flex-col self-start rounded-[24px] py-3 pl-3 md:flex ${rail ? "w-[80px] pr-5" : "w-[276px] pr-10"}`}>
+        {shape ? (
+          <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0" width={box.w} height={box.h} fill="none">
+            <path d={shape} stroke="rgba(191,219,254,.6)" strokeWidth={2} />
+          </svg>
+        ) : null}
         <Nav {...p} rail={rail} group="desk" />
         <button type="button" onClick={toggle} aria-label={rail ? "Expand sidebar" : "Collapse sidebar"} title={rail ? "Expand sidebar" : "Collapse sidebar"} className="mt-1 grid h-9 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--sl-text-2)] hover:bg-white/5 hover:text-white">
           {rail ? <PanelLeftOpen size={18} strokeWidth={1.75} /> : <PanelLeftClose size={18} strokeWidth={1.75} />}
