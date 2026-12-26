@@ -62,29 +62,29 @@ export default function AboutPage({
         </motion.div>
       ) : null}
       {hasWidgets && (
-        <motion.div variants={dropContainer} className="w-full columns-1 gap-5 sm:columns-2">
+        <motion.div variants={dropContainer} className="sl-tiles w-full">
           {showRpc && (
-            <motion.div variants={dropItem} className="mb-5 break-inside-avoid">
+            <motion.div variants={dropItem}>
               <DiscordRPC discordId={discordId!} wide />
             </motion.div>
           )}
           {showLastfm && (
-            <motion.div variants={dropItem} className="mb-5 break-inside-avoid">
+            <motion.div variants={dropItem}>
               <LastfmCard config={config.lastfm!} instant={instant} />
             </motion.div>
           )}
           {showClock && (
-            <motion.div variants={dropItem} className="mb-5 break-inside-avoid">
+            <motion.div variants={dropItem}>
               <ClockWidget widget={config.clock!} />
             </motion.div>
           )}
           {showServer && (
-            <motion.div variants={dropItem} className="mb-5 break-inside-avoid">
+            <motion.div variants={dropItem}>
               <DiscordServerCard config={config.discordServer!} instant={instant} />
             </motion.div>
           )}
           {showRoblox && (
-            <motion.div variants={dropItem} className="mb-5 break-inside-avoid">
+            <motion.div variants={dropItem}>
               <RobloxCard config={config.roblox!} instant={instant} />
             </motion.div>
           )}
