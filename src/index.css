@@ -295,12 +295,8 @@
     100% { transform: translate(-8%, 5%) scale(1.12); }
   }
 
-  @keyframes marquee {
-    0% { transform: translateX(100vw); }
-    100% { transform: translateX(calc(-100% - 100vw)); }
-  }
   .marquee-track {
-    animation: marquee 20s linear infinite;
+    animation: mq-left 30s linear infinite;
   }
 
   .lb-wrap { max-width: 672px; margin: 0 auto; padding: 128px 16px 40px; position: relative; z-index: 1; }

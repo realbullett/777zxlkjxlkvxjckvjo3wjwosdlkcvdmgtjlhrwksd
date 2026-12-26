@@ -739,7 +739,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
       </div>
 
       {/* profile header */}
-      <div className="flex justify-center mb-6">
+      <div className="flex flex-col md:flex-row items-center justify-center gap-6 mb-6">
         <div className="relative shrink-0 flex flex-col items-center text-center">
           <div className="relative">
             <div className="relative h-40 w-40 rounded-full p-[2px] bg-cyan-200/70">
