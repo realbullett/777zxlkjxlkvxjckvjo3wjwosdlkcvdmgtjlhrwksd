@@ -119,7 +119,7 @@ ${urls}
 <meta name="robots" content="index, follow" />
 <link rel="canonical" href="${esc(canonical)}" />
 <link rel="discord:component-embed" type="application/json" href="https://www.sire.lol/api/embed?username=${encodeURIComponent(embedUser || username)}" />
-<link rel="icon" type="image/png" href="https://www.sire.lol/icon.png" />
+<link rel="icon" type="image/png" href="https://www.sire.lol/logo.png" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="sire.lol" />
 <meta property="og:title" content="${esc(title)}" />

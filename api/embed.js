@@ -30,12 +30,46 @@ function SendJson(res, obj, sMaxAge) {
   res.send(JSON.stringify(obj));
 }
 
+async function thumbImage(req, res) {
+  const [{ default: React }, { ImageResponse }] = await Promise.all([import("react"), import("@vercel/og")]);
+  const El = (type, props, ...children) => React.createElement(type, props || null, ...children);
+  const tree = El(
+    "div",
+    {
+      style: {
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      },
+    },
+    El(
+      "svg",
+      { viewBox: "0 0 24 24", width: 160, height: 160, style: { display: "flex" } },
+      El("path", {
+        d: "M18 6H8l-2 2v3l2 2h8l2 2v3l-2 2H6",
+        stroke: "#3b82f6",
+        strokeWidth: 3.2,
+        strokeLinecap: "square",
+        fill: "none",
+      })
+    )
+  );
+  const imageResponse = new ImageResponse(tree, { width: 256, height: 256 });
+  const buf = Buffer.from(await imageResponse.arrayBuffer());
+  res.status(200);
+  res.setHeader("Content-Type", "image/png");
+  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000");
+  res.send(buf);
+}
+
 function siteEmbed(req, res) {
   const components = [
     {
       type: 9,
       components: [{ type: 10, content: "## sire.lol\nClaim your handle — free forever. No invites, no wait." }],
-      accessory: { type: 11, media: { url: `${APP_HOST}/icon.png` } },
+      accessory: { type: 11, media: { url: `${APP_HOST}/api/embed?mode=thumb` } },
     },
     { type: 12, items: [{ media: { url: `${APP_HOST}/og.jpg` } }] },
     { type: 14, spacing: 1 },
@@ -54,6 +88,7 @@ function siteEmbed(req, res) {
 
 export default async function handler(req, res) {
   const Mode = String(req.query.mode || "").trim().toLowerCase();
+  if (Mode === "thumb") return thumbImage(req, res);
   if (Mode === "site") return siteEmbed(req, res);
   if (!HasTurso()) { res.status(500).json({ error: "No DB configured" }); return; }
   const Name = String(req.query.username || req.query.u || "").trim().toLowerCase();
@@ -91,7 +126,7 @@ export default async function handler(req, res) {
       {
         type: 9,
         components: [{ type: 10, content: `## ${MdEsc(title)}\n${MdEsc(String(bio).replace(/\s+/g, " ").trim().slice(0, 300))}` }],
-        accessory: { type: 11, media: { url: `${APP_HOST}/icon.png` } },
+        accessory: { type: 11, media: { url: `${APP_HOST}/api/embed?mode=thumb` } },
       },
       { type: 12, items: [{ media: { url: bigImage } }] },
     ];
