@@ -774,6 +774,16 @@ async function ogImage(req, res) {
   res.setHeader("Cache-Control", "public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000");
   res.send(buf);
 }
+
+// http and https only, so a saved project can never carry a javascript: or data: address.
+function ProjectLink(raw) {
+  try {
+    const u = new URL(String(raw || "").trim());
+    return (u.protocol === "http:" || u.protocol === "https:") && u.href.length <= 500 ? u.href : "";
+  } catch {
+    return "";
+  }
+}
 
 export default async function handler(req, res) {
   if (!Db()) {
@@ -936,11 +946,13 @@ export default async function handler(req, res) {
                 banner: String(x.banner || "").slice(0, 500),
                 name: String(x.name || "").slice(0, 80),
                 description: String(x.description || "").slice(0, 200),
+                url: ProjectLink(x.url),
               }))
           : [{
               banner: String(p.banner || "").slice(0, 500),
               name: String(p.name || "").slice(0, 80),
               description: String(p.description || "").slice(0, 200),
+              url: ProjectLink(p.url),
             }];
         data.widgets = {
           pages,

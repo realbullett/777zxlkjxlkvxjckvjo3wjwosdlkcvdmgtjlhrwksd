@@ -81,6 +81,7 @@ export type ProjectItem = {
   banner: string;
   name: string;
   description: string;
+  url: string;
 };
 
 export type ProjectsPageConfig = {
@@ -89,7 +90,17 @@ export type ProjectsPageConfig = {
 
 export const MAX_PROJECTS = 4;
 
-export const emptyProject = (): ProjectItem => ({ banner: "", name: "", description: "" });
+export const emptyProject = (): ProjectItem => ({ banner: "", name: "", description: "", url: "" });
+
+// Only web addresses are ever turned into links; the server applies the same rule on save.
+export const projectLink = (raw: unknown): string => {
+  try {
+    const u = new URL(String(raw || "").trim());
+    return (u.protocol === "http:" || u.protocol === "https:") && u.href.length <= 500 ? u.href : "";
+  } catch {
+    return "";
+  }
+};
 
 export type WidgetsConfig = {
   pages: number;
@@ -123,7 +134,7 @@ export const defaultSongPage = (): SongPageConfig => ({ url: "" });
 
 export const defaultProjectsPage = (): ProjectsPageConfig => ({ projects: [emptyProject()] });
 
-function normalizeProjects(p: Record<string, unknown> | null): ProjectsPageConfig | null {
+export function normalizeProjects(p: Record<string, unknown> | null): ProjectsPageConfig | null {
   if (p && Array.isArray(p.projects)) {
     const items = (p.projects as unknown[])
       .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
@@ -131,12 +142,13 @@ function normalizeProjects(p: Record<string, unknown> | null): ProjectsPageConfi
         banner: String(x.banner || ""),
         name: String(x.name || ""),
         description: String(x.description || ""),
+        url: String(x.url || ""),
       }));
     return { projects: items.slice(0, MAX_PROJECTS) };
   }
   if (p) {
     return {
-      projects: [{ banner: String(p.banner || ""), name: String(p.name || ""), description: String(p.description || "") }],
+      projects: [{ banner: String(p.banner || ""), name: String(p.name || ""), description: String(p.description || ""), url: String(p.url || "") }],
     };
   }
   return null;

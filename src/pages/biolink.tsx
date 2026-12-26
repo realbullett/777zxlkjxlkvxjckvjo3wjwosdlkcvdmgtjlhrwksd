@@ -20,10 +20,13 @@ import { CursorEffect } from "../components/CursorEffect";
 import AboutPage from "../components/AboutPage";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
+import OwnerPage from "../components/OwnerPage";
 import { normalizeWidgets } from "../lib/widgets";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { PlayClickSound } from "../lib/click-sounds";
 import VerificationGate from "../components/VerificationGate";
+
+const OWNER_ID = 2; // by id, never by name: names can change
 
 const BADGE_FILES: Record<string, string> = {
   verified: "verified.png",
@@ -363,7 +366,7 @@ export default function Biolink() {
   }, [user]);
 
   useEffect(() => {
-    if (!user || !entered) return;
+    if (!user || !entered || user.id === OWNER_ID) return;
     const pages = normalizeWidgets(user.widgets).pages;
     if (pages <= 1) return;
     // tall pages scroll normally until their edge, then page
@@ -447,7 +450,7 @@ export default function Biolink() {
   useEffect(() => {
     if (!user) return;
     const root = document.documentElement;
-    const on = normalizeWidgets(user.widgets).pages > 1;
+    const on = user.id !== OWNER_ID && normalizeWidgets(user.widgets).pages > 1;
     root.classList.toggle("snap-container", on);
     return () => root.classList.remove("snap-container");
   }, [user]);
@@ -551,16 +554,16 @@ export default function Biolink() {
   }, [cursor]);
 
   useEffect(() => {
-    if (!cursorDataUrl) return;
+    if (!cursorDataUrl || user?.id === OWNER_ID) return;
     const style = document.createElement("style");
     style.id = "custom-cursor-style";
     style.textContent = `* { cursor: url("${cursorDataUrl}"), auto !important; }`;
     document.head.appendChild(style);
     return () => { const s = document.getElementById("custom-cursor-style"); if (s) s.remove(); };
-  }, [cursorDataUrl]);
+  }, [cursorDataUrl, user?.id]);
 
   useEffect(() => {
-    if (!user || user.bg_effect !== "rain" || !entered) return;
+    if (!user || user.id === OWNER_ID || user.bg_effect !== "rain" || !entered) return;
     let timeout: number;
     const thunder = () => {
       const ctx = new AudioContext();
@@ -585,7 +588,7 @@ export default function Biolink() {
   }, [user, entered]);
 
   useEffect(() => {
-    if (!user?.username) return;
+    if (!user?.username || user.id === OWNER_ID) return;
     const text = "@" + user.username;
     let i = 0;
     let dir = 1;
@@ -634,11 +637,11 @@ export default function Biolink() {
 
   useEffect(() => {
     const Sound = user?.click_sound;
-    if (!Sound) return;
+    if (!Sound || user?.id === OWNER_ID) return;
     const OnClick = () => PlayClickSound(Sound);
     window.addEventListener("click", OnClick);
     return () => window.removeEventListener("click", OnClick);
-  }, [user?.click_sound]);
+  }, [user?.click_sound, user?.id]);
 
   const castVote = async (vote: 1 | -1) => {
     if (!user) return;
@@ -699,13 +702,7 @@ export default function Biolink() {
     } catch { /* no audio */ }
   };
 
-  const handleEnter = async () => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-    activePageRef.current = 0;
-    setActivePage(0);
-    setEntered(true);
-    const wcfg = user ? normalizeWidgets(user.widgets) : null;
-    const hasSongPage = !!wcfg && wcfg.pages >= 3 && !!wcfg.song;
+  const startViewTimer = () => {
     if (user && !user.views_blacklisted) {
       enterTimerRef.current = setTimeout(async () => {
         if (document.visibilityState !== "visible") return;
@@ -719,6 +716,24 @@ export default function Biolink() {
         if (res.counted) setViewCount((prev) => (prev !== null ? prev + 1 : prev));
       }, 3000);
     }
+  };
+
+  // The owner page has no entry screen, so its one view per visit starts on load.
+  const viewStarted = useRef(0);
+  useEffect(() => {
+    if (user?.id !== OWNER_ID || Preview || viewStarted.current === user.id) return;
+    viewStarted.current = user.id;
+    startViewTimer();
+  }, [user?.id]);
+
+  const handleEnter = async () => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    activePageRef.current = 0;
+    setActivePage(0);
+    setEntered(true);
+    const wcfg = user ? normalizeWidgets(user.widgets) : null;
+    const hasSongPage = !!wcfg && wcfg.pages >= 3 && !!wcfg.song;
+    startViewTimer();
     if (!Preview && audioRef.current && !hasSongPage && (user?.audio_autoplay ?? true)) {
       audioRef.current.volume = ((user?.audio_volume ?? 30) / 100) * (Muted ? 0 : Volume / 100);
       audioRef.current.muted = Muted;
@@ -811,6 +826,102 @@ export default function Biolink() {
 
   if (!user) return null;
 
+  const clickLink = (key: string, Url: string, E: { preventDefault: () => void }) => {
+    fetch("/api/track-view", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "click", user_id: user.id, platform: key }),
+    }).catch(() => {});
+    const Adult = IsAdultLink(Url);
+    if (Adult || !PLATFORMS.some((x) => x.id === key)) {
+      E.preventDefault();
+      SetLinkWarn({ Url, Adult });
+    }
+  };
+
+  const warnDialog = LinkWarn && (
+            <div
+              className="fixed inset-0 z-[200] flex items-end justify-center bg-black/80 px-4 pb-5 backdrop-blur-md sm:items-center sm:px-6 sm:pb-0"
+              onClick={() => SetLinkWarn(null)}
+            >
+              <motion.div
+                initial={{ opacity: 0, y: 24, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(E) => E.stopPropagation()}
+                className="relative w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0c] text-left text-white shadow-[0_30px_80px_rgba(0,0,0,0.85)]"
+              >
+                <div className={`h-px w-full ${LinkWarn.Adult ? "bg-gradient-to-r from-transparent via-red-500/60 to-transparent" : "bg-gradient-to-r from-transparent via-amber-500/60 to-transparent"}`} />
+                <button
+                  onClick={() => SetLinkWarn(null)}
+                  className="absolute right-3 top-4 text-white/25 transition-colors hover:text-white"
+                  aria-label="close"
+                >
+                  <X size={16} />
+                </button>
+                <div className="p-6 sm:p-7">
+                  <img src="/pumpkin.gif" alt="" draggable={false} className="pointer-events-none mx-auto h-16 w-auto select-none" />
+                  <h3 className="mt-3 break-all text-2xl font-black lowercase leading-tight tracking-tight">
+                    {HostOf(LinkWarn.Url) || "unknown site"}
+                  </h3>
+                  <p className="mt-4 break-all font-mono text-[11.5px] leading-relaxed text-white/40">
+                    {LinkWarn.Url}
+                  </p>
+                  <p className="mt-4 text-[13px] leading-relaxed text-white/45">
+                    {LinkWarn.Adult
+                      ? "this destination hosts adult content. only continue if you're 18 or older and okay with what's behind this door."
+                      : "sire doesn't control this site or check what's on it. look over the address above before you go handing out your info."}
+                  </p>
+                  <div className="mt-6 flex flex-col gap-2">
+                    <button
+                      onClick={() => {
+                        window.open(LinkWarn.Url, "_blank", "noopener,noreferrer");
+                        SetLinkWarn(null);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-5 py-3 text-[13px] font-bold text-white transition-colors ${LinkWarn.Adult ? "bg-red-600 hover:bg-red-500" : "bg-blue-600 hover:bg-blue-500"}`}
+                    >
+                      <span>{LinkWarn.Adult ? "i'm 18+, continue" : "continue to site"}</span>
+                      <span className="font-mono text-base leading-none">↗</span>
+                    </button>
+                    <button
+                      onClick={() => SetLinkWarn(null)}
+                      className="w-full rounded-xl px-5 py-2.5 text-[12px] font-semibold text-white/35 transition-colors hover:bg-white/[0.04] hover:text-white/70"
+                    >
+                      stay on sire
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+  );
+
+  const seo = (
+    <SEO
+      title={user.seo_title || `${user.display_name || user.username} — sire.lol`}
+      description={user.seo_description || ((user.desc_effect === "typewriter" && user.desc_lines?.length ? user.desc_lines.join(" / ") : user.description || "") || undefined)}
+      image={user.seo_image || `/api/og?username=${user.username}`}
+      path={`/${user.username}`}
+      favicon={user.seo_favicon || undefined}
+    />
+  );
+
+  if (user.id === OWNER_ID) {
+    return (
+      <OwnerPage
+        user={user}
+        avatar={pa || user.avatar_url}
+        links={links}
+        onLink={clickLink}
+        onProjectLink={(Url, E) => {
+          if (IsAdultLink(Url)) { E.preventDefault(); SetLinkWarn({ Url, Adult: true }); }
+        }}
+      >
+        {seo}
+        {warnDialog}
+      </OwnerPage>
+    );
+  }
+
   const isPremium = badges.includes("premium");
   const widgetCfg = normalizeWidgets(user.widgets);
   const pageCount = isPremium ? widgetCfg.pages : Math.min(widgetCfg.pages, 2);
@@ -850,13 +961,7 @@ export default function Biolink() {
       {hasCustomFont ? (
         <style>{CustomFontFace(customFontUrl, (customFontAsset as any)?.filename)}</style>
       ) : null}
-      <SEO
-        title={user.seo_title || `${user.display_name || user.username} — sire.lol`}
-        description={user.seo_description || ((user.desc_effect === "typewriter" && user.desc_lines?.length ? user.desc_lines.join(" / ") : user.description || "") || undefined)}
-        image={user.seo_image || `/api/og?username=${user.username}`}
-        path={`/${user.username}`}
-        favicon={user.seo_favicon || undefined}
-      />
+      {seo}
       <div className="relative min-h-screen overflow-hidden" style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
       {videoBg ? (
         <video
@@ -1217,17 +1322,7 @@ export default function Biolink() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="group relative transition-all hover:scale-110"
-                        onClick={(E) => {
-                          fetch("/api/track-view", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ type: "click", user_id: user.id, platform: key }),
-                          }).catch(() => {});
-                          if (Adult || !p) {
-                            E.preventDefault();
-                            SetLinkWarn({ Url, Adult });
-                          }
-                        }}
+                        onClick={(E) => clickLink(key, Url, E)}
                       >
                         <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-[240px] -translate-x-1/2 whitespace-normal rounded-lg border border-white/10 bg-black/90 px-2.5 py-1.5 text-center text-[10px] font-medium leading-tight text-white/75 opacity-0 shadow-xl backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100">
                           {Adult ? (
@@ -1359,7 +1454,7 @@ export default function Biolink() {
               transition={{ duration: 0.5, delay: 0.3 }}
               className="relative z-0 flex min-h-screen overflow-y-auto px-8 pt-20 pb-28 snap-page allow-scroll"
             >
-              <ProjectsPage config={widgetCfg.projects} />
+              <ProjectsPage config={widgetCfg.projects} onLink={(Url, E) => { E.preventDefault(); SetLinkWarn({ Url, Adult: IsAdultLink(Url) }); }} />
             </motion.div>
           ) : null}
           {pageCount > 1 ? (
@@ -1392,61 +1487,7 @@ export default function Biolink() {
               </motion.span>
             </motion.button>
           ) : null}
-          {LinkWarn && (
-            <div
-              className="fixed inset-0 z-[200] flex items-end justify-center bg-black/80 px-4 pb-5 backdrop-blur-md sm:items-center sm:px-6 sm:pb-0"
-              onClick={() => SetLinkWarn(null)}
-            >
-              <motion.div
-                initial={{ opacity: 0, y: 24, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                onClick={(E) => E.stopPropagation()}
-                className="relative w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0c] text-left text-white shadow-[0_30px_80px_rgba(0,0,0,0.85)]"
-              >
-                <div className={`h-px w-full ${LinkWarn.Adult ? "bg-gradient-to-r from-transparent via-red-500/60 to-transparent" : "bg-gradient-to-r from-transparent via-amber-500/60 to-transparent"}`} />
-                <button
-                  onClick={() => SetLinkWarn(null)}
-                  className="absolute right-3 top-4 text-white/25 transition-colors hover:text-white"
-                  aria-label="close"
-                >
-                  <X size={16} />
-                </button>
-                <div className="p-6 sm:p-7">
-                  <img src="/pumpkin.gif" alt="" draggable={false} className="pointer-events-none mx-auto h-16 w-auto select-none" />
-                  <h3 className="mt-3 break-all text-2xl font-black lowercase leading-tight tracking-tight">
-                    {HostOf(LinkWarn.Url) || "unknown site"}
-                  </h3>
-                  <p className="mt-4 break-all font-mono text-[11.5px] leading-relaxed text-white/40">
-                    {LinkWarn.Url}
-                  </p>
-                  <p className="mt-4 text-[13px] leading-relaxed text-white/45">
-                    {LinkWarn.Adult
-                      ? "this destination hosts adult content. only continue if you're 18 or older and okay with what's behind this door."
-                      : "sire doesn't control this site or check what's on it. look over the address above before you go handing out your info."}
-                  </p>
-                  <div className="mt-6 flex flex-col gap-2">
-                    <button
-                      onClick={() => {
-                        window.open(LinkWarn.Url, "_blank", "noopener,noreferrer");
-                        SetLinkWarn(null);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-xl px-5 py-3 text-[13px] font-bold text-white transition-colors ${LinkWarn.Adult ? "bg-red-600 hover:bg-red-500" : "bg-blue-600 hover:bg-blue-500"}`}
-                    >
-                      <span>{LinkWarn.Adult ? "i'm 18+, continue" : "continue to site"}</span>
-                      <span className="font-mono text-base leading-none">↗</span>
-                    </button>
-                    <button
-                      onClick={() => SetLinkWarn(null)}
-                      className="w-full rounded-xl px-5 py-2.5 text-[12px] font-semibold text-white/35 transition-colors hover:bg-white/[0.04] hover:text-white/70"
-                    >
-                      stay on sire
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-          )}
+          {warnDialog}
       </div>
       </>
     );

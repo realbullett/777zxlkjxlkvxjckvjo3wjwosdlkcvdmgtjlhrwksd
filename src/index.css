@@ -585,3 +585,83 @@
   outline: 2px solid #3b82f6;
   outline-offset: 2px;
 }
+
+/* ---- sire design tokens and materials ---- */
+:root {
+  --sl-bg: #05070c;
+  --sl-surface: rgba(13, 19, 34, .72);
+  --sl-surface-2: rgba(255, 255, 255, .05);
+  --sl-line: rgba(233, 239, 255, .10);
+  --sl-text: #f4f6fb;
+  --sl-text-2: rgba(233, 239, 255, .72);
+  --sl-text-3: rgba(233, 239, 255, .56);
+  --sl-accent: #2563eb;
+  --sl-accent-text: #60a5fa;
+  --sl-ease: cubic-bezier(.2, .8, .2, 1);
+  --sl-pop: cubic-bezier(.3, 1.4, .5, 1);
+}
+
+@layer components {
+  .sl-glass {
+    position: relative;
+    background: linear-gradient(160deg, rgba(20,30,54,.56), rgba(8,12,22,.62));
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    backdrop-filter: blur(14px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.16),
+                inset 0 -12px 24px -16px rgba(147,197,253,.18),
+                0 18px 40px -18px rgba(0,0,0,.7);
+  }
+  .sl-glass::before {
+    content: ""; position: absolute; inset: 0; padding: 1px;
+    border-radius: inherit; pointer-events: none;
+    background: linear-gradient(145deg, rgba(255,255,255,.55), rgba(255,255,255,.12) 32%, rgba(255,255,255,.06) 62%, rgba(147,197,253,.42));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .sl-surface { background: var(--sl-surface); border: 1px solid var(--sl-line); }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .sl-glass { background: #0d1322; } }
+  @media (prefers-reduced-transparency: reduce) { .sl-glass { background: #0d1322; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+  /* backdrop: the S logo blown up behind the glass */
+  .sl-scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+    background: radial-gradient(60% 55% at 12% 92%, rgba(29,78,216,.42), transparent 70%), var(--sl-bg); }
+  .sl-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sl-scene::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(5,7,12,0), rgba(5,7,12,.5)), linear-gradient(90deg, rgba(5,7,12,.6), rgba(5,7,12,0) 50%); }
+  .sl-scene-s { transform: translate(400px, -262px) scale(64); }
+  @media (max-width: 640px) { .sl-scene-s { transform: translate(560px, 150px) scale(44); } }
+  .sl-scene-quiet svg { opacity: .35; }
+
+  /* own page: project boxes */
+  .sl-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .sl-boxes > li { position: relative; }
+  .sl-boxes > li:only-child, .sl-boxes > li:nth-child(3):last-child { grid-column: 1 / -1; }
+  .sl-box { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; height: 100%; aspect-ratio: 16 / 9;
+    overflow: hidden; border-radius: 28px; padding: 24px; color: var(--sl-text); transition: transform 320ms var(--sl-pop); }
+  .sl-boxes > li:only-child .sl-box, .sl-boxes > li:nth-child(3):last-child .sl-box { aspect-ratio: 21 / 9; }
+  a.sl-box:active { transform: scale(.985); transition-duration: 100ms; }
+  a.sl-box:focus-visible { transform: scale(1.045); }
+  .sl-boxes > li:focus-within { z-index: 1; }
+  .sl-box::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; border: 1px solid transparent; transition: border-color 140ms var(--sl-ease); }
+  a.sl-box:focus-visible::after { border-color: rgba(191,219,254,.7); }
+  @media (hover: hover) {
+    a.sl-box:hover { transform: scale(1.045); }
+    a.sl-box:hover::after { border-color: rgba(191,219,254,.7); }
+    .sl-boxes > li:hover { z-index: 1; }
+  }
+  .sl-box-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  @media (max-width: 640px) {
+    .sl-boxes { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .sl-boxes > li .sl-box.sl-box { aspect-ratio: 16 / 9; padding: 16px; }
+    .sl-box-clamp { -webkit-line-clamp: 3; }
+    .sl-photo.sl-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a.sl-box, a.sl-box:hover, a.sl-box:focus-visible, a.sl-box:active { transform: none; transition: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  .marquee-track { animation: none !important; }
+}

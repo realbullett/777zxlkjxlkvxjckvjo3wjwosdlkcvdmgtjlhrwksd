@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { motion, type Variants } from "motion/react";
-import type { ProjectsPageConfig } from "../lib/widgets";
+import { projectLink, type ProjectsPageConfig } from "../lib/widgets";
 
 const dropContainer: Variants = {
   hidden: {},
@@ -13,8 +13,8 @@ const dropItem: Variants = {
 
 const dropInView = { once: false, amount: 0.1 } as const;
 
-export default function ProjectsPage({ config, instant = false }: { config: ProjectsPageConfig; instant?: boolean }) {
-  const projects = (config.projects || []).filter((p) => p.banner || p.name || p.description);
+export default function ProjectsPage({ config, instant = false, onLink }: { config: ProjectsPageConfig; instant?: boolean; onLink?: (url: string, e: MouseEvent) => void }) {
+  const projects = (config.projects || []).filter((p) => p.banner || p.name || p.description || projectLink(p.url));
   const [dead, setDead] = useState<string[]>([]);
   const scrollAnim = instant ? {} : { whileInView: "show" as const, viewport: dropInView };
   return (
@@ -63,6 +63,9 @@ export default function ProjectsPage({ config, instant = false }: { config: Proj
                   <p className="mt-2 text-base text-white/60 leading-relaxed max-w-xl">{pr.description}</p>
                 )}
               </div>
+              {projectLink(pr.url) ? (
+                <a href={projectLink(pr.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${pr.name || `project ${i + 1}`}`} onClick={(e) => onLink?.(projectLink(pr.url), e)} className="absolute inset-0 z-10 rounded-3xl" />
+              ) : null}
             </motion.div>
           ))}
         </motion.div>

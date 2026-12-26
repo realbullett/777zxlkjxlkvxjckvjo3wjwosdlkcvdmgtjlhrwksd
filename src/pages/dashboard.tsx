@@ -15,7 +15,7 @@ import { CursorEffect } from "../components/CursorEffect";
 import AboutPage from "../components/AboutPage";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
-import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
+import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
 import TagIcon from "../components/TagIcon";
 import { CLICK_SOUNDS, PlayClickSound } from "../lib/click-sounds";
 import { PanelTracer } from "../components/PanelTracer";
@@ -6727,6 +6727,23 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                         placeholder="e.g. My Python Project"
                         className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none placeholder:text-white/10 focus:border-blue-500/50 transition-colors"
                       />
+                    </div>
+                    <div>
+                      <label htmlFor={`project-link-${i}`} className="text-xs text-white/70 block mb-1">Project link</label>
+                      <input
+                        id={`project-link-${i}`}
+                        type="url"
+                        value={pr.url}
+                        maxLength={500}
+                        onChange={(e) => patchProject(i, { url: e.target.value })}
+                        placeholder="https://example.com"
+                        aria-invalid={!!pr.url.trim() && !projectLink(pr.url)}
+                        aria-describedby={`project-link-hint-${i}`}
+                        className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-base sm:text-sm text-white placeholder:text-white/40 focus:border-blue-500/50 transition-colors"
+                      />
+                      <p id={`project-link-hint-${i}`} className={`text-xs mt-1 ${pr.url.trim() && !projectLink(pr.url) ? "text-amber-300" : "text-white/55"}`}>
+                        {pr.url.trim() && !projectLink(pr.url) ? "Start the address with http:// or https://. This one will not be saved." : "Where the project box goes when clicked."}
+                      </p>
                     </div>
                     <div>
                       <label className="text-[11px] text-white/40 block mb-1">description</label>
