@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
 import SEO from "../components/SEO";
 import Logo from "../components/Logo";
+import SireBackdrop from "../components/SireBackdrop";
+import { Button, Field } from "../components/ui";
 
 const EMAIL_REGISTRATIONS_DISABLED_UNTIL = new Date("2027-01-01T00:00:00Z");
 const emailRegistrationsDisabled = Date.now() < EMAIL_REGISTRATIONS_DISABLED_UNTIL.getTime();
@@ -14,6 +15,7 @@ export default function AuthPage() {
   const urlUsername = params.get("username") || "";
   const [isSignUp, setIsSignUp] = useState(true);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
   const [username, setUsername] = useState(urlUsername);
@@ -118,8 +120,6 @@ export default function AuthPage() {
   const strengthAdvice = ["", "this password is not acceptable. add another word or two. uncommon words are better.", "it must be strong and hard to guess.", "getting better, but keep going.", "strong. nearly there.", "now that's a password."];
   const strengthLabel = strengthLabels[strength];
   const advice = strengthAdvice[strength];
-  const strengthColor = ["", "bg-[#ff0040]", "bg-[#ff6600]", "bg-[#ffdd00]", "bg-[#00ff44]", "bg-[#00ff88]"][strength];
-  const strengthGlow = ["", "#ff0040", "#ff6600", "#ffdd00", "#00ff44", "#00ff88"][strength];
 
   const generatePassword = () => {
     const lower = "abcdefghijklmnopqrstuvwxyz";
@@ -139,39 +139,69 @@ export default function AuthPage() {
     setPassword(p);
   };
 
+  const heading = isSignUp ? "Create your page" : "Sign in";
+  const emailOff = isSignUp && emailRegistrationsDisabled;
+  const badEmail = emailTouched && !!email && !isValidEmail(email);
+  const errorLine = error ? <p role="alert" className="text-center text-[13px] text-red-300">{error}</p> : null;
+
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-6 bg-black">
+    <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-10">
       <SEO title="sire.lol — sign in" description="sign in or create your sire.lol account." path="/auth" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(37,99,235,0.08),transparent_70%)]" />
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative w-full max-w-4xl grid lg:grid-cols-2 gap-8 items-stretch"
-      >
-        <div className="hidden lg:flex flex-col">
-          <div
-            style={{ transform: "perspective(1000px) rotateX(4deg) rotateY(6deg)" }}
-            className="glass-card border border-white/10 rounded-2xl overflow-hidden flex-1"
-          >
-            <video autoPlay loop muted playsInline className="h-full w-full object-cover">
-              <source src="/video/mobile3.mp4" type="video/mp4" />
-            </video>
-          </div>
+      <SireBackdrop />
+      <main className="sl-glass w-full max-w-[420px] rounded-[28px] p-6 sm:p-8">
+        <div className="mb-6 text-center">
+          <button type="button" onClick={() => navigate("/")} aria-label="sire.lol home" className="cursor-pointer rounded-xl p-1">
+            <Logo ClassName="h-9 w-9 text-xl mx-auto" />
+          </button>
+          <h1 className="mt-3 font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-white">{heading}</h1>
+          <p className="mt-1 text-sm text-[var(--sl-text-2)]">the leading biolink platform</p>
         </div>
 
-        <div className="max-w-sm mx-auto w-full lg:mx-0 flex flex-col">
-          <div className="glass-card rounded-2xl p-8 flex-1">
-            <div className="text-center mb-6">
-              <button onClick={() => navigate("/")} className="hover:opacity-70 transition-opacity">
-                <Logo ClassName="h-9 w-9 text-xl mx-auto" />
-              </button>
-              <motion.p
-                animate={{ backgroundPositionX: ["0%", "100%", "0%"] }}
-                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="text-sm font-medium bg-gradient-to-r from-blue-400 via-white to-blue-400 bg-[length:200%_100%] bg-clip-text text-transparent"
-              >the leading biolink platform</motion.p>
-            </div>
+        {TurnstileSiteKey && (
+          <div id="TurnstileSlot" className="flex justify-center mb-4" />
+        )}
 
+        <a
+          href="/api/auth/discord"
+          onClick={(e) => { if (oauthLocked) e.preventDefault(); }}
+          aria-disabled={oauthLocked}
+          className={`flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition ${oauthLocked ? "opacity-40 cursor-not-allowed" : "active:scale-[.985]"}`}
+          style={{ backgroundColor: "#5865F2" }}
+        >
+          <svg aria-hidden="true" className="w-4 h-4" viewBox="0 0 127.14 96.36" fill="currentColor">
+            <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
+          </svg>
+          Sign in with Discord
+        </a>
+
+        <a
+          href="/api/auth/google"
+          onClick={(e) => { if (oauthLocked) e.preventDefault(); }}
+          aria-disabled={oauthLocked}
+          className={`mt-3 flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition border border-white/30 bg-white/5 ${oauthLocked ? "opacity-40 cursor-not-allowed" : "active:scale-[.985]"}`}
+        >
+          <svg aria-hidden="true" className="w-4 h-4" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59A14.5 14.5 0 0 1 9.5 24c0-1.59.28-3.14.76-4.59l-7.98-6.19A23.99 23.99 0 0 0 0 24c0 3.77.87 7.35 2.56 10.56l7.97-5.97z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 5.97C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          Continue with Google
+        </a>
+        {oauthLocked && (
+          <p className="text-center text-[13px] text-[var(--sl-text-2)] mt-3">{captchaBlocked ? "the captcha was blocked. turn off your ad blocker and reload" : "solve the captcha above to continue"}</p>
+        )}
+
+        {step === "form" && emailOff ? (
+          <div className="mt-5 space-y-3">
+            <p className="text-center text-[13px] leading-relaxed text-[var(--sl-text-2)]">New user registrations using emails have been disabled. Use Gmail or Discord to sign up.</p>
+            {errorLine}
+          </div>
+        ) : (
+          <>
+            <div className="my-5 flex items-center gap-3 text-[13px] text-[var(--sl-text-2)]">
+              <span className="h-px flex-1 bg-[var(--sl-line)]" />or<span className="h-px flex-1 bg-[var(--sl-line)]" />
+            </div>
             <form onSubmit={async (e) => {
               e.preventDefault();
               setError("");
@@ -235,192 +265,97 @@ export default function AuthPage() {
                   navigate(`/dashboard?uid=${d.uid}`, { replace: true });
                 } catch { setError("Something went wrong"); setLoading(false); }
               }
-            }} className="space-y-4">
+            }} className="space-y-4" noValidate>
               {step === "otp" ? (
                 <>
-                <p className="text-xs text-white/55">Enter the 6-digit code sent to <span className="text-white/70">{pendingEmail}</span></p>
-                <input
-                  type="text"
-                  placeholder="000000"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 text-sm text-white text-center font-mono outline-none placeholder:text-white/45 focus:border-white/[0.15] transition-colors"
-                  autoFocus
-                />
-                <button
-                  type="submit"
-                  disabled={otp.length !== 6 || loading}
-                  className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white active:scale-[.985] transition disabled:opacity-40 disabled:cursor-not-allowed "
-                >
-                  {loading ? "verifying..." : "continue"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setStep("form"); setOtp(""); setError(""); }}
-                  className="w-full text-xs text-white/55 hover:text-white/50 transition-colors"
-                >
-                  back
-                </button>
-                {otpTimer > 0 ? (
-                  <p className="text-xs text-white/55 text-center">resend in {otpTimer}s</p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    disabled={resending}
-                    className="w-full text-xs text-blue-400/70 hover:text-blue-400 transition-colors disabled:opacity-40"
-                  >
-                    {resending ? "sending..." : "resend code"}
-                  </button>
-                )}
-                {error && <p className="text-xs text-red-400/80 text-center">{error}</p>}
-                </>
-              ) : (isSignUp && emailRegistrationsDisabled ? (
-                <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-4 text-center">
-                  <p className="text-xs text-amber-200/90 leading-relaxed">
-                    new user registrations using emails have been disabled. use <span className="font-semibold">gmail</span> or <span className="font-semibold">discord</span> to sign up.
-                  </p>
-                </div>
-              ) : (<>
-                <div className="relative flex items-center bg-white/[0.04] border border-blue-500/25 rounded-xl focus-within:border-blue-500/50 transition">
-                  <span className="absolute left-4 text-sm font-semibold tracking-tight pointer-events-none select-none"><span className="text-white/70">sire</span><span className="text-blue-500">.</span><span className="text-white/70">lol/</span></span>
-                  <input
-                    type="text"
-                    placeholder="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-transparent border-0 rounded-xl pl-[4.5rem] pr-4 py-3.5 text-sm text-white font-medium outline-none placeholder:text-white/45 transition-colors"
+                  <Field
+                    label="6-digit code"
+                    hint={`Sent to ${pendingEmail}`}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="text-center font-mono"
+                    autoFocus
                   />
-                </div>
-              {isSignUp && (
-              <div>
-                <input
-                  type="email"
-                  placeholder="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onBlur={() => setEmailTouched(true)}
-                  className={`w-full bg-white/[0.03] border rounded-xl px-4 py-3 text-sm text-white outline-none placeholder:text-white/45 focus:border-white/[0.15] transition-colors ${emailTouched && !isValidEmail(email) && email ? "border-red-500/40" : "border-white/[0.06]"}`}
-                />
-                {emailTouched && !isValidEmail(email) && email && (
-                  <p className="text-xs text-red-400/60 mt-1">enter a valid email</p>
-                )}
-              </div>
-              )}
-              <div>
-                <div className="relative">
-                  <input
-                    type="password"
-                    name="new-password"
-                    autoComplete="new-password"
-                    placeholder="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 pr-20 text-sm text-white outline-none placeholder:text-white/45 focus:border-white/[0.15] transition-colors"
-                  />
-                  {isSignUp && (
-                  <button
-                    type="button"
-                    onClick={generatePassword}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-white/55 hover:text-blue-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/[0.04]"
-                  >
-                    generate
-                  </button>
-                  )}
-                </div>
-                {isSignUp && (
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 h-1 rounded-full bg-white/[0.05] overflow-hidden ">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${(strength / 5) * 100}%` }}
-                          className={`h-full rounded-full ${strengthColor} transition-colors`}
-                          style={{ boxShadow: strength > 0 ? `0 0 12px ${strengthGlow}` : "0 0 8px rgba(59,130,246,0.15)" }}
-                        />
-                      </div>
-                      <span className="text-xs font-semibold text-white/55 leading-none">{strengthLabel}</span>
-                    </div>
-                    {password && (
-                      <motion.p
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="text-xs text-white/55 leading-relaxed"
-                      >
-                        <span className="text-blue-400/60">suggestion: </span>
-                        {advice}
-                      </motion.p>
+                  <Button type="submit" className="w-full" busy={loading} disabled={otp.length !== 6}>Continue</Button>
+                  <div className="flex items-center justify-between">
+                    <Button variant="quiet" compact onClick={() => { setStep("form"); setOtp(""); setError(""); }}>Back</Button>
+                    {otpTimer > 0 ? (
+                      <p className="text-[13px] text-[var(--sl-text-2)]">Resend in {otpTimer}s</p>
+                    ) : (
+                      <Button variant="quiet" compact onClick={handleResendOtp} busy={resending}>Resend code</Button>
                     )}
                   </div>
-                )}
-              </div>
-              <button
-                type="submit"
-                disabled={isSignUp ? (!isValidEmail(email) || !username.trim()) : (!password || (!email.trim() && !username.trim()))}                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white active:scale-[.985] transition disabled:opacity-40 disabled:cursor-not-allowed "
-              >
-                {loading ? "please wait..." : (isSignUp ? "create account" : "sign in")}
-              </button>
-              {error && <p className="text-xs text-red-400/80 text-center">{error}</p>}
-              </>
-              ))}
+                  {errorLine}
+                </>
+              ) : (
+                <>
+                  <Field
+                    label={isSignUp ? "Username" : "Username or email"}
+                    hint={isSignUp ? `sire.lol/${username}` : undefined}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                  />
+                  {isSignUp && (
+                    <Field
+                      label="Email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onBlur={() => setEmailTouched(true)}
+                      error={badEmail ? "Enter a valid email" : undefined}
+                    />
+                  )}
+                  <div>
+                    <Field
+                      label="Password"
+                      type={showPassword ? "text" : "password"}
+                      name={isSignUp ? "new-password" : "current-password"}
+                      autoComplete={isSignUp ? "new-password" : "current-password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      after={
+                        <button type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} className="h-9 cursor-pointer rounded-lg px-3 text-[13px] font-medium text-[var(--sl-text-2)] hover:text-white">
+                          {showPassword ? "Hide" : "Show"}<span className="sr-only"> password</span>
+                        </button>
+                      }
+                    />
+                    {isSignUp && (
+                      <>
+                        <div className="mt-2 flex items-center gap-3">
+                          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+                            <div className="h-full rounded-full bg-blue-500 transition-[width]" style={{ width: `${(strength / 5) * 100}%` }} />
+                          </div>
+                          <span aria-live="polite" className="text-[13px] text-[var(--sl-text-2)]">{strengthLabel}</span>
+                          <button type="button" onClick={generatePassword} className="min-h-9 cursor-pointer text-[13px] font-medium text-[var(--sl-accent-text)]">Generate</button>
+                        </div>
+                        {password && <p className="mt-1 text-[13px] leading-relaxed text-[var(--sl-text-2)]">{advice}</p>}
+                      </>
+                    )}
+                  </div>
+                  <Button type="submit" className="w-full" busy={loading} disabled={isSignUp ? (!isValidEmail(email) || !username.trim()) : (!password || (!email.trim() && !username.trim()))}>
+                    {isSignUp ? "Create account" : "Sign in"}
+                  </Button>
+                  {errorLine}
+                </>
+              )}
             </form>
+          </>
+        )}
 
-            <div className="relative my-6">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-white/[0.06]" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-[#0a0a0a] px-2 text-white/55">or</span>
-              </div>
-            </div>
-
-            {TurnstileSiteKey && (
-              <div id="TurnstileSlot" className="flex justify-center mb-4" />
-            )}
-
-            <a
-              href="/api/auth/discord"
-              onClick={(e) => { if (oauthLocked) e.preventDefault(); }}
-              aria-disabled={oauthLocked}
-              className={`flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition ${oauthLocked ? "opacity-40 cursor-not-allowed" : "active:scale-[.985]"}`}
-              style={{ backgroundColor: "#5865F2" }}
-            >
-              <svg className="w-4 h-4" viewBox="0 0 127.14 96.36" fill="currentColor">
-                <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
-              </svg>
-              sign in with discord
-            </a>
-
-            <a
-              href="/api/auth/google"
-              onClick={(e) => { if (oauthLocked) e.preventDefault(); }}
-              aria-disabled={oauthLocked}
-              className={`mt-3 flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-semibold text-white transition border border-white/[0.06] bg-white/[0.02] ${oauthLocked ? "opacity-40 cursor-not-allowed" : "active:scale-[.985]"}`}
-            >
-              <svg className="w-4 h-4" viewBox="0 0 48 48">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-                <path fill="#FBBC05" d="M10.53 28.59A14.5 14.5 0 0 1 9.5 24c0-1.59.28-3.14.76-4.59l-7.98-6.19A23.99 23.99 0 0 0 0 24c0 3.77.87 7.35 2.56 10.56l7.97-5.97z"/>
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 5.97C6.51 42.62 14.62 48 24 48z"/>
-              </svg>
-              continue with google
-            </a>
-            {oauthLocked && (
-              <p className="text-center text-xs text-white/55 mt-3">{captchaBlocked ? "the captcha was blocked. turn off your ad blocker and reload" : "solve the captcha above to continue"}</p>
-            )}
-
-            <p className="text-center text-xs text-white/55 mt-6">
-              {isSignUp ? "already have an account? " : "don't have an account? "}
-              <button
-                onClick={() => setIsSignUp(!isSignUp)}
-                className="text-blue-400 hover:text-blue-300 transition-colors"
-              >
-                {isSignUp ? "sign in" : "sign up"}
-              </button>
-            </p>
-          </div>
-        </div>
-      </motion.div>
+        <p className="mt-6 text-center text-[13px] text-[var(--sl-text-2)]">
+          {isSignUp ? "Already have an account? " : "Don't have an account? "}
+          <button type="button" onClick={() => setIsSignUp(!isSignUp)} className="min-h-9 cursor-pointer font-medium text-[var(--sl-accent-text)]">
+            {isSignUp ? "Sign in" : "Sign up"}
+          </button>
+        </p>
+      </main>
     </div>
   );
 }

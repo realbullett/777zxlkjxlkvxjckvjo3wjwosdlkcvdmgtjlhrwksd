@@ -3,9 +3,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight, Check, Copy, ExternalLink, Lock, Megaphone, Share2, Ellipsis,
-  Crown, PartyPopper, MessagesSquare, FileText, ShieldCheck, Loader2, Star, TrendingUp,
+  Crown, MessagesSquare, FileText, ShieldCheck, Loader2, Star, TrendingUp,
 } from "lucide-react";
 import { avatarFallback } from "../lib/img";
+import SireBackdrop from "../components/SireBackdrop";
 
 type MeUser = {
   id: number;
@@ -236,28 +237,20 @@ export default function Welcome() {
   const profileUrl = `sire.lol/${user?.username || ""}`;
 
   return (
-    <div className="relative min-h-screen bg-black text-white overflow-x-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_40%_at_50%_0%,rgba(37,99,235,0.14),transparent_70%)]" />
-      <div className="relative mx-auto flex min-h-screen w-full max-w-xl flex-col px-6 py-6">
-        <div className="flex items-center justify-between">
-          <button onClick={() => navigate("/")} className="text-lg font-semibold tracking-tight">
-            <span className="text-blue-400">sire</span>.lol
+    <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-6 text-white">
+      <SireBackdrop />
+      <main className="sl-glass flex w-full max-w-[640px] flex-col rounded-[28px] p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-4">
+          <button onClick={() => navigate("/")} className="min-h-11 cursor-pointer font-display text-lg font-semibold tracking-tight">
+            sire<span className="text-blue-400">.</span>lol
           </button>
-          <div className="flex items-center gap-1.5">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center gap-1.5">
-                <div className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition ${
-                  i < step ? "bg-blue-600 text-white" : i === step ? "bg-blue-600/25 border border-blue-500/50 text-blue-200" : "bg-white/[0.06] text-white/55"
-                }`}>
-                  {i < step ? <Check size={13} /> : i + 1}
-                </div>
-                {i < 5 && <div className={`h-px w-4 ${i < step ? "bg-blue-500/60" : "bg-white/15"}`} />}
-              </div>
-            ))}
-          </div>
+          <p className="text-sm text-[var(--sl-text-2)]">Step {step + 1} of 6</p>
+        </div>
+        <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-blue-500 transition-[width] duration-300" style={{ width: `${((step + 1) / 6) * 100}%` }} />
         </div>
 
-        <div className="flex flex-1 flex-col justify-center py-10">
+        <div className="pt-8">
           <AnimatePresence mode="wait">
             {step === 0 && (
               <motion.div key="s0" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
@@ -281,7 +274,7 @@ export default function Welcome() {
                   <button
                     onClick={() => saveUseCase(false)}
                     disabled={!useCase || saving}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : <>Continue <ArrowRight size={16} /></>}
                   </button>
@@ -313,12 +306,12 @@ export default function Welcome() {
                     onClick={() => finish("premium")}
                     className="relative mt-6 w-full rounded-xl border border-white/10 bg-black/40 py-3 text-sm font-semibold text-white/85 transition hover:border-blue-500/40 hover:text-white"
                   >
-                    Learn more
+                    See Premium
                   </button>
                 </div>
                 <button
                   onClick={next}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-500"
                 >
                   Continue <ArrowRight size={16} />
                 </button>
@@ -331,8 +324,9 @@ export default function Welcome() {
                 <p className="mt-2 text-sm text-white/50">Pick a display name and write a short bio. You can change everything later.</p>
                 <div className="mt-6 flex flex-col gap-3">
                   <div>
-                    <p className="mb-1.5 text-xs font-medium text-white/50">Display name</p>
+                    <label htmlFor="w-name" className="mb-1.5 block text-sm font-medium text-[var(--sl-text-2)]">Display name</label>
                     <input
+                      id="w-name"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value.slice(0, 32))}
                       placeholder={user?.username || "your name"}
@@ -340,8 +334,9 @@ export default function Welcome() {
                     />
                   </div>
                   <div>
-                    <p className="mb-1.5 text-xs font-medium text-white/50">Bio</p>
+                    <label htmlFor="w-bio" className="mb-1.5 block text-sm font-medium text-[var(--sl-text-2)]">Bio</label>
                     <textarea
+                      id="w-bio"
                       value={bio}
                       onChange={(e) => setBio(e.target.value.slice(0, 160))}
                       placeholder="tell the world who you are..."
@@ -354,7 +349,7 @@ export default function Welcome() {
                   <button
                     onClick={() => saveProfile(false)}
                     disabled={saving}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:opacity-40"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-40"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : <>Continue <ArrowRight size={16} /></>}
                   </button>
@@ -479,7 +474,7 @@ export default function Welcome() {
                   <button
                     onClick={saveLayout}
                     disabled={saving}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:opacity-40"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-40"
                   >
                     {saving ? <Loader2 size={16} className="animate-spin" /> : <>Continue <ArrowRight size={16} /></>}
                   </button>
@@ -492,8 +487,7 @@ export default function Welcome() {
 
             {step === 5 && (
               <motion.div key="s5" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-                <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                  <PartyPopper size={24} className="text-blue-300" /> You've reached the end!
+                <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl"> You've reached the end!
                 </h1>
                 <p className="mt-2 text-sm leading-relaxed text-white/50">You can now start customizing your profile! Don't forget to share your page with your friends as well.</p>
                 <div className="mt-6 flex items-center gap-2.5">
@@ -545,7 +539,7 @@ export default function Welcome() {
                 <button
                   onClick={() => finish()}
                   disabled={saving}
-                  className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/25 py-3 text-sm font-semibold transition hover:bg-blue-600/35 disabled:opacity-40"
+                  className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-40"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <>Finish <ArrowRight size={16} /></>}
                 </button>
@@ -553,7 +547,7 @@ export default function Welcome() {
             )}
           </AnimatePresence>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "motion/react";
 import { Loader2 } from "lucide-react";
 import Logo from "./Logo";
+import SireBackdrop from "./SireBackdrop";
 
 const TurnstileSiteKey = (import.meta as any).env?.VITE_TURNSTILE_SITE_KEY || "";
 
@@ -72,48 +72,34 @@ export default function VerificationGate({ Username, OnVerified }: { Username?: 
   }, []);
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col overflow-hidden">
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="flex flex-col flex-1 w-full max-w-xl mx-auto px-6"
-      >
-        <div className="pt-[18vh]">
-          <Logo ClassName="h-8 w-8" />
-          <span className="mt-5 block font-display text-2xl font-black tracking-tight">
-            sire<span className="text-blue-400">.lol</span>
-          </span>
-          <h1 className="mt-12 font-display text-xl md:text-2xl font-semibold tracking-tight lowercase">
-            quick human check
-          </h1>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-white/40">
-            one-time check to keep bots off sire — pass it and{" "}
-            {Username ? `@${Username.toLowerCase()}` : "the biolink"} opens right up.
-          </p>
-          <div className="mt-[9vh]">
-            <div
-              id="GateTurnstileSlot"
-              className={`inline-block transition-opacity ${Status === "checking" ? "pointer-events-none opacity-40" : ""}`}
-            />
-            <div className="mt-3 flex h-5 items-center">
-              {Status === "checking" ? (
-                <span className="flex items-center gap-2 text-xs text-white/50">
-                  <Loader2 size={12} className="animate-spin text-blue-400" /> verifying — this may take a few seconds
-                </span>
-              ) : Status === "failed" ? (
-                <span className="text-xs text-red-400/90">{Err}</span>
-              ) : null}
-            </div>
+    <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-10 text-white">
+      <SireBackdrop />
+      <main className="sl-glass w-full max-w-[420px] rounded-[28px] p-6 sm:p-8">
+        <Logo ClassName="h-8 w-8" />
+        <h1 className="mt-4 font-display text-[28px] font-semibold leading-tight tracking-[-0.02em]">Quick human check</h1>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--sl-text-2)]">
+          One check to keep bots off sire. Pass it and {Username ? `@${Username.toLowerCase()}` : "the biolink"} opens.
+        </p>
+        <div className="mt-6">
+          <div
+            id="GateTurnstileSlot"
+            className={`inline-block transition-opacity ${Status === "checking" ? "pointer-events-none opacity-40" : ""}`}
+          />
+          <div className="mt-3 flex min-h-5 items-center">
+            {Status === "checking" ? (
+              <span role="status" className="flex items-center gap-2 text-[13px] text-[var(--sl-text-2)]">
+                <Loader2 size={14} className="animate-spin text-blue-400" /> verifying — this may take a few seconds
+              </span>
+            ) : Status === "failed" || Err ? (
+              <span role="alert" className="text-[13px] text-red-300">{Err}</span>
+            ) : null}
           </div>
         </div>
-        <div className="mt-auto flex items-center justify-between gap-4 border-t border-white/10 py-5 text-[11px] text-white/35">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sl-line)] pt-4 text-xs text-[var(--sl-text-2)]">
           <span className="font-mono">ray id: {RayId}</span>
-          <span>
-            protected by <span className="text-blue-400/90">cloudflare turnstile</span>
-          </span>
+          <span>protected by cloudflare turnstile</span>
         </div>
-      </motion.div>
+      </main>
     </div>
   );
 }
