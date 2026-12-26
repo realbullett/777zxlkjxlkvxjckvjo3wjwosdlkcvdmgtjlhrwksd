@@ -880,6 +880,8 @@ export default function Biolink() {
       <OwnerPage
         user={user}
         avatar={pa || user.avatar_url}
+        background={bg}
+        video={videoBg}
         links={links}
         onLink={clickLink}
         onProjectLink={(Url, E) => {

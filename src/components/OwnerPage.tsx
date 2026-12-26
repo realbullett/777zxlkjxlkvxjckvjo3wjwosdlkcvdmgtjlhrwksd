@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import SireBackdrop from "./SireBackdrop";
+import ScrollBackdrop from "./ScrollBackdrop";
 import { PLATFORMS } from "../lib/platforms";
 import { avatarFallback } from "../lib/img";
 import { MAX_PROJECTS, normalizeProjects, projectLink, type ProjectItem } from "../lib/widgets";
@@ -45,8 +46,10 @@ function Box({ project, onLink }: { project: ProjectItem; onLink: (url: string, 
   );
 }
 
-export default function OwnerPage({ user, avatar, links, onLink, onProjectLink, children }: {
+export default function OwnerPage({ user, avatar, background, video, links, onLink, onProjectLink, children }: {
   user: OwnerUser;
+  background?: string | null;
+  video?: string | null;
   avatar: string;
   links: Record<string, string>;
   onLink: (key: string, url: string, e: MouseEvent) => void;
@@ -68,7 +71,7 @@ export default function OwnerPage({ user, avatar, links, onLink, onProjectLink, 
 
   return (
     <div className="relative isolate min-h-screen text-[var(--sl-text)]">
-      <SireBackdrop />
+      {background || video ? <ScrollBackdrop image={background} video={video} /> : <SireBackdrop />}
       {children}
       <main className="mx-auto w-full max-w-[1008px] px-4 py-12 sm:px-6 sm:py-24">
         <header className="flex items-center gap-4 sm:gap-6">
