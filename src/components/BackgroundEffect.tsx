@@ -1,8 +1,8 @@
 import { useMemo, useRef, useEffect } from "react";
 
-function accentColor(alpha: number) {
+export function accentColor(alpha: number, el?: Element) {
   if (typeof window === "undefined") return `rgba(96, 165, 250, ${alpha})`;
-  const v = getComputedStyle(document.documentElement).getPropertyValue("--bg-effect-color").trim();
+  const v = getComputedStyle(el || document.documentElement).getPropertyValue("--bg-effect-color").trim();
   const m = v.match(/[\d.]+/g);
   if (m && m.length >= 3) return `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${alpha})`;
   return `rgba(96, 165, 250, ${alpha})`;
@@ -11,12 +11,12 @@ function accentColor(alpha: number) {
 function RainStreak({ i }: { i: number; key?: number }) {
   const style = useMemo(() => ({
     left: `${Math.random() * 100}%`,
-    top: `${Math.random() * -100}%`,
+    top: 0,
     width: `${1 + Math.random() * 1.5}px`,
     height: `${40 + Math.random() * 60}px`,
     opacity: 0.2 + Math.random() * 0.4,
     animationDuration: `${0.3 + Math.random() * 0.3}s`,
-    animationDelay: `${Math.random() * 0.5}s`,
+    animationDelay: `-${Math.random()}s`,
   }), [i]);
   return <div className="rain-streak" style={style} />;
 }
@@ -25,12 +25,12 @@ function SnowFlake({ i }: { i: number; key?: number }) {
   const size = 3 + Math.random() * 5;
   const style = useMemo(() => ({
     left: `${Math.random() * 100}%`,
-    top: `${Math.random() * -100}%`,
+    top: 0,
     width: `${size}px`,
     height: `${size}px`,
     opacity: 0.3 + Math.random() * 0.5,
     animationDuration: `${4 + Math.random() * 6}s`,
-    animationDelay: `${Math.random() * 8}s`,
+    animationDelay: `-${Math.random() * 10}s`,
   }), [i]);
   return <div className="snow-flake" style={style} />;
 }
@@ -75,17 +75,18 @@ export function TvStaticEffect() {
     if (!parent) return;
 
     const resize = () => {
-      canvas.width = parent.clientWidth;
-      canvas.height = parent.clientHeight;
+      canvas.width = Math.ceil(parent.clientWidth / 4);
+      canvas.height = Math.ceil(parent.clientHeight / 4);
     };
     resize();
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let running = true;
+    let running = true, tick = 0;
     const draw = () => {
       if (!running) return;
+      if (tick++ % 3) { requestAnimationFrame(draw); return; }
       const { width, height } = canvas;
       if (!width || !height) { requestAnimationFrame(draw); return; }
       const imageData = ctx.createImageData(width, height);
@@ -110,7 +111,7 @@ export function TvStaticEffect() {
   return (
     <canvas
       ref={canvasRef}
-      className="absolute inset-0 w-full h-full pointer-events-none z-1 opacity-30"
+      className="absolute inset-0 w-full h-full pointer-events-none z-[1] opacity-20 [image-rendering:pixelated]"
     />
   );
 }
@@ -132,7 +133,7 @@ export function ParticlesEffect() {
     };
     resize();
 
-    const color = accentColor(1);
+    const color = accentColor(1, canvas);
     const parts = Array.from({ length: 60 }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
@@ -201,7 +202,7 @@ export function GalaxyEffect() {
     };
     resize();
 
-    const accent = accentColor(0.5);
+    const accent = accentColor(0.5, canvas);
     const stars = Array.from({ length: 140 }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
@@ -275,7 +276,7 @@ export function MatrixEffect() {
       speed: 0.5 + Math.random() * 1.5,
       active: Math.random() < 0.45,
     }));
-    const color = accentColor(0.7);
+    const color = accentColor(1, canvas);
 
     let running = true;
     const draw = () => {
@@ -321,7 +322,7 @@ export function MatrixEffect() {
   return (
     <canvas
       ref={canvasRef}
-      className="absolute inset-0 w-full h-full pointer-events-none z-[1] opacity-60"
+      className="absolute inset-0 w-full h-full pointer-events-none z-[1] opacity-90"
     />
   );
 }
@@ -331,15 +332,16 @@ export function SpotlightEffect() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(hover: none)").matches) return;
     const el = overlayRef.current;
     if (!el) return;
-    el.style.background = "radial-gradient(650px circle at 50% 30%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.8) 65%)";
-    const move = (e: MouseEvent) => {
-      el.style.background = `radial-gradient(650px circle at ${e.clientX}px ${e.clientY}px, rgba(0,0,0,0) 0%, rgba(0,0,0,0.8) 65%)`;
+    el.style.background = "radial-gradient(650px circle at 50% 30%, rgba(255,244,220,0.16) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0.85) 65%)";
+    const move = (e: PointerEvent | TouchEvent) => {
+      const at = "touches" in e ? e.touches[0] : e;
+      el.style.background = `radial-gradient(650px circle at ${at.clientX}px ${at.clientY}px, rgba(255,244,220,0.16) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0.85) 65%)`;
     };
-    window.addEventListener("mousemove", move, { passive: true });
-    return () => window.removeEventListener("mousemove", move);
+    const events = ["pointermove", "pointerdown", "touchmove"] as const;
+    events.forEach((n) => window.addEventListener(n, move, { passive: true }));
+    return () => events.forEach((n) => window.removeEventListener(n, move));
   }, []);
 
   return <div ref={overlayRef} className="absolute inset-0 pointer-events-none z-[1]" />;
@@ -356,7 +358,7 @@ export function FireEffect() {
     if (!ctx) return;
     const resize = () => { canvas.width = parent.clientWidth; canvas.height = parent.clientHeight; };
     resize();
-    const color = accentColor(1);
+    const color = accentColor(1, canvas);
     const parts = Array.from({ length: 90 }, () => ({
       x: Math.random() * canvas.width,
       y: canvas.height + Math.random() * 40,
@@ -425,7 +427,7 @@ export function StarsEffect() {
       ph: Math.random() * Math.PI * 2,
       tinted: Math.random() < 0.25,
     }));
-    const accent = accentColor(0.6);
+    const accent = accentColor(0.6, canvas);
     let shoot: { x: number; y: number; vx: number; vy: number; life: number } | null = null;
     let t = 0;
     let running = true;
@@ -544,10 +546,10 @@ export function HeartsEffect() {
     if (!ctx) return;
     const resize = () => { canvas.width = parent.clientWidth; canvas.height = parent.clientHeight; };
     resize();
-    const accent = accentColor(0.7);
+    const accent = accentColor(0.7, canvas);
     const hearts = Array.from({ length: 30 }, () => ({
       x: Math.random() * canvas.width,
-      y: canvas.height + Math.random() * 80,
+      y: Math.random() * canvas.height, // on screen from the first frame
       s: 8 + Math.random() * 14,
       vy: -(0.4 + Math.random() * 0.9),
       vx: (Math.random() - 0.5) * 0.4,
@@ -607,7 +609,7 @@ export function LeavesEffect() {
     resize();
     const leaves = Array.from({ length: 40 }, () => ({
       x: Math.random() * canvas.width,
-      y: -20 - Math.random() * canvas.height,
+      y: Math.random() * canvas.height,
       s: 6 + Math.random() * 12,
       vy: 0.6 + Math.random() * 1.2,
       vx: (Math.random() - 0.5) * 0.6,
@@ -665,7 +667,7 @@ export function LightningEffect() {
     if (!ctx) return;
     const resize = () => { canvas.width = parent.clientWidth; canvas.height = parent.clientHeight; };
     resize();
-    let flash = 0;
+    let flash = 0, frame = 0;
     let bolt: { pts: { x: number; y: number }[]; life: number } | null = null;
     let running = true;
     const makeBolt = (w: number, h: number) => {
@@ -682,7 +684,7 @@ export function LightningEffect() {
       if (!running) return;
       const { width, height } = canvas;
       ctx.clearRect(0, 0, width, height);
-      if (!bolt && Math.random() < 0.004) {
+      if (!bolt && (++frame === 40 || Math.random() < 0.007)) {
         bolt = makeBolt(width, height);
         flash = 0.6;
       }
@@ -728,7 +730,7 @@ export function WavesEffect() {
     if (!ctx) return;
     const resize = () => { canvas.width = parent.clientWidth; canvas.height = parent.clientHeight; };
     resize();
-    const accent = accentColor(0.5);
+    const accent = accentColor(1, canvas);
     let t = 0;
     let running = true;
     const draw = () => {
@@ -737,14 +739,14 @@ export function WavesEffect() {
       const { width, height } = canvas;
       ctx.clearRect(0, 0, width, height);
       const waves = [
-        { amp: height * 0.06, freq: 0.012, speed: 1, y: height * 0.5, alpha: 0.35 },
-        { amp: height * 0.04, freq: 0.02, speed: 1.4, y: height * 0.55, alpha: 0.25 },
-        { amp: height * 0.08, freq: 0.008, speed: 0.7, y: height * 0.45, alpha: 0.18 },
+        { amp: height * 0.06, freq: 0.012, speed: 1, y: height * 0.5, alpha: 0.75 },
+        { amp: height * 0.04, freq: 0.02, speed: 1.4, y: height * 0.55, alpha: 0.55 },
+        { amp: height * 0.08, freq: 0.008, speed: 0.7, y: height * 0.45, alpha: 0.4 },
       ];
       for (const w of waves) {
         ctx.globalAlpha = w.alpha;
         ctx.strokeStyle = accent;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.beginPath();
         for (let x = 0; x <= width; x += 4) {
           const y = w.y + Math.sin(x * w.freq + t * w.speed) * w.amp;

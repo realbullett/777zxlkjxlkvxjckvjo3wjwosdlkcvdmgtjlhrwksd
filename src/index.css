@@ -125,11 +125,12 @@
     100% { text-shadow: 2px 0 rgba(0, 255, 255, 0.9), -2px 0 rgba(255, 0, 255, 0.9); }
   }
   @keyframes glitch-slice {
-    0%, 90%, 100% { clip-path: inset(0 0 0 0); }
-    91% { clip-path: inset(25% 0 45% 0); }
-    92% { clip-path: inset(65% 0 5% 0); }
-    93% { clip-path: inset(5% 0 80% 0); }
-    94% { clip-path: inset(0 0 0 0); }
+    0%, 62%, 74%, 100% { clip-path: inset(0 0 0 0); transform: none; }
+    64% { clip-path: inset(20% 0 50% 0); transform: translateX(-4px) skewX(8deg); }
+    66% { clip-path: inset(62% 0 8% 0); transform: translateX(4px); }
+    68% { clip-path: inset(6% 0 70% 0); transform: translateX(-3px) skewX(-10deg); }
+    70% { clip-path: inset(0 0 0 0); transform: translateX(2px); }
+    72% { clip-path: inset(44% 0 30% 0); transform: translateX(-5px); }
   }
 
   .display-effect-neon {
@@ -164,7 +165,8 @@
   }
 
   .display-effect-shine-sweep {
-    background: linear-gradient(100deg, currentColor 42%, #ffffff 50%, currentColor 58%);
+    /* the name is dimmed so the bright band has something to show against, even on white text */
+    background: linear-gradient(100deg, color-mix(in srgb, currentColor 45%, transparent) 38%, #ffffff 50%, color-mix(in srgb, currentColor 45%, transparent) 62%);
     background-size: 200% 100%;
     -webkit-background-clip: text;
     background-clip: text;
@@ -222,7 +224,7 @@
     animation: rain-fall linear infinite;
   }
   @keyframes rain-fall {
-    0% { transform: rotate(15deg) translateY(0); }
+    0% { transform: rotate(15deg) translateY(-20vh); }
     100% { transform: rotate(15deg) translateY(120vh); }
   }
   .snow-flake {
@@ -232,27 +234,27 @@
     animation: snow-fall linear infinite;
   }
   @keyframes snow-fall {
-    0% { transform: translateY(0) translateX(0); }
-    50% { transform: translateY(60vh) translateX(15px); }
-    100% { transform: translateY(120vh) translateX(-10px); }
+    0% { transform: translateY(-5vh) translateX(0); }
+    50% { transform: translateY(50vh) translateX(24px); }
+    100% { transform: translateY(105vh) translateX(0); }
   }
   .aurora-layer {
     position: absolute;
     inset: 0;
-    filter: blur(80px);
+    /* the gradients are soft already; blurring a full screen every frame lags */
     border-radius: 50%;
     mix-blend-mode: screen;
   }
   .aurora-layer-1 {
-    background: radial-gradient(ellipse 60% 40% at 30% 50%, rgba(0,255,180,0.35) 0%, transparent 70%);
+    background: radial-gradient(ellipse 60% 40% at 30% 50%, rgba(0,255,180,0.6) 0%, transparent 75%);
     animation: aurora-drift-1 6s ease-in-out infinite alternate;
   }
   .aurora-layer-2 {
-    background: radial-gradient(ellipse 50% 35% at 70% 30%, rgba(100,0,255,0.3) 0%, transparent 70%);
+    background: radial-gradient(ellipse 50% 35% at 70% 30%, rgba(120,40,255,0.6) 0%, transparent 75%);
     animation: aurora-drift-2 8s ease-in-out infinite alternate;
   }
   .aurora-layer-3 {
-    background: radial-gradient(ellipse 40% 30% at 50% 20%, rgba(0,200,255,0.25) 0%, transparent 70%);
+    background: radial-gradient(ellipse 40% 30% at 50% 20%, rgba(0,190,255,0.5) 0%, transparent 75%);
     animation: aurora-drift-3 7s ease-in-out infinite alternate;
   }
   @keyframes aurora-drift-1 {
@@ -575,3 +577,27 @@
 .sl-tiles > * > *, .sl-tiles .sl-rpc > div { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .sl-tiles .sl-rpc .text-\[17px\] { font-size: 1.25rem; }
 .sl-tiles .h-11.w-11 { width: 3.5rem; height: 3.5rem; }
+
+/* name effects. Letters are inline-block so they can move. */
+.name-wave-letter { display: inline-block; white-space: pre; animation: name-wave 1.6s ease-in-out infinite; }
+@keyframes name-wave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.28em); } }
+.display-effect-chrome {
+  background: linear-gradient(175deg, #fff 18%, #9fb1c9 38%, #2e3a4f 50%, #e8f1ff 58%, #7b8aa3 76%, #fff 92%);
+  background-size: 100% 220%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6));
+  animation: name-chrome 3.2s ease-in-out infinite alternate;
+}
+@keyframes name-chrome { from { background-position: center 0%; } to { background-position: center 100%; } }
+.display-effect-fire { color: #fff3d0 !important; animation: name-fire .9s ease-in-out infinite alternate; }
+@keyframes name-fire {
+  from { text-shadow: 0 -2px 4px #ffd54a, 0 -5px 10px #ff8a00, 0 -10px 20px #ff3d00, 0 -16px 30px rgba(180, 0, 0, .6); }
+  to { text-shadow: 1px -4px 5px #ffe27a, -2px -9px 13px #ff7a00, 2px -16px 24px #ff2a00, -1px -24px 36px rgba(160, 0, 0, .5); }
+}
+.display-effect-hologram {
+  background: repeating-linear-gradient(0deg, #8ff6ff 0 2px, rgba(143, 246, 255, .35) 2px 4px);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 7px rgba(80, 230, 255, .8));
+  animation: name-holo 3s steps(1) infinite;
+}
+@keyframes name-holo { 0%, 100% { opacity: 1; transform: none; } 47% { opacity: .55; transform: translateX(2px) skewX(6deg); } 49% { opacity: 1; transform: translateX(-2px); } 51% { transform: none; } 80% { opacity: .8; } 82% { opacity: 1; } }

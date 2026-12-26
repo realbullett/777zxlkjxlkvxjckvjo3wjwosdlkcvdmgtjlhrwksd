@@ -1,11 +1,13 @@
 import { useEffect, useState, useRef, useCallback } from "react";
+import type { CSSProperties } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, LayoutGroup, type Variants } from "motion/react";
 import { Eye, Link as LinkIcon, ThumbsUp, ThumbsDown, Calendar, CheckCircle2, X, ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import { PLATFORMS } from "../lib/platforms";
 import { CUSTOM_FONT_FAMILY, ResolveFontFamily, CustomFontFace, ToSameOriginUrl } from "../lib/fonts";
-import { SparkleText } from "../components/SparkleText";
 import { RainEffect, SnowEffect, AuroraEffect, TvStaticEffect, ParticlesEffect, GalaxyEffect, MatrixEffect, SpotlightEffect, FireEffect, StarsEffect, BubblesEffect, FogEffect, HeartsEffect, LeavesEffect, LightningEffect, WavesEffect } from "../components/BackgroundEffect";
+import { ConstellationEffect, FirefliesEffect, WarpEffect, RipplesEffect } from "../components/ExtraEffects";
+import NameFx from "../components/NameFx";
 import SongPlayer from "../components/SongPlayer";
 import VolumeControl from "../components/VolumeControl";
 import { PanelTracer } from "../components/PanelTracer";
@@ -832,6 +834,8 @@ export default function Biolink() {
         )}
       </div>
       )}
+      {bgEffect && bgEffect !== "none" && (
+      <div className="pointer-events-none fixed inset-0 z-[1]" style={(user.bg_effect_color ? { "--bg-effect-color": user.bg_effect_color } : {}) as CSSProperties}>
       {bgEffect === "rain" && <RainEffect />}
       {bgEffect === "snow" && <SnowEffect />}
       {bgEffect === "aurora" && <AuroraEffect />}
@@ -848,6 +852,12 @@ export default function Biolink() {
       {bgEffect === "hearts" && <HeartsEffect />}
       {bgEffect === "leaves" && <LeavesEffect />}
       {bgEffect === "lightning" && <LightningEffect />}
+      {bgEffect === "constellation" && <ConstellationEffect />}
+      {bgEffect === "fireflies" && <FirefliesEffect />}
+      {bgEffect === "warp" && <WarpEffect />}
+      {bgEffect === "ripples" && <RipplesEffect />}
+      </div>
+      )}
       {user?.cursor_effect && user?.cursor_effect !== "none" && <CursorEffect type={user.cursor_effect} />}
       <div className="absolute inset-0 bg-black/30" />
 
@@ -994,11 +1004,7 @@ export default function Biolink() {
                   className={`inline-block text-2xl font-black tracking-tight mb-1 ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}
                   style={{ color: "var(--text-color, #ffffff)", fontFamily: ResolveFontFamily(user.font, hasCustomFont) }}
                 >
-                  {displayEffect === "sparkle" ? (
-                    <SparkleText text={user.display_name || user.username} count={user.sparkle_intensity ?? 14} />
-                  ) : (
-                    user.display_name || user.username
-                  )}
+                  <NameFx effect={displayEffect} text={user.display_name || user.username} count={user.sparkle_intensity ?? 14} />
                   {showVerifiedByName && (
                     <VerifiedIcon className={`inline-block h-[1em] w-[1em] ml-2 -mt-1 ${user?.monochrome_icons ? "" : "text-[#1d9bf0]"}`} />
                   )}

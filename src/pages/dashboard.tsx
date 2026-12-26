@@ -8,9 +8,10 @@ import { motion, AnimatePresence, LayoutGroup, useMotionValue } from "motion/rea
 import { User, Paintbrush, Link as LucideLink, Image, Crown, Layout, Shield, Home, AtSign, Hash, Eye, User as UserIcon, Volume2, X, Music, Play, Pause, Trash2, Upload, LogOut, Check, Database, Award, Copy, HardDrive, Layers, Type, Star, Clock, Search, TrendingUp, RefreshCw, Trophy, ChevronDown, LayoutTemplate, Palette } from "lucide-react";
 import { PLATFORMS } from "../lib/platforms";
 import { FONTS, CUSTOM_FONT_FAMILY, CUSTOM_FONT_NAME, ResolveFontFamily, CustomFontFace, ToSameOriginUrl } from "../lib/fonts";
-import { SparkleText } from "../components/SparkleText";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { RainEffect, SnowEffect, AuroraEffect, TvStaticEffect, ParticlesEffect, GalaxyEffect, MatrixEffect, SpotlightEffect, FireEffect, StarsEffect, BubblesEffect, FogEffect, HeartsEffect, LeavesEffect, LightningEffect, WavesEffect } from "../components/BackgroundEffect";
+import { ConstellationEffect, FirefliesEffect, WarpEffect, RipplesEffect } from "../components/ExtraEffects";
+import NameFx from "../components/NameFx";
 import { parseSongUrl } from "../lib/song";
 import SongPlayer from "../components/SongPlayer";
 import DiscordRPC from "../components/DiscordRPC";
@@ -2111,6 +2112,12 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
             { id: "sparkle", label: "Sparkle" },
             { id: "glow", label: "Glow" },
             { id: "rainbow", label: "Rainbow" },
+            { id: "wave", label: "Wave" },
+            { id: "chrome", label: "Liquid Chrome" },
+            { id: "fire", label: "Fire" },
+            { id: "hologram", label: "Hologram" },
+            { id: "scramble", label: "Decode" },
+            { id: "magnet", label: "Magnet" },
             { id: "glitch", label: "Glitch", premium: true },
             { id: "neon", label: "Neon", premium: true },
             { id: "gradient-flow", label: "Gradient Flow", premium: true },
@@ -2140,11 +2147,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
         </div>
         <div className="mb-4 p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] flex items-center justify-center min-h-[48px]">
           <span className={`text-lg font-semibold tracking-tight ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}>
-            {displayEffect === "sparkle" ? (
-              <SparkleText text={user?.display_name || user?.username || "preview"} count={sparkleIntensity} />
-            ) : (
-              user?.display_name || user?.username || "preview"
-            )}
+            <NameFx effect={displayEffect} text={user?.display_name || user?.username || "preview"} count={sparkleIntensity} />
           </span>
         </div>
         {displayEffect === "sparkle" ? (
@@ -2353,6 +2356,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
             { id: "stars", label: "Stars" },
             { id: "fog", label: "Fog" },
             { id: "waves", label: "Waves" },
+            { id: "constellation", label: "Constellation" },
+            { id: "fireflies", label: "Fireflies" },
+            { id: "warp", label: "Warp Speed" },
+            { id: "ripples", label: "Ripples" },
             { id: "particles", label: "Particles", premium: true },
             { id: "galaxy", label: "Galaxy", premium: true },
             { id: "matrix", label: "Matrix", premium: true },
@@ -2393,6 +2400,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           {bgEffect === "stars" && <StarsEffect />}
           {bgEffect === "fog" && <FogEffect />}
           {bgEffect === "waves" && <WavesEffect />}
+          {bgEffect === "constellation" && <ConstellationEffect />}
+          {bgEffect === "fireflies" && <FirefliesEffect />}
+          {bgEffect === "warp" && <WarpEffect />}
+          {bgEffect === "ripples" && <RipplesEffect />}
           {bgEffect === "particles" && <ParticlesEffect />}
           {bgEffect === "galaxy" && <GalaxyEffect />}
           {bgEffect === "matrix" && <MatrixEffect />}
@@ -3004,6 +3015,10 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
         {bgEffect === "stars" && <StarsEffect />}
         {bgEffect === "fog" && <FogEffect />}
         {bgEffect === "waves" && <WavesEffect />}
+        {bgEffect === "constellation" && <ConstellationEffect />}
+        {bgEffect === "fireflies" && <FirefliesEffect />}
+        {bgEffect === "warp" && <WarpEffect />}
+        {bgEffect === "ripples" && <RipplesEffect />}
         {bgEffect === "particles" && <ParticlesEffect />}
         {bgEffect === "galaxy" && <GalaxyEffect />}
         {bgEffect === "matrix" && <MatrixEffect />}
@@ -3146,11 +3161,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
                     className={`inline-block text-2xl font-semibold tracking-tight mb-1 ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}
                     style={{ color: textColor || "#ffffff", fontFamily: ResolveFontFamily(font, !!customFontUrl) }}
                   >
-                    {displayEffect === "sparkle" ? (
-                      <SparkleText text={user?.display_name || user?.username || "Your Name"} count={sparkleIntensity ?? 14} />
-                    ) : (
-                      user?.display_name || user?.username || "Your Name"
-                    )}
+                    <NameFx effect={displayEffect} text={user?.display_name || user?.username || "Your Name"} count={sparkleIntensity ?? 14} />
                   </p>
                   {showUsername !== false && (
                     <p className="text-xs mb-3" style={{ color: textColor || "#ffffff", opacity: 0.4 }}>@{user?.username || "username"}</p>
