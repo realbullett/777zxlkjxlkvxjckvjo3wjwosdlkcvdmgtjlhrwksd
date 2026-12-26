@@ -89,13 +89,17 @@ export type ProjectsPageConfig = {
 };
 
 export const MAX_PROJECTS = 4;
+export const OWNER_ID = 2; // has the /obc page; by id, never by name: names can change
 
 export const emptyProject = (): ProjectItem => ({ banner: "", name: "", description: "", url: "" });
 
 // Only web addresses are ever turned into links; the server applies the same rule on save.
+// A bare domain like example.com/page gets https:// (api/me.js does the same).
 export const projectLink = (raw: unknown): string => {
   try {
-    const u = new URL(String(raw || "").trim());
+    let s = String(raw || "").trim();
+    if (/^[^\s/:@?#]+\.[^\s/:@?#]+(:\d+)?([/?#]|$)/.test(s)) s = `https://${s}`;
+    const u = new URL(s);
     return (u.protocol === "http:" || u.protocol === "https:") && u.href.length <= 500 ? u.href : "";
   } catch {
     return "";

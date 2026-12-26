@@ -19,7 +19,7 @@ import { CursorEffect } from "../components/CursorEffect";
 import AboutPage from "../components/AboutPage";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
-import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
+import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, normalizeProjects, OWNER_ID, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
 import TagIcon from "../components/TagIcon";
 import { CLICK_SOUNDS, PlayClickSound } from "../lib/click-sounds";
 import { PanelTracer } from "../components/PanelTracer";
@@ -294,7 +294,6 @@ export default function Dashboard() {
 
   useEffect(() => {
     const uid = searchParams.get("uid");
-    if (!uid) { navigate("/", { replace: true }); return; }
     localStorage.removeItem("sl_auth"); // where older builds kept the token
     const loadMe = () => {
       fetchMe().then((data) => {
@@ -306,8 +305,16 @@ export default function Dashboard() {
       });
     };
     fetch("/api/auth/verify").then(r => r.json()).then((session) => {
-      if (!session?.authed) { localStorage.clear(); setUnauth(true); return; }
-      if (session.uid !== Number(uid)) { navigate(`/dashboard?uid=${session.uid}`, { replace: true }); return; }
+      if (!session?.authed) {
+        if (!uid) { navigate("/auth", { replace: true }); return; }
+        localStorage.clear(); setUnauth(true); return;
+      }
+      if (session.uid !== Number(uid)) {
+        const next = new URLSearchParams(searchParams);
+        next.set("uid", String(session.uid));
+        navigate(`/dashboard?${next}`, { replace: true });
+        return;
+      }
       loadMe();
     }).catch(() => { localStorage.clear(); setUnauth(true); });
   }, [searchParams]);
@@ -5856,11 +5863,20 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
   useEffect(() => {
     if (!user || hydrated.current) return;
     hydrated.current = true;
-    setWidgets(normalizeWidgets(user.widgets));
+    const saved = normalizeWidgets(user.widgets);
+    // The owner page shows projects whatever the page count, so the editor must too.
+    if (user.id === OWNER_ID && !saved.projects) {
+      const raw = (user.widgets as { projects?: Record<string, unknown> } | null)?.projects;
+      saved.projects = normalizeProjects(raw || null) || defaultProjectsPage();
+      if (!saved.projects.projects.length) saved.projects = defaultProjectsPage();
+    }
+    setWidgets(saved);
     setReady(true);
   }, [user]);
 
   const draft = useDraft({ widgets }, ready, { widgets: setWidgets }, async (patch) => {
+    const bad = (patch.widgets ?? widgets).projects?.projects.findIndex((p) => p.url.trim() && !projectLink(p.url)) ?? -1;
+    if (bad >= 0) return `Project ${bad + 1}: that link isn't a web address. Fix it or clear it, then save.`;
     const d = await apiCall("update", { data: patch });
     if (d.error) return d.error;
     if (d.user) onUpdateUser?.(d.user);
@@ -6262,11 +6278,11 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
           </div>
         )}
 
-        {widgets.pages >= 4 && widgets.projects && (
+        {(widgets.pages >= 4 || user?.id === OWNER_ID) && widgets.projects && (
           <div className="sl-surface rounded-[20px] p-6 mb-6">
             <div className="flex items-center justify-between mb-4">
               <p id="sub-projects" className="text-xs font-semibold text-blue-300/80">
-                page 4 · my projects ({widgets.projects.projects.length}/{MAX_PROJECTS})
+                {user?.id === OWNER_ID ? "" : "page 4 · "}my projects ({widgets.projects.projects.length}/{MAX_PROJECTS})
               </p>
               <button
                 onClick={addProject}
@@ -6339,7 +6355,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                         className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-base sm:text-sm text-white placeholder:text-white/40 focus:border-blue-500/50 transition-colors"
                       />
                       <p id={`project-link-hint-${i}`} className={`text-xs mt-1 ${pr.url.trim() && !projectLink(pr.url) ? "text-amber-300" : "text-white/55"}`}>
-                        {pr.url.trim() && !projectLink(pr.url) ? "Start the address with http:// or https://. This one will not be saved." : "Where the project box goes when clicked."}
+                        {pr.url.trim() && !projectLink(pr.url) ? "That isn't a web address. Fix it or clear it to save." : "Where the project box goes when clicked."}
                       </p>
                     </div>
                     <div>

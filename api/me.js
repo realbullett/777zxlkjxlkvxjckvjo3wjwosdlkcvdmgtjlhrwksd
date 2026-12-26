@@ -778,7 +778,10 @@ async function ogImage(req, res) {
 // http and https only, so a saved project can never carry a javascript: or data: address.
 function ProjectLink(raw) {
   try {
-    const u = new URL(String(raw || "").trim());
+    let s = String(raw || "").trim();
+    // a bare domain like example.com/page gets https:// (src/lib/widgets.ts does the same)
+    if (/^[^\s/:@?#]+\.[^\s/:@?#]+(:\d+)?([/?#]|$)/.test(s)) s = `https://${s}`;
+    const u = new URL(s);
     return (u.protocol === "http:" || u.protocol === "https:") && u.href.length <= 500 ? u.href : "";
   } catch {
     return "";
@@ -938,6 +941,11 @@ export default async function handler(req, res) {
         const cleanSide = Array.isArray(a.side)
           ? [...new Set(a.side.map((k) => String(k || "").trim()))].filter((k) => SIDE_KEYS.has(k)).slice(0, 3)
           : [];
+        const links = Array.isArray(p.projects) ? p.projects.map((x) => x?.url) : [p.url];
+        if (links.some((l) => String(l || "").trim() && !ProjectLink(l))) {
+          res.status(400).json({ error: "A project link isn't a web address. Fix it or clear it, then save." });
+          return;
+        }
         const projectList = Array.isArray(p.projects)
           ? p.projects
               .filter((x) => x && typeof x === "object" && !Array.isArray(x))

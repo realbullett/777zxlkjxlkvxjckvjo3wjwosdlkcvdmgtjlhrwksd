@@ -27,8 +27,7 @@ import { normalizeWidgets } from "../lib/widgets";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { PlayClickSound } from "../lib/click-sounds";
 import VerificationGate from "../components/VerificationGate";
-
-const OWNER_ID = 2; // by id, never by name: names can change
+import { OWNER_ID } from "../lib/widgets";
 
 const BADGE_FILES: Record<string, string> = {
   verified: "verified.png",
