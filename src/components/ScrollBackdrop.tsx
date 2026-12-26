@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import SireBackdrop from "./SireBackdrop";
 
 // A background that plays as you scroll: GIF frames (or video time) follow the wheel or finger.
 // Where the browser cannot split a GIF, and for still pictures, it only drifts and zooms.
@@ -7,6 +8,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
   const clip = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [frames, setFrames] = useState(false);
+  const [dead, setDead] = useState(false);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -86,14 +88,16 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
   }, [image, video]);
 
   const fill = "absolute inset-0 h-full w-full object-cover";
+  // an expired link must not leave the page blank
+  if (dead) return <SireBackdrop />;
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[100lvh] overflow-hidden" aria-hidden="true">
       <div ref={stage} className="absolute inset-0 scale-[1.08]">
         {video ? (
-          <video ref={clip} src={video} muted playsInline preload="auto" className={fill} />
+          <video ref={clip} src={video} onError={() => setDead(true)} muted playsInline preload="auto" className={fill} />
         ) : (
           <>
-            <img src={image!} alt="" className={`${fill} ${frames ? "invisible" : ""}`} />
+            <img src={image!} alt="" onError={() => setDead(true)} className={`${fill} ${frames ? "invisible" : ""}`} />
             <canvas ref={canvas} className={`${fill} ${frames ? "" : "invisible"}`} />
           </>
         )}
