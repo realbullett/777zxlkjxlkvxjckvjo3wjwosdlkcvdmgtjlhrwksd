@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import SireBackdrop from "./SireBackdrop";
 
-// A background that plays as you scroll: GIF frames (or video time) follow the wheel or finger.
+// A background that always plays and reacts to scrolling: it speeds up, pushes in and a light sweeps over it.
 // Where the browser cannot split a GIF, and for still pictures, it only drifts and zooms.
 export default function ScrollBackdrop({ image, video }: { image?: string | null; video?: string | null }) {
   const stage = useRef<HTMLDivElement>(null);
   const clip = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const light = useRef<HTMLDivElement>(null);
   const [frames, setFrames] = useState(false);
   const [dead, setDead] = useState(false);
 
@@ -15,7 +16,10 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
       clip.current?.pause();
       return;
     }
+    const play = () => { const v = clip.current; if (v?.paused) v.play().catch(() => {}); };
+    play();
     let target = 0, at = 0, raf = 0, touch = 0, lastInput = 0, y = window.scrollY;
+    let energy = 0; // 0 at rest, 1 while scrolling fast
     let px = 0, py = 0;
     let decoder: any = null, count = 0, shown = -1, busy = false, gone = false;
 
@@ -50,6 +54,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
         decoder = d;
         count = d.tracks.selectedTrack.frameCount;
         draw(0);
+        if (!raf) raf = requestAnimationFrame(tick);
       })().catch(() => {});
     }
 
@@ -57,33 +62,40 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
     const tick = (now: number) => {
       const was = at;
       at += (target - at) * 0.14;
-      const seconds = then ? (now - then) / 1000 : 1 / 60;
+      const seconds = then ? Math.max((now - then) / 1000, 0.001) : 1 / 60;
       then = now;
-      if (stage.current) stage.current.style.transform = `translate(${px}%, ${py + Math.sin(at / 900) * 2}%) scale(${1.08 + Math.sin(at / 700) * 0.04})`;
+      const want = Math.min(1, (at - was) / seconds / 1600);
+      energy += (want - energy) * (want > energy ? 0.18 : 0.05);
+      if (stage.current) stage.current.style.transform = `translate(${px}%, ${py + Math.sin(at / 900) * 2}%) scale(${1.08 + Math.sin(at / 700) * 0.02 + energy * 0.09})`;
+      // transform and opacity only: the graphics chip does these without repainting
+      if (light.current) {
+        light.current.style.opacity = String(energy);
+        light.current.style.transform = `translateY(${((at / 9) % 200) - 100}%)`;
+      }
       const v = clip.current;
-      // played, not seeked: phones stutter badly when asked to jump to a frame on every step
+      // played faster, not seeked: phones stutter badly when asked to jump to a frame on every step
       if (v) {
-        const rate = Math.round(Math.min(3, (at - was) / 240 / Math.max(seconds, 0.001)) * 4) / 4;
-        if (rate < 0.25) v.pause();
-        else {
-          const next = Math.max(0.5, rate);
-          if (v.playbackRate !== next) v.playbackRate = next;
-          if (v.paused) v.play().catch(() => {});
-        }
+        const rate = Math.round((1 + energy * 2) * 4) / 4;
+        if (v.playbackRate !== rate) v.playbackRate = rate;
       }
-      if (decoder && !busy) {
+      if (decoder) {
+        target += seconds * 300; // a GIF has no player of its own, so keep it moving
         const i = Math.floor(at / 28) % count;
-        if (i !== shown) draw(i);
+        if (!busy && i !== shown) draw(i);
       }
-      raf = Math.abs(target - at) > 0.5 || busy ? requestAnimationFrame(tick) : 0;
-      if (!raf) { then = 0; v?.pause(); }
+      raf = decoder || busy || energy > 0.01 || Math.abs(target - at) > 0.5 ? requestAnimationFrame(tick) : 0;
+      if (!raf) {
+        then = 0;
+        if (v) v.playbackRate = 1;
+        if (light.current) light.current.style.opacity = "0";
+      }
     };
     const move = (by: number) => {
       target += Math.abs(by);
       if (!raf) raf = requestAnimationFrame(tick);
     };
     const wheel = (e: WheelEvent) => { lastInput = e.timeStamp; move(e.deltaY); };
-    const start = (e: TouchEvent) => { touch = e.touches[0].clientY; };
+    const start = (e: TouchEvent) => { touch = e.touches[0].clientY; play(); }; // a phone may refuse until touched
     const drag = (e: TouchEvent) => { lastInput = e.timeStamp; move(touch - e.touches[0].clientY); touch = e.touches[0].clientY; };
     // scrollbar and keyboard scrolling have no wheel or finger to read
     const scroll = (e: Event) => { if (e.timeStamp - lastInput > 200) move(window.scrollY - y); y = window.scrollY; };
@@ -126,6 +138,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
           </>
         )}
       </div>
+      <div ref={light} className="sl-sweep absolute inset-0 opacity-0" />
     </div>
   );
 }

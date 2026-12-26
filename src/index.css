@@ -560,10 +560,9 @@
 }
 .sl-paused * { animation-play-state: paused !important; }
 
-/* blur over a moving video is redrawn every frame */
-@media (pointer: coarse) {
-  .sl-scrollbg .glass-card, .sl-scrollbg [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-}
+/* blur over a playing video is redrawn every frame */
+.sl-scrollbg .glass-card, .sl-scrollbg [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.sl-sweep { background: linear-gradient(165deg, transparent 32%, rgba(150, 190, 255, .16) 45%, rgba(255, 255, 255, .3) 50%, rgba(150, 190, 255, .16) 55%, transparent 68%); }
 
 /* About page: every widget sits in the same box, whatever its own styling */
 .sl-tiles { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: 16px; }
