@@ -949,8 +949,8 @@ export default function Biolink() {
               willChange: "transform",
               boxShadow: (() => {
                 const Mode = user?.panel_glow_mode;
-                const Col = user?.panel_glow_color;
-                if (user?.panel_hidden || !Mode || Mode === "none" || !Col) return "none";
+                const Col = user?.panel_glow_color || "#3b82f6"; // a glow picked without a colour still shows
+                if (user?.panel_hidden || !Mode || Mode === "none") return "none";
                 const Sp = user?.panel_glow_spread ?? 50;
                 const B = 10 + Sp * 0.6;
                 const T = Sp * 0.6;

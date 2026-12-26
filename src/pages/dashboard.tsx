@@ -3099,14 +3099,15 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
                 borderStyle: "solid",
                 willChange: "transform",
                 boxShadow: (() => {
-                  if (panelHidden || glowMode === "none" || !glowColor) return undefined;
+                  if (panelHidden || glowMode === "none") return undefined;
+                  const Col = glowColor || "#3b82f6";
                   const Sp = glowSpread ?? 50;
                   const B = 10 + Sp * 0.6;
                   const T = Sp * 0.6;
                   if (glowMode === "gradient" && glowColor2) {
-                    return `0 0 ${B}px ${T}px ${glowColor}, 0 0 ${B * 0.55}px ${T * 0.5}px ${glowColor2}, 0 0 ${B * 0.28}px ${T * 0.22}px ${glowColor2}`;
+                    return `0 0 ${B}px ${T}px ${Col}, 0 0 ${B * 0.55}px ${T * 0.5}px ${glowColor2}, 0 0 ${B * 0.28}px ${T * 0.22}px ${glowColor2}`;
                   }
-                  return `0 0 ${B}px ${T}px ${glowColor}`;
+                  return `0 0 ${B}px ${T}px ${Col}`;
                 })(),
               }}
             >
