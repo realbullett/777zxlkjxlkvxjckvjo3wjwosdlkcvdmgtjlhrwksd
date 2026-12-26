@@ -1430,16 +1430,19 @@ export default function Biolink() {
           ) : null}
           {pageCount > 1 ? (
             <div
-              className="fixed right-6 top-1/2 z-[5] flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-white/10 bg-black/40 px-2 py-3 backdrop-blur-md transition-all hover:border-white/30"
+              className="fixed right-6 top-1/2 z-[5] flex -translate-y-1/2 flex-col items-center rounded-full border border-white/10 bg-black/40 px-1 py-2 backdrop-blur-md transition-all hover:border-white/30"
               aria-label="page navigation"
             >
               {Array.from({ length: pageCount }).map((_, i) => (
                 <button
                   key={i}
                   onClick={() => goToPage(i)}
-                  className={`h-1.5 w-1.5 rounded-full transition-all duration-300 ${activePage === i ? "bg-white shadow-[0_0_6px_rgba(255,255,255,0.8)] scale-125 cursor-default" : "bg-white/25 cursor-pointer hover:bg-white/50"}`}
+                  className={`group grid h-6 w-6 place-items-center rounded-full ${activePage === i ? "cursor-default" : "cursor-pointer"}`}
                   aria-label={`go to page ${i + 1}`}
-                />
+                  aria-current={activePage === i ? "page" : undefined}
+                >
+                  <span className={`h-2 w-2 rounded-full transition-all duration-300 ${activePage === i ? "bg-white shadow-[0_0_6px_rgba(255,255,255,0.8)] scale-125" : "bg-white/40 group-hover:bg-white/70"}`} />
+                </button>
               ))}
             </div>
           ) : null}
@@ -1532,7 +1535,7 @@ function EntryOverlay({ entered, handleEnter, text, fontFamily, color, effect }:
           onClick={handleEnter}
         >
           <motion.div
-            animate={{ opacity: [0.4, 1, 0.4] }}
+            animate={{ opacity: [0.75, 1, 0.75] }}
             transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
             className="text-center"
           >

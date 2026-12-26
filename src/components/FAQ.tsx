@@ -15,20 +15,16 @@ const faqs = [
     a: "Unlike other tools, sire.lol focuses on a zero-bloat, high-performance experience with intense customization options and a community-driven development cycle."
   },
   {
-    q: "Is it safe?",
-    a: "Security is our top priority. All links are scanned, and your data is protected by enterprise-grade encryption."
-  },
-  {
     q: "Can I host files?",
     a: "Premium members can host and share files through sire.lol: up to 10MB each, 10 images or videos and 10 other files."
   },
   {
     q: "How do I customize my page?",
-    a: "You get full control over your page layout, colors, fonts, and links through our dashboard. no templates, no limits."
+    a: "You get full control over your page layout, colors, fonts, and links through our dashboard."
   },
   {
     q: "Is there a mobile app?",
-    a: "Not yet. sire.lol works perfectly in any mobile browser and we're working on native apps."
+    a: "Not yet. sire.lol works in any mobile browser."
   }
 ];
 

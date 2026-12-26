@@ -1,14 +1,6 @@
 import { ClientIp as getClientIp, Hit } from "../lib/limit.js";
-import crypto from "crypto";
-import { CheckView, CookieToken, SignView, UnsignToken } from "../lib/session.js";
+import { CheckView, CookieToken, SignView, UnsignToken, HashIp } from "../lib/session.js";
 import { GetTurso, HasTurso, PublicProfileCols } from "../lib/turso.js";
-const IP_PEPPER = process.env.VIEW_IP_PEPPER || process.env.SESSION_SECRET || "sire-view-ip-secret";
-
-
-function hashIp(ip) {
-  return crypto.createHmac("sha256", IP_PEPPER).update(String(ip)).digest("hex");
-}
-
 function ParseJson(V, Fallback) {
   if (V === null || V === undefined) return Fallback;
   if (typeof V !== "string") return V;
@@ -122,7 +114,7 @@ export default async function handler(req, res) {
       if (!Name || !Voter || ![1, -1].includes(Vote)) { res.status(400).json({ error: "Bad vote" }); return; }
       const Ip = getClientIp(req);
       if (!VoteRateOk(Ip)) { res.status(429).json({ error: "Slow down" }); return; }
-      const IpHash = hashIp(Ip);
+      const IpHash = HashIp(Ip);
       const Since10 = IsoAgo(10 * 1000);
       const Since20 = IsoAgo(20 * 1000);
       const Since60 = IsoAgo(60 * 1000);
@@ -228,7 +220,7 @@ export default async function handler(req, res) {
     const Voter = CleanVoter(req.query.voter);
     let Mine = 0;
     if (Voter) {
-      const IpHash = hashIp(getClientIp(req));
+      const IpHash = HashIp(getClientIp(req));
       const MineRs = await Db.execute({ sql: "SELECT vote FROM profile_votes WHERE user_id = ? AND (ip_hash = ? OR voter_key = ?) LIMIT 1", args: [Uid, IpHash, Voter] });
       Mine = Number(MineRs.rows?.[0]?.vote || 0);
       res.setHeader("Cache-Control", "private, no-store");

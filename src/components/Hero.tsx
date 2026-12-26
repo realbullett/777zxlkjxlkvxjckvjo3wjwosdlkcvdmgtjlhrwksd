@@ -53,7 +53,7 @@ export const Hero = () => (
     <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div>
         <h1 className="font-display text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] text-white sm:text-6xl">One link for everything</h1>
-        <p className="mt-5 max-w-md text-base leading-relaxed text-[var(--sl-text-2)] sm:text-lg">the free biolink platform — your page, your files, your link. no fluff, no limits.</p>
+        <p className="mt-5 max-w-md text-base leading-relaxed text-[var(--sl-text-2)] sm:text-lg">the free biolink platform — your page, your files, your link.</p>
         <ClaimBar className="mt-7" />
       </div>
       <HeroVideo />

@@ -454,7 +454,7 @@ return (
                 {activeTab === "customize" && <Customize user={user} onUpdateUser={setUser} />}
                 {activeTab === "layouts" && <ProfileLayouts user={user} onUpdateUser={setUser} />}
                 {activeTab === "design" && <PanelDesign user={user} onUpdateUser={setUser} />}
-                {activeTab === "visibility" && <Visibility user={user} />}
+                {activeTab === "visibility" && <Visibility user={user} onUpdateUser={setUser} />}
                 {activeTab === "links" && <Links user={user} />}
                 {activeTab === "imagehost" && <MediaHost user={user} />}
                 {activeTab === "filehost" && <FileHost user={user} />}
@@ -561,6 +561,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
   const [newDisplayName, setNewDisplayName] = useState(user?.display_name || "");
   const [isEditingDisplayName, setIsEditingDisplayName] = useState(false);
   const [isSavingDisplayName, setIsSavingDisplayName] = useState(false);
+  const [displayNameError, setDisplayNameError] = useState("");
   const [copied, setCopied] = useState(false);
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
   const [ovMsg, setOvMsg] = useState<string | null>(null);
@@ -654,8 +655,10 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
       return;
     }
     setIsSavingDisplayName(true);
+    setDisplayNameError("");
     const { error } = await apiCall("update", { data: { display_name: target || null } });
     if (error) {
+      setDisplayNameError(error);
       setIsSavingDisplayName(false);
       return;
     }
@@ -931,6 +934,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
                 >
                   {isSavingDisplayName ? "saving..." : "save name"}
                 </button>
+                {displayNameError && <p role="alert" className="text-xs text-red-400">{displayNameError}</p>}
               </div>
             )}
           </div>
@@ -5283,7 +5287,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
   );
 }
 
-function Visibility({ user }: { user: User | null }) {
+function Visibility({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u: User) => void }) {
   const [seoTitle, setSeoTitle] = useState(user?.seo_title || "");
   const [seoDescription, setSeoDescription] = useState(user?.seo_description || "");
   const [seoImage, setSeoImage] = useState(user?.seo_image || "");
@@ -5306,7 +5310,9 @@ function Visibility({ user }: { user: User | null }) {
     async (patch) => {
       const data: Record<string, unknown> = {};
       for (const [k, val] of Object.entries(patch)) data[k] = k === "embed_buttons" ? embedBtns.filter((x) => x.label.trim() || x.url.trim()) : val || null;
-      return (await apiCall("update", { data })).error;
+      const d = await apiCall("update", { data });
+      if (d.error) return d.error;
+      if (d.user) onUpdateUser?.(d.user);
     },
   );
 

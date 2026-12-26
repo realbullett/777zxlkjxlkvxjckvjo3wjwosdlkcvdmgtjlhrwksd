@@ -20,7 +20,7 @@ export default function VolumeControl({ Volume, Muted, OnVolume, OnMute }: {
             <path d={Pct === 0 ? VolumeOff : VolumeUp} />
           </svg>
         </button>
-        <div className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover:w-28 group-hover:opacity-100">
+        <div className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover:w-28 group-hover:opacity-100 group-focus-within:w-28 group-focus-within:opacity-100 [@media(hover:none)]:w-28 [@media(hover:none)]:opacity-100">
           <input
             type="range"
             min={0}

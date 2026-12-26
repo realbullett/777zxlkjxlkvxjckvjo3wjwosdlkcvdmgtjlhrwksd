@@ -1,14 +1,6 @@
 import { ClientIp as getClientIp } from "../lib/limit.js";
-import crypto from "crypto";
-import { CheckView, CookieToken, UnsignToken } from "../lib/session.js";
+import { CheckView, CookieToken, UnsignToken, HashIp } from "../lib/session.js";
 import { GetTurso, HasTurso } from "../lib/turso.js";
-const IP_PEPPER = process.env.VIEW_IP_PEPPER || process.env.SESSION_SECRET || "sire-view-ip-secret";
-
-
-function hashIp(ip) {
-  return crypto.createHmac("sha256", IP_PEPPER).update(String(ip)).digest("hex");
-}
-
 function IsoAgo(Ms) {
   return new Date(Date.now() - Ms).toISOString();
 }
@@ -109,7 +101,7 @@ export default async function handler(req, res) {
 
   const Body = req.body || {};
   if (!HasTurso()) { res.status(500).json({ error: "No DB configured" }); return; }
-  const IpHash = hashIp(getClientIp(req));
+  const IpHash = HashIp(getClientIp(req));
   const Ip = getClientIp(req);
   try {
     await EnsureAnalytics();

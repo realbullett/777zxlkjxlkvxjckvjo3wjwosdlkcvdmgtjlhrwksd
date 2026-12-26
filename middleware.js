@@ -36,11 +36,6 @@ export default async function middleware(req) {
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://sire.lol/login</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
     <loc>https://sire.lol/auth</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
