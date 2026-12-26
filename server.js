@@ -33,6 +33,7 @@ app.delete("/api/me", meHandler);
 app.post("/api/track-view", trackViewHandler);
 app.get("/api/profile", profileHandler);
 app.post("/api/profile", profileHandler);
+app.get("/api/turnstile-verify", turnstileVerifyHandler);
 app.post("/api/turnstile-verify", turnstileVerifyHandler);
 app.get("/api/leaderboard", leaderboardHandler);
 app.get("/api/presence", presenceHandler);

@@ -4,10 +4,10 @@ import SEO from "../components/SEO";
 import Logo from "../components/Logo";
 import SireBackdrop from "../components/SireBackdrop";
 import { Button, Field } from "../components/ui";
+import { useTurnstileKey } from "../lib/turnstile";
 
 const EMAIL_REGISTRATIONS_DISABLED_UNTIL = new Date("2027-01-01T00:00:00Z");
 const emailRegistrationsDisabled = Date.now() < EMAIL_REGISTRATIONS_DISABLED_UNTIL.getTime();
-const TurnstileSiteKey = (import.meta as any).env?.VITE_TURNSTILE_SITE_KEY || "";
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -31,7 +31,8 @@ export default function AuthPage() {
   useEffect(() => {
     if (/^[a-zA-Z0-9_]{1,20}$/.test(urlUsername)) document.cookie = `sl_claim=${urlUsername}; Path=/; Max-Age=600; SameSite=Lax`;
   }, [urlUsername]);
-  const oauthLocked = !!TurnstileSiteKey && !turnstileToken;
+  const TurnstileSiteKey = useTurnstileKey();
+  const oauthLocked = TurnstileSiteKey !== "" && !turnstileToken;
   const turnstileWidgetId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function AuthPage() {
       document.body.appendChild(s);
     } else doRender();
     return () => { dead = true; };
-  }, [step]);
+  }, [step, TurnstileSiteKey]);
 
   useEffect(() => {
     if (step !== "otp") { setOtpTimer(0); return; }
@@ -188,7 +189,7 @@ export default function AuthPage() {
           </svg>
           Continue with Google
         </a>
-        {oauthLocked && (
+        {oauthLocked && TurnstileSiteKey && (
           <p className="text-center text-[13px] text-[var(--sl-text-2)] mt-3">{captchaBlocked ? "the captcha was blocked. turn off your ad blocker and reload" : "solve the captcha above to continue"}</p>
         )}
 

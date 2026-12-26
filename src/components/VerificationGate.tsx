@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import Logo from "./Logo";
 import SireBackdrop from "./SireBackdrop";
-
-const TurnstileSiteKey = (import.meta as any).env?.VITE_TURNSTILE_SITE_KEY || "";
+import { useTurnstileKey } from "../lib/turnstile";
 
 type GateStatus = "idle" | "checking" | "failed";
 
@@ -11,10 +10,12 @@ export default function VerificationGate({ Username, OnVerified }: { Username?: 
   const [Status, SetStatus] = useState<GateStatus>("idle");
   const [Err, SetErr] = useState("");
   const WidgetId = useRef<string | null>(null);
+  const SiteKey = useTurnstileKey();
   const RayId = useMemo(() => Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join(""), []);
 
   useEffect(() => {
-    if (!TurnstileSiteKey) { OnVerified(); return; }
+    if (SiteKey === null) return;
+    if (!SiteKey) { OnVerified(); return; }
     let dead = false;
     const DoVerify = async (Token: string) => {
       if (!Token || dead) return;
@@ -49,7 +50,7 @@ export default function VerificationGate({ Username, OnVerified }: { Username?: 
       if (!w || !slot) { setTimeout(doRender, 300); return; }
       try {
         if (!WidgetId.current) WidgetId.current = w.render(slot, {
-          sitekey: TurnstileSiteKey,
+          sitekey: SiteKey,
           theme: "dark",
           size: "normal",
           callback: (t: string) => void DoVerify(t),
@@ -69,7 +70,7 @@ export default function VerificationGate({ Username, OnVerified }: { Username?: 
       document.body.appendChild(s);
     } else doRender();
     return () => { dead = true; };
-  }, []);
+  }, [SiteKey]);
 
   return (
     <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-10 text-white">
