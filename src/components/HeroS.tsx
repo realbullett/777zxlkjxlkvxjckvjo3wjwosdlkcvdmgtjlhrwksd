@@ -7,6 +7,13 @@ const line = { d: S, pathLength: 1, strokeLinecap: "square" as const, strokeLine
 
 export default function HeroS() {
   const stage = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // no point animating once it has scrolled away
+    const seen = new IntersectionObserver(([e]) => root.current?.classList.toggle("sl-paused", !e.isIntersecting));
+    if (root.current) seen.observe(root.current);
+    return () => seen.disconnect();
+  }, []);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce), (hover: none)").matches) return;
     let frame = 0;
@@ -21,7 +28,7 @@ export default function HeroS() {
     return () => { window.removeEventListener("pointermove", move); cancelAnimationFrame(frame); };
   }, []);
   return (
-    <div className="sl-hs" aria-hidden="true">
+    <div ref={root} className="sl-hs" aria-hidden="true">
       <div className="sl-hs-float">
         <div ref={stage} className="sl-hs-stage">
           {Array.from({ length: DEPTH }, (_, i) => (
