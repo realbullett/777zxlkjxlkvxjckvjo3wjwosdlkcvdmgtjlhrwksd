@@ -72,6 +72,9 @@ export default function VerificationGate({ Username, OnVerified }: { Username?: 
     return () => { dead = true; };
   }, [SiteKey]);
 
+  // nothing to show until we know the check is on
+  if (!SiteKey) return <div className="relative isolate min-h-screen"><SireBackdrop /></div>;
+
   return (
     <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-10 text-white">
       <SireBackdrop />

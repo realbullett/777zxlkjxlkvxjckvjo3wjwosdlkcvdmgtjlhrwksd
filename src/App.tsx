@@ -53,9 +53,8 @@ export default function App() {
           <div className="sl-glass mx-auto max-w-5xl overflow-hidden rounded-[28px] px-6 py-12 text-center sm:px-12">
             <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl">one biolink.</h2>
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[var(--sl-text-2)]">drop your links, host your files, tell your story. no templates, no bullshit.</p>
-            <p className="mt-6 text-lg font-semibold text-white">over 1k+ registered users</p>
             {avatars.length > 0 && (
-              <div className="my-4 overflow-hidden" aria-hidden="true">
+              <div className="mt-6 overflow-hidden" aria-hidden="true">
                 <div className="marquee-track flex w-max py-2">
                   {avatars.concat(avatars).map((url, i) => (
                     <img key={i} src={url} alt="" loading="lazy" onError={avatarFallback} className="mr-4 h-12 w-12 shrink-0 rounded-full border border-white/15 object-cover" />
@@ -63,7 +62,6 @@ export default function App() {
                 </div>
               </div>
             )}
-            <p className="mx-auto max-w-xl text-base leading-relaxed text-[var(--sl-text-2)]">join 1k+ creators building the future of digital identity on sire.lol.</p>
             <ClaimBar className="mx-auto mt-8 text-left" />
           </div>
         </section>

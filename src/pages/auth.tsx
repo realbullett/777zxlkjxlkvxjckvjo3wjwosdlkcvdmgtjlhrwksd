@@ -155,7 +155,6 @@ export default function AuthPage() {
             <Logo ClassName="h-9 w-9 text-xl mx-auto" />
           </button>
           <h1 className="mt-3 font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-white">{heading}</h1>
-          <p className="mt-1 text-sm text-[var(--sl-text-2)]">the leading biolink platform</p>
         </div>
 
         {TurnstileSiteKey && (
