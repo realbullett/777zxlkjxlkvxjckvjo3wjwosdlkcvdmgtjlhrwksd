@@ -7,11 +7,11 @@ const dropContainer: Variants = {
   show: { transition: { staggerChildren: 0.12, delayChildren: 0.05 } },
 };
 const dropItem: Variants = {
-  hidden: { opacity: 0, y: 28, filter: "blur(6px)" },
-  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
+  hidden: { opacity: 0, y: 28 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
 };
 
-const dropInView = { once: false, amount: 0.1 } as const;
+const dropInView = { once: true, amount: 0.1 } as const;
 
 export default function ProjectsPage({ config, instant = false, pop = false, onLink }: { config: ProjectsPageConfig; instant?: boolean; pop?: boolean; onLink?: (url: string, e: MouseEvent) => void }) {
   const projects = (config.projects || []).filter((p) => p.banner || p.name || p.description || projectLink(p.url));
@@ -39,7 +39,7 @@ export default function ProjectsPage({ config, instant = false, pop = false, onL
           variants={dropContainer}
           initial={instant ? "show" : "hidden"}
           animate={instant ? "show" : undefined}
-          {...(instant ? {} : { whileInView: "show" as const, viewport: { once: false, amount: 0.05 } as const })}
+          {...(instant ? {} : { whileInView: "show" as const, viewport: { once: true, amount: 0.05 } as const })}
           className={`allow-scroll hide-scrollbar grid w-full max-h-[calc(100vh-10rem)] gap-4 overflow-y-auto ${pop ? "grid-cols-2 gap-3 p-2 pr-7 sm:pr-2" : "grid-cols-1 pr-1 sm:grid-cols-2"}`}
         >
           {projects.map((pr, i) => (

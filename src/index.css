@@ -65,6 +65,7 @@
     display: none;
   }
   .snap-container {
+    scroll-snap-type: y mandatory;
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
@@ -73,6 +74,7 @@
   }
   .snap-page {
     scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
   @keyframes glow-sweep {
     0% { transform: translateX(-100%); }
@@ -515,7 +517,7 @@
     .sl-home .marquee-track img:hover { transform: scale(1.25); }
   }
 }
-@keyframes sl-word { from { opacity: 0; transform: translateY(.5em); filter: blur(8px); } }
+@keyframes sl-word { from { opacity: 0; transform: translateY(.5em); } }
 @keyframes sl-float { 50% { transform: translateY(-14px); } }
 @keyframes sl-draw { from { stroke-dashoffset: 1.02; } }
 @keyframes sl-flow { 0% { stroke-dashoffset: 1.1; opacity: .9; } 100% { stroke-dashoffset: .1; opacity: .9; } }

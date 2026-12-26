@@ -82,8 +82,8 @@ const dropContainer: Variants = {
   show: { transition: { staggerChildren: 0.12, delayChildren: 0.05 } },
 };
 const dropItem: Variants = {
-  hidden: { opacity: 0, y: 28, filter: "blur(6px)" },
-  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
+  hidden: { opacity: 0, y: 28 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
 };
 
 const PREMIUM_DISPLAY_EFFECTS = new Set(["glitch", "neon", "gradient-flow", "shine-sweep"]);
@@ -232,11 +232,6 @@ export default function Biolink() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const activePageRef = useRef(0);
-  const lastWheelRef = useRef(0);
-  const lastNavRef = useRef(0);
-  const wheelAccumRef = useRef(0);
-  const scrollAnimRef = useRef(0);
-  const touchRef = useRef<{ y: number; down: boolean; up: boolean; allow: boolean; scroller: HTMLElement | null } | null>(null);
   const enterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The server's proof of when the profile was opened; refreshes keep the first one.
   const viewRef = useRef({ uid: 0, at: 0, vt: "" });
@@ -327,21 +322,6 @@ export default function Biolink() {
     return () => clearInterval(t);
   }, [user?.id, UserRefresh]);
 
-  const animateScrollTo = (targetY: number, duration = 900) => {
-    cancelAnimationFrame(scrollAnimRef.current);
-    const startY = window.scrollY;
-    const dist = targetY - startY;
-    if (Math.abs(dist) < 2) return;
-    const t0 = performance.now();
-    const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    const step = (now: number) => {
-      const p = Math.min(1, Math.max(0, (now - t0) / duration));
-      window.scrollTo({ top: startY + dist * easeInOutCubic(p), behavior: "instant" });
-      if (p < 1) scrollAnimRef.current = requestAnimationFrame(step);
-    };
-    scrollAnimRef.current = requestAnimationFrame(step);
-  };
-
   const goToPage = (i: number) => {
     const pages = user ? normalizeWidgets(user.widgets).pages : 1;
     const idx = Math.max(0, Math.min(pages - 1, i));
@@ -349,7 +329,7 @@ export default function Biolink() {
     activePageRef.current = idx;
     setActivePage(idx);
     const targetY = getPageTops()[idx] ?? idx * window.innerHeight;
-    animateScrollTo(targetY);
+    window.scrollTo({ top: targetY, behavior: "smooth" });
   };
 
   useEffect(() => {
@@ -370,88 +350,6 @@ export default function Biolink() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [user]);
-
-  useEffect(() => {
-    if (!user || !entered) return;
-    const pages = normalizeWidgets(user.widgets).pages;
-    if (pages <= 1) return;
-    // tall pages scroll normally until their edge, then page
-    const hasMore = (dir: number) => {
-      const tops = getPageTops();
-      const y = window.scrollY;
-      if (dir > 0) return (tops.find((t) => t > y + 2) ?? document.documentElement.scrollHeight) - y - window.innerHeight > 2;
-      return y - ([...tops].reverse().find((t) => t <= y + 2) ?? 0) > 2;
-    };
-    const onWheel = (e: WheelEvent) => {
-      const target = e.target as HTMLElement | null;
-      const scroller = target?.closest?.(".allow-scroll") as HTMLElement | null;
-      if (scroller) {
-        const down = e.deltaY > 0;
-        const canDown = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 2;
-        const canUp = scroller.scrollTop > 2;
-        if ((down && canDown) || (!down && canUp)) return;
-      }
-      if (Date.now() - lastNavRef.current > 700 && hasMore(Math.sign(e.deltaY))) return;
-      e.preventDefault();
-      const now = Date.now();
-      if (now - lastWheelRef.current > 400) wheelAccumRef.current = 0;
-      lastWheelRef.current = now;
-      const factor = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? window.innerHeight : 1;
-      wheelAccumRef.current += e.deltaY * factor;
-      if (Math.abs(wheelAccumRef.current) < 60) return;
-      if (now - lastNavRef.current < 700) return;
-      const dir = wheelAccumRef.current > 0 ? 1 : -1;
-      wheelAccumRef.current = 0;
-      lastNavRef.current = now;
-      goToPage(activePageRef.current + dir);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown" || e.key === "PageDown") {
-        if (hasMore(1)) return;
-        e.preventDefault();
-        goToPage(activePageRef.current + 1);
-      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
-        if (hasMore(-1)) return;
-        e.preventDefault();
-        goToPage(activePageRef.current - 1);
-      }
-    };
-    const onTouchStart = (e: TouchEvent) => {
-      const target = e.target as HTMLElement | null;
-      touchRef.current = { y: e.touches[0].clientY, down: hasMore(1), up: hasMore(-1), allow: !!target?.closest?.(".allow-scroll"), scroller: (target?.closest?.(".allow-scroll") as HTMLElement | null) || null };
-    };
-    const onTouchMove = (e: TouchEvent) => {
-      const t = touchRef.current;
-      if (!t || t.allow || (e.touches[0].clientY < t.y ? t.down : t.up)) return;
-      e.preventDefault();
-    };
-    const onTouchEnd = (e: TouchEvent) => {
-      const t = touchRef.current;
-      touchRef.current = null;
-      if (!t) return;
-      const dy = e.changedTouches[0].clientY - t.y;
-      if (Math.abs(dy) <= 40 || (dy < 0 ? t.down : t.up)) return;
-      if (t.allow && t.scroller) {
-        const next = dy < 0;
-        const canDown = t.scroller.scrollHeight - t.scroller.scrollTop - t.scroller.clientHeight > 2;
-        const canUp = t.scroller.scrollTop > 2;
-        if ((next && canDown) || (!next && canUp)) return;
-      } else if (t.allow) return;
-      goToPage(activePageRef.current + (dy < 0 ? 1 : -1));
-    };
-    window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-    window.addEventListener("touchend", onTouchEnd, { passive: true });
-    return () => {
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("touchend", onTouchEnd);
-    };
-  }, [user, entered]);
 
   useEffect(() => {
     if (!user) return;
@@ -910,7 +808,7 @@ export default function Biolink() {
         <style>{CustomFontFace(customFontUrl, (customFontAsset as any)?.filename)}</style>
       ) : null}
       {seo}
-      <div className={`relative min-h-screen overflow-hidden ${scrollBg ? "isolate" : ""}`} style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
+      <div className={`relative min-h-screen overflow-clip ${scrollBg ? "isolate" : ""}`} style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
       {/* one screen tall and pinned: stretched over every page, the picture zoomed in */}
       {scrollBg ? <ScrollBackdrop image={bg} video={videoBg} /> : (
       <div className={`pointer-events-none overflow-hidden ${Preview ? "absolute inset-0" : "fixed inset-x-0 top-0 h-[100lvh]"}`}>
@@ -1346,12 +1244,12 @@ export default function Biolink() {
             <div className="min-w-0 text-left w-full">
               {featFm ? (
                 <div className="grid gap-5 min-w-0 items-start sm:grid-cols-[minmax(0,1fr)_230px]">
-                  <motion.div variants={dropItem} initial="hidden" whileInView="show" viewport={{ once: false, amount: 0.25 }} className="min-w-0 overflow-hidden">
+                  <motion.div variants={dropItem} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.25 }} className="min-w-0 overflow-hidden">
                     {widgetCfg.about?.lastfm ? <LastfmCard config={widgetCfg.about.lastfm} instant /> : null}
                   </motion.div>
                   <div className="flex flex-col gap-5 min-w-0">
                     {sideKeys.filter((k) => k !== "lastfm").map((k) => (
-                      <motion.div key={k} variants={dropItem} initial="hidden" whileInView="show" viewport={{ once: false, amount: 0.25 }} className="min-w-0 overflow-hidden">
+                      <motion.div key={k} variants={dropItem} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.25 }} className="min-w-0 overflow-hidden">
                         {k === "rpc" && user.discord_id ? <DiscordRPC discordId={user.discord_id} wide /> : null}
                         {k === "clock" && widgetCfg.about?.clock ? <ClockWidget widget={widgetCfg.about.clock} /> : null}
                         {k === "server" && widgetCfg.about?.discordServer ? <DiscordServerCard config={widgetCfg.about.discordServer} instant /> : null}
@@ -1363,7 +1261,7 @@ export default function Biolink() {
               ) : (
                 <div className="flex flex-col gap-5 min-w-0">
                   {sideKeys.map((k) => (
-                    <motion.div key={k} variants={dropItem} initial="hidden" whileInView="show" viewport={{ once: false, amount: 0.25 }} className="min-w-0 overflow-hidden">
+                    <motion.div key={k} variants={dropItem} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.25 }} className="min-w-0 overflow-hidden">
                       {k === "rpc" && user.discord_id ? <DiscordRPC discordId={user.discord_id} wide /> : null}
                       {k === "clock" && widgetCfg.about?.clock ? <ClockWidget widget={widgetCfg.about.clock} /> : null}
                       {k === "server" && widgetCfg.about?.discordServer ? <DiscordServerCard config={widgetCfg.about.discordServer} instant /> : null}
