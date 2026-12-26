@@ -35,7 +35,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen font-sans selection:bg-blue-500/30">
-      <SEO title="sire.lol — free biolink | one link for everything" description="create your free biolink on sire.lol — drop your links, host your files, tell your story. no templates, no bullshit." path="/" />
+      <SEO title="sire.lol — free link in bio and biolink pages" description="sire.lol is a free link-in-bio page. Add your links, host your files and make the page yours, all behind one link." path="/" />
       <SireBackdrop quiet />
       <Navbar />
       

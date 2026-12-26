@@ -71,7 +71,7 @@ function siteEmbed(req, res) {
       components: [{ type: 10, content: "## sire.lol\nClaim your handle — free forever. No invites, no wait." }],
       accessory: { type: 11, media: { url: `${APP_HOST}/api/embed?mode=thumb` } },
     },
-    { type: 12, items: [{ media: { url: `${APP_HOST}/logo.png` } }] },
+    { type: 12, items: [{ media: { url: `${APP_HOST}/og.jpg` } }] },
     { type: 14, spacing: 1 },
     {
       type: 1,

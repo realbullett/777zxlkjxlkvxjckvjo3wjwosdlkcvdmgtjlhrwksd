@@ -19,7 +19,7 @@ export default async function middleware(req) {
         .map((r) => {
           const lastmod = r.updated_at ? r.updated_at.split("T")[0] : now;
           return `  <url>
-    <loc>https://sire.lol/${esc(r.username)}</loc>
+    <loc>https://www.sire.lol/${esc(r.username)}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -31,27 +31,27 @@ export default async function middleware(req) {
         `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://sire.lol/</loc>
+    <loc>https://www.sire.lol/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://sire.lol/auth</loc>
+    <loc>https://www.sire.lol/auth</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://sire.lol/leaderboard</loc>
+    <loc>https://www.sire.lol/leaderboard</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://sire.lol/privacy</loc>
+    <loc>https://www.sire.lol/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://sire.lol/terms</loc>
+    <loc>https://www.sire.lol/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
@@ -76,10 +76,10 @@ ${urls}
   if (!isBot) return;
 
   const username = segments[0];
-  let title = "sire.lol — free biolink | one link for everything";
-  let description = "create your free biolink on sire.lol — drop your links, host your files, tell your story. no templates, no bullshit.";
-  let image = "https://sire.lol/logo.png";
-  let canonical = `https://sire.lol/${username}`;
+  let title = "sire.lol — free link in bio and biolink pages";
+  let description = "sire.lol is a free link-in-bio page. Add your links, host your files and make the page yours, all behind one link.";
+  let image = "https://www.sire.lol/og.jpg";
+  let canonical = `https://www.sire.lol/${username}`;
   let embedUser = "";
   let found = false;
 
@@ -97,11 +97,11 @@ ${urls}
       const fallbackDesc = twLines || data.description || "";
       description = data.seo_description || (fallbackDesc ? String(fallbackDesc).replace(/\s+/g, " ").trim().slice(0, 160) : `check out ${data.alias || username} on sire.lol`);
       if (data.seo_image)
-        image = data.seo_image.startsWith("http") ? data.seo_image : `https://sire.lol${data.seo_image}`;
+        image = data.seo_image.startsWith("http") ? data.seo_image : `https://www.sire.lol${data.seo_image}`;
       else
-        image = `https://sire.lol/api/og?username=${data.username}`;
+        image = `https://www.sire.lol/api/og?username=${data.username}`;
       // Use actual username for canonical URL
-      canonical = `https://sire.lol/${data.username}`;
+      canonical = `https://www.sire.lol/${data.username}`;
       embedUser = data.username;
     }
   } catch {}
@@ -119,7 +119,7 @@ ${urls}
 <meta name="robots" content="index, follow" />
 <link rel="canonical" href="${esc(canonical)}" />
 <link rel="discord:component-embed" type="application/json" href="https://www.sire.lol/api/embed?username=${encodeURIComponent(embedUser || username)}" />
-<link rel="icon" type="image/png" href="https://sire.lol/logo.png" />
+<link rel="icon" type="image/png" href="https://www.sire.lol/logo.png" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="sire.lol" />
 <meta property="og:title" content="${esc(title)}" />

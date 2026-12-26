@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 # Sitemap location
-Sitemap: https://sire.lol/sitemap.xml
+Sitemap: https://www.sire.lol/sitemap.xml

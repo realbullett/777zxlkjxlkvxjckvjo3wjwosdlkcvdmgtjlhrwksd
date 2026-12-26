@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 
-const SITE = "https://sire.lol";
-const DEFAULT_TITLE = "sire.lol — free biolink | one link for everything";
-const DEFAULT_DESCRIPTION = "create your free biolink on sire.lol — drop your links, host your files, tell your story. no templates, no bullshit.";
+const SITE = "https://www.sire.lol";
+const DEFAULT_TITLE = "sire.lol — free link in bio and biolink pages";
+const DEFAULT_DESCRIPTION = "sire.lol is a free link-in-bio page. Add your links, host your files and make the page yours, all behind one link.";
 
 export default function SEO({
   title,
   description,
-  image = "/logo.png",
+  image = "/og.jpg",
   path = "",
   noindex = false,
   favicon,
