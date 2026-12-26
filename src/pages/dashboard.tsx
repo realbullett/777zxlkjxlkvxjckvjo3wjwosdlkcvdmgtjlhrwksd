@@ -1,6 +1,8 @@
 ﻿import { useEffect, useState, useRef } from "react";
 import { Toggle, buttonClass } from "../components/ui";
 import SireBackdrop from "../components/SireBackdrop";
+import DashSidebar from "../components/DashSidebar";
+import { SaveBar, useDraft, confirmLeave } from "../components/SaveBar";
 import { useNavigate, useSearchParams, Link as RouterLink, Link } from "react-router-dom";
 import { motion, AnimatePresence, LayoutGroup, useMotionValue } from "motion/react";
 import { User, Paintbrush, Link as LucideLink, Image, Crown, Layout, Shield, Home, AtSign, Hash, Eye, User as UserIcon, Volume2, X, Music, Play, Pause, Trash2, Upload, LogOut, Check, Database, Award, Copy, HardDrive, Layers, Type, Star, Clock, Search, TrendingUp, RefreshCw, Trophy, ChevronDown, LayoutTemplate, Palette } from "lucide-react";
@@ -171,6 +173,7 @@ const TAB_SUBS: Record<string, string[]> = {
   admin: ["users", "admin log"],
 };
 
+const TITLE = "font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-white mb-6";
 let apiFailed = false;
 const apiCall = async (action: string, payload: Record<string, unknown> = {}) => {
   let d: any;
@@ -263,10 +266,7 @@ export default function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
-  const [navQuery, setNavQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [apiError, setApiError] = useState("");
-  useEffect(() => setMenuOpen(false), [activeTab]);
   useEffect(() => {
     const onError = (e: Event) => setApiError(String((e as CustomEvent).detail));
     const onUser = (e: Event) => { setApiError(""); setUser((u) => (u ? { ...u, ...(e as CustomEvent).detail } : u)); };
@@ -279,6 +279,12 @@ export default function Dashboard() {
   const [unauth, setUnauth] = useState(false);
   const [suspendedMsg, setSuspendedMsg] = useState<string | null>(null);
   const [noticesAcked, setNoticesAcked] = useState(false);
+  // leaving a tab with unsaved edits asks first
+  const goTab = (id: TabId) => {
+    if (id !== activeTab && !confirmLeave()) return false;
+    setActiveTab(id);
+    return true;
+  };
   const activeNotices = !noticesAcked && user && Array.isArray(user.reset_notices) ? user.reset_notices : [];
   const dismissNotices = async () => {
     setNoticesAcked(true);
@@ -337,10 +343,10 @@ export default function Dashboard() {
   );
 
 return (
-    <div className="relative min-h-screen bg-black">
+    <div className="relative isolate min-h-screen">
       {activeNotices.length > 0 && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="glass-card rounded-2xl p-6 max-w-md w-full space-y-4 border-red-500/30">
+          <div className="sl-surface rounded-[20px] p-6 max-w-md w-full space-y-4 border-red-500/30">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center">
                 <Shield className="h-5 w-5 text-red-300" />
@@ -359,149 +365,58 @@ return (
           </div>
         </div>
       )}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(37,99,235,0.08),transparent_70%)]" />
+      <SireBackdrop quiet />
 
       <div className="relative flex flex-col min-h-[calc(100vh-1px)]">
         <div className="relative flex flex-1 min-h-0">
-          <button onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} className="md:hidden fixed bottom-4 right-4 z-[110] rounded-full border border-white/10 bg-[#131316] px-4 py-2.5 text-xs font-semibold text-white">
-            {menuOpen ? "close" : "menu"}
-          </button>
           {apiError && (
-            <button role="alert" onClick={() => setApiError("")} className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] rounded-xl border border-red-500/40 bg-[#1a0d0d] px-4 py-2.5 text-xs text-red-300">
+            <button role="alert" onClick={() => setApiError("")} className="fixed top-3 left-1/2 -translate-x-1/2 z-[120] rounded-xl border border-red-500/40 bg-[#1a0d0d] px-4 py-2.5 text-[13px] text-red-300">
               {apiError} (dismiss)
             </button>
           )}
-          <nav className={`${menuOpen ? "flex fixed z-[100] left-0 bg-[#0a0a0c]" : "hidden"} md:flex md:sticky w-48 shrink-0 border-r border-white/[0.04] flex-col pt-2 top-0 h-screen self-start`}>
-            <button onClick={() => navigate("/")} className="font-display text-xl font-semibold tracking-tighter text-white hover:text-blue-500 transition-colors px-6 mb-4 text-left">
-              sire<span className="text-blue-500">.</span>lol
-            </button>
-            <div className="px-3 mb-4">
-              <input
-                type="text"
-                placeholder="search..."
-                aria-label="search dashboard tabs"
-                value={navQuery}
-                onChange={(e) => setNavQuery(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white/60 placeholder-white/20 outline-none focus:border-blue-500/40 transition-colors"
-              />
-            </div>
-            <div className="flex flex-col gap-0.5 px-3 overflow-y-auto flex-1 min-h-0 pr-1">
-              {tabs.filter((t) => (t.id !== "admin" || user?.id === 1 || user?.is_admin === 1) && [t.label, ...(TAB_SUBS[t.id] || [])].join(" ").toLowerCase().includes(navQuery.trim().toLowerCase())).map((t) => {
-                const Icon = t.icon;
-                const isPremiumTab = t.id === "premium" || t.id === "imagehost" || t.id === "filehost";
-                const isWidgetsTab = t.id === "widgets";
-                const subs = TAB_SUBS[t.id] || null;
-                const isOpen = !!subs && openNav === t.id;
-                const jumpSub = (sub: string) => {
-                  setActiveTab(t.id);
-                  setActiveSub({ tab: t.id, sub });
-                  const id = `sub-${sub.replace(/[^a-z]+/g, "-")}`;
-                  let tries = 0;
-                  // the tab mounts after the exit animation, and some sections load data first
-                  const find = () => {
-                    const hit = document.getElementById(id);
-                    if (!hit) {
-                      if (++tries < 20) setTimeout(find, 100);
-                      else window.scrollTo({ top: 0, behavior: "smooth" });
-                      return;
-                    }
-                    if (hit.tagName === "BUTTON") hit.click();
-                    hit.scrollIntoView({ behavior: "smooth", block: "center" });
-                  };
-                  setTimeout(find, 200);
-                };
-                return (
-                  <div key={t.id}>
-                    <button
-                      onClick={() => {
-                        if (t.id === "leaderboard") { navigate("/leaderboard"); return; }
-                        setActiveTab(t.id);
-                        setOpenNav(isOpen ? null : t.id);
-                        if (!isOpen && subs) setActiveSub({ tab: t.id, sub: subs[0] });
-                      }}
-                      className={`relative flex w-full items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-[13px] font-medium transition ${
-                        isWidgetsTab
-                          ? "text-emerald-300 border border-emerald-500/30 bg-emerald-600/15 shadow-[0_0_25px_rgba(16,185,129,0.35)]"
-                          : isPremiumTab
-                            ? "text-blue-300 border border-blue-500/30 bg-blue-600/15 "
-                            : activeTab === t.id
-                              ? "bg-blue-600/20 text-blue-300"
-                              : "text-white/55 hover:text-white/60 hover:bg-white/[0.03]"
-                      } ${activeTab === t.id && (isWidgetsTab || isPremiumTab) ? "ring-1 ring-white/40" : ""}`}
-                    >
-                      <Icon size={16} className={isWidgetsTab ? "text-emerald-400" : isPremiumTab ? "text-blue-400" : undefined} />
-                      <span className={`whitespace-nowrap ${isWidgetsTab ? "text-emerald-300 font-semibold" : isPremiumTab ? "font-semibold" : undefined}`}>{t.label}</span>
-                      {isPremiumTab && (
-                        <Crown size={12} className="text-blue-300 absolute right-6 top-1/2 -translate-y-1/2 animate-pulse" />
-                      )}
-                      {subs && (
-                        <ChevronDown
-                          size={13}
-                          className={`absolute right-2.5 top-1/2 -translate-y-1/2 transition-transform duration-300 ${isOpen ? "rotate-180 text-white/50" : "text-white/55"}`}
-                        />
-                      )}
-                    </button>
-                    {subs && (
-                      <div
-                        className="overflow-hidden opacity-0 transition-[max-height,opacity] duration-300"
-                        style={{ maxHeight: isOpen ? 500 : 0, opacity: isOpen ? 1 : 0, transitionTimingFunction: "cubic-bezier(.4,0,.2,1)" }}
-                      >
-                        <div className="ml-4 my-0.5 pl-3 border-l border-white/10 flex flex-col">
-                          {subs.map((s) => {
-                            const on = activeSub?.tab === t.id && activeSub?.sub === s;
-                            return (
-                              <button
-                                key={s}
-                                onClick={() => jumpSub(s)}
-                                className={`relative text-left flex items-center gap-2 pl-4 pr-2 py-1.5 rounded-lg text-xs transition ${
-                                  on ? "text-blue-300 bg-blue-600/15" : "text-white/55 hover:text-white/70 hover:bg-white/[0.03]"
-                                }`}
-                              >
-                                <span className={`absolute -left-3 top-1/2 h-px w-3 ${on ? "bg-blue-400/70" : "bg-white/15"}`} />
-                                {s}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-auto px-3 pb-6">
-              {user && (
-                <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.03]">
-                  <div className="h-8 w-8 rounded-lg bg-white/[0.06] overflow-hidden shrink-0">
-                    {profileAvatar ? (
-                      <img src={profileAvatar} alt="" className="h-full w-full object-cover" onError={avatarFallback} />
-                    ) : (
-                      <div className="h-full w-full flex items-center justify-center text-white/55">
-                        <UserIcon size={14} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-white/70 truncate">{user.username || user.email}</p>
-                    <p className="text-xs text-white/55 capitalize">{user.provider}</p>
-                  </div>
-                  <button
-                    onClick={async () => {
-                      await signOut();
-                      window.location.href = "/";
-                    }}
-                    className="h-7 w-7 rounded-lg flex items-center justify-center text-white/55 hover:text-red-400 hover:bg-red-500/10 transition shrink-0"
-                    title="Sign out"
-                  >
-                    <LogOut size={14} />
-                  </button>
-                </div>
-              )}
-            </div>
-          </nav>
+          <DashSidebar
+            tabs={tabs}
+            subs={TAB_SUBS}
+            active={activeTab}
+            activeSub={activeSub}
+            openNav={openNav}
+            isAdmin={user?.id === 1 || user?.is_admin === 1}
+            name={user?.username || user?.email || ""}
+            avatar={profileAvatar}
+            onHome={() => { if (confirmLeave()) navigate("/"); }}
+            onSignOut={async () => { if (!confirmLeave()) return; await signOut(); window.location.href = "/"; }}
+            onTab={(id) => {
+              if (id === "leaderboard") { if (!confirmLeave()) return false; navigate("/leaderboard"); return true; }
+              const subs = TAB_SUBS[id];
+              const isOpen = !!subs && openNav === id;
+              if (!goTab(id as TabId)) return false;
+              setOpenNav(isOpen ? null : id);
+              if (!isOpen && subs) setActiveSub({ tab: id, sub: subs[0] });
+              return true;
+            }}
+            onSub={(id, sub) => {
+              if (!goTab(id as TabId)) return false;
+              setActiveSub({ tab: id, sub });
+              const anchor = `sub-${sub.replace(/[^a-z]+/g, "-")}`;
+              let tries = 0;
+              // the tab mounts after the exit animation, and some sections load data first
+              const find = () => {
+                const hit = document.getElementById(anchor);
+                if (!hit) {
+                  if (++tries < 20) setTimeout(find, 100);
+                  else window.scrollTo({ top: 0, behavior: "smooth" });
+                  return;
+                }
+                if (hit.tagName === "BUTTON") hit.click();
+                hit.scrollIntoView({ behavior: "smooth", block: "center" });
+              };
+              setTimeout(find, 200);
+              return true;
+            }}
+          />
 
           <div className="flex-1 flex flex-col min-w-0">
-            <header className="flex items-center justify-end h-10 px-6 border-b border-white/[0.04] bg-black/50 backdrop-blur-sm shrink-0">
+            <header className="flex items-center justify-end h-[72px] md:h-12 px-4 md:px-8 shrink-0">
               <nav className="flex items-center gap-6 text-sm">
                 <RouterLink to="/privacy" className="text-white/55 hover:text-white/70 transition-colors">Privacy</RouterLink>
                 <RouterLink to="/terms" className="text-white/55 hover:text-white/70 transition-colors">Terms</RouterLink>
@@ -519,7 +434,7 @@ return (
               </nav>
             </header>
 
-            <main className="flex-1 min-w-0 px-4 md:px-8 py-10">
+            <main className="flex-1 min-w-0 px-4 md:px-8 pt-2 md:pt-6 pb-10">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
@@ -528,7 +443,7 @@ return (
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.15 }}
               >
-                {activeTab === "overview" && <AccountOverview user={user} onTab={setActiveTab} onUpdateUser={setUser} />}
+                {activeTab === "overview" && <AccountOverview user={user} onTab={goTab} onUpdateUser={setUser} />}
                 {activeTab === "customize" && <Customize user={user} onUpdateUser={setUser} />}
                 {activeTab === "layouts" && <ProfileLayouts user={user} onUpdateUser={setUser} />}
                 {activeTab === "design" && <PanelDesign user={user} onUpdateUser={setUser} />}
@@ -538,10 +453,10 @@ return (
                 {activeTab === "filehost" && <FileHost user={user} />}
                 {activeTab === "widgets" && <Widgets user={user} onUpdateUser={setUser} />}
                 {activeTab === "premium" && <Premium user={user} />}
-                {activeTab === "templates" && <Templates user={user} onTab={setActiveTab} onUpdateUser={setUser} />}
+                {activeTab === "templates" && <Templates user={user} onTab={goTab} onUpdateUser={setUser} />}
                 {activeTab === "data" && <DataSettings user={user} />}
-                {activeTab === "badges" && <UserBadges user={user} onTab={setActiveTab} />}
-                {activeTab === "admin" && <> <AdminStats /> <AdminStorage /> <AdminBadges /> <AdminBanUser /> <AdminLog /> </>}
+                {activeTab === "badges" && <UserBadges user={user} onTab={goTab} />}
+                {activeTab === "admin" && <><h1 className={TITLE}>Admin</h1> <AdminStats /> <AdminBadges /> <AdminBanUser /> <AdminLog /> <AdminStorage /> </>}
               </motion.div>
             </AnimatePresence>
             </main>
@@ -579,16 +494,10 @@ const CountryNames: Record<string, string> = {
   ZA: "South Africa", NG: "Nigeria", EG: "Egypt", UA: "Ukraine", RU: "Russia", NZ: "New Zealand", IL: "Israel"
 };
 
-function CountryFlag(Code: string): string {
-  const C = Code.toUpperCase();
-  if (!/^[A-Z]{2}$/.test(C)) return "";
-  return String.fromCodePoint(...[...C].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65));
-}
-
 function InsightPanel({ title, rows, flag }: { title: string; rows: { k: string; c: number }[]; flag?: boolean }) {
   const Max = rows.length ? Math.max(...rows.map((r) => r.c)) : 0;
   return (
-    <div className="glass-card rounded-xl p-4">
+    <div className="sl-surface rounded-xl p-4">
       <p className="text-sm font-semibold text-white mb-3">{title}</p>
       {rows.length === 0 ? (
         <p className="text-xs text-white/55 py-2">No data yet — share your page to start collecting.</p>
@@ -599,8 +508,7 @@ function InsightPanel({ title, rows, flag }: { title: string; rows: { k: string;
               <div className="relative flex-1 min-w-0">
                 <div className="absolute inset-y-0 left-0 rounded-md bg-blue-600/20" style={{ width: `${(r.c / Max) * 100}%` }} />
                 <div className="relative flex items-center gap-1.5 px-2 py-1">
-                  {flag && r.k.length === 2 ? <span className="text-xs leading-none">{CountryFlag(r.k)}</span> : null}
-                  <span className="text-xs text-white/80 truncate">{flag ? (CountryNames[r.k.toUpperCase()] || r.k) : r.k}</span>
+                  <span className="text-xs text-white/80 break-all">{flag ? (CountryNames[r.k.toUpperCase()] || r.k) : r.k}</span>
                 </div>
               </div>
               <span className="text-xs text-white/50 tabular-nums">{r.c}</span>
@@ -825,50 +733,15 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
 
   return (
     <div>
-      <div className="relative rounded-2xl p-6 overflow-hidden mb-8 border border-blue-300/20 bg-gradient-to-br from-white via-blue-200 to-blue-500 shadow-[0_4px_24px_rgba(37,99,235,0.15)] animate-gradient-shift">
-        <div className="absolute -top-20 -right-20 w-52 h-52 rounded-full bg-blue-400/20 blur-3xl" />
-        <div className="absolute -bottom-16 -left-16 w-40 h-40 rounded-full bg-white/30 blur-3xl" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
-        <div className="relative flex items-center justify-between">
-          <div className="z-10">
-            <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-              Welcome back, {user?.display_name || user?.username || "User"}
-            </h2>
-            <p className="text-[13px] text-slate-600/80 mt-1.5 font-medium">
-              Here's what's happening with your profile today.
-            </p>
-          </div>
-          <div className="shrink-0 flex items-center gap-2">
-            <Link
-              to={`/${user?.username}`}
-              className="h-8 px-3 rounded-lg bg-white/20 hover:bg-white/30 transition-colors flex items-center text-xs font-semibold text-slate-800 gap-1.5"
-            >
-              view profile
-            </Link>
-            <div className="h-9 w-9 rounded-full bg-blue-600/15 border border-blue-400/25 flex items-center justify-center text-sm font-semibold text-blue-700">
-              {(user?.display_name || user?.username || "S")[0].toUpperCase()}
-          </div>
-        </div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className={TITLE.replace(" mb-6", "")}>Overview</h1>
+        <Link to={`/${user?.username}`} className="flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm text-white/85 hover:bg-white/5">View profile</Link>
       </div>
-    </div>
 
       {/* profile header */}
-      <div className="grid grid-cols-1 justify-items-center md:grid-cols-[1fr_auto_1fr] md:justify-items-stretch items-center gap-6 mb-6">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-4 md:justify-self-end w-full max-w-[260px]">
-          <p className="text-sm font-semibold text-white">Your Likes</p>
-          <p className="text-xs text-white/55 mt-0.5">Your profile has been liked <span className="text-white/70 font-medium">{likes.toLocaleString("en-US")}</span> times!</p>
-          <p className="text-3xl font-semibold text-white tabular-nums tracking-tight mt-3">{likes.toLocaleString("en-US")}</p>
-          <div className="w-full h-1 rounded-full bg-white/[0.07] overflow-hidden my-3">
-            <div className="h-full rounded-full bg-emerald-400/80" style={{ width: `${likeRate}%` }} />
-          </div>
-          <div className="flex items-center justify-between text-xs text-white/55">
-            <span>{dislikes.toLocaleString("en-US")} dislikes</span>
-            <span>{likeRate}% positive</span>
-          </div>
-        </div>
+      <div className="flex justify-center mb-6">
         <div className="relative shrink-0 flex flex-col items-center text-center">
           <div className="relative">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-[900px] max-w-none rounded-[100%] bg-[radial-gradient(ellipse,rgba(37,99,235,0.5)_0%,rgba(37,99,235,0.22)_40%,rgba(37,99,235,0.08)_60%,rgba(0,0,0,0)_80%)] blur-3xl pointer-events-none" />
             <div className="relative h-40 w-40 rounded-full p-[2px] bg-cyan-200/70">
               {(profileAvatar || user?.avatar_url) ? (
                 <img src={profileAvatar || user!.avatar_url} alt="profile picture" className="h-full w-full rounded-full object-cover bg-[#131316] border-4 border-black" onError={avatarFallback} />
@@ -1064,85 +937,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
         </div>
       </div>
 
-      <p className="text-xs font-semibold text-white/55 mb-3">Setup</p>
-
-      <div className="glass-card rounded-2xl p-5 bg-blue-500/[0.04] border-blue-500/10 mb-5">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-medium text-white">Profile completion</p>
-          <span className="text-sm font-semibold text-blue-400">{completion}%</span>
-        </div>
-
-        <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden mb-2">
-          <div className="h-full rounded-full bg-blue-500 transition duration-300" style={{ width: `${completion}%` }} />
-        </div>
-
-        <p className="text-[13px] text-white/70 mb-4">{completion === 100 ? "Your profile is complete!" : "Your profile isn't complete yet!"}</p>
-
-        <div className="relative">
-          <div className={`space-y-1 transition duration-500 ${completion === 100 ? "blur-md opacity-30 pointer-events-none select-none" : ""}`}>
-          <button onClick={() => onTab("customize")} className="flex items-center gap-3 cursor-pointer group w-full text-left px-2 py-1.5 -mx-2 rounded-lg hover:bg-white/[0.04] transition-colors">
-            <div className="h-[18px] w-[18px] rounded-[6px] border border-white/15 flex items-center justify-center transition-colors">
-              {hasAvatar && (
-                <svg className="w-3 h-3 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              )}
-            </div>
-            <span className="text-[13px] text-white/60 group-hover:text-white/85 transition-colors">Upload an avatar</span>
-          </button>
-          <button onClick={() => onTab("customize")} className="flex items-center gap-3 cursor-pointer group w-full text-left px-2 py-1.5 -mx-2 rounded-lg hover:bg-white/[0.04] transition-colors">
-            <div className="h-[18px] w-[18px] rounded-[6px] border border-white/15 flex items-center justify-center transition-colors">
-              {hasDescription && (
-                <svg className="w-3 h-3 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              )}
-            </div>
-            <span className="text-[13px] text-white/60 group-hover:text-white/85 transition-colors">Add a description</span>
-          </button>
-          <a href="/api/auth/discord" className="flex items-center gap-3 cursor-pointer group w-full text-left px-2 py-1.5 -mx-2 rounded-lg hover:bg-white/[0.04] transition-colors">
-            <div className="h-[18px] w-[18px] rounded-[6px] border border-white/15 flex items-center justify-center transition-colors">
-              {hasDiscord && (
-                <svg className="w-3 h-3 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              )}
-            </div>
-            <span className="text-[13px] text-white/60 group-hover:text-white/85 transition-colors">Link Discord account</span>
-          </a>
-          </div>
-          {completion === 100 && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <svg className="h-12 w-12 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <circle cx="9" cy="10" r="0.8" fill="currentColor" stroke="none" />
-                <circle cx="15" cy="10" r="0.8" fill="currentColor" stroke="none" />
-                <path d="M8.5 14c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2" />
-              </svg>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <p className="text-xs font-semibold text-white/55 mb-3">Analytics</p>
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
-        <div className="glass-card rounded-xl p-4">
-          <p className="text-xs font-semibold text-white/55 mb-1">total views</p>
-          <p className="text-xl font-semibold text-white tabular-nums">{totalViews}</p>
-          <p className="text-xs font-medium text-emerald-400 mt-1">+{recentViews} in the last 7 days</p>
-        </div>
-        <div className="glass-card rounded-xl p-4">
-          <p className="text-xs font-semibold text-white/55 mb-1">unique visitors</p>
-          <p className="text-xl font-semibold text-white tabular-nums">{uniqueVisitors}</p>
-        </div>
-        <div className="glass-card rounded-xl p-4">
-          <p className="text-xs font-semibold text-white/55 mb-1">registered users</p>
-          <p className="text-xl font-semibold text-white tabular-nums">{totalUsers}</p>
-        </div>
-      </div>
-
-      <div className="glass-card rounded-2xl p-6">
+      <div className="sl-surface rounded-[20px] p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-1">
           <div>
             <p className="text-sm font-semibold text-white/80">{chartMetric}</p>
@@ -1204,6 +999,8 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
               ? (chartRange === "24h" ? viewsHourly : chartRange === "7d" ? viewsDaily.slice(-7) : chartRange === "14d" ? viewsDaily.slice(-14) : chartRange === "30d" ? viewsDaily : viewsDaily.filter((p) => (!customFrom || p.iso >= customFrom) && (!customTo || p.iso <= customTo)))
               : (chartRange === "24h" ? likesHourly : chartRange === "7d" ? likesDaily.slice(-7) : chartRange === "14d" ? likesDaily.slice(-14) : chartRange === "30d" ? likesDaily : likesDaily.filter((p) => (!customFrom || p.iso >= customFrom) && (!customTo || p.iso <= customTo)));
             if (src.length === 0) return <p className="text-sm text-white/55 italic py-8 text-center">no data yet</p>;
+            // keeps the axis labels near 12px however far the drawing is scaled
+            const axis = 12 * 700 / Math.max(280, Math.min(window.innerWidth - 80, 1000));
             const W = 700, H = 260, PL = 36, PB = 30, PT = 10, base = H - PB;
             const max = Math.max(...src.map((d) => d.count), 1);
             const raw = max / 4;
@@ -1235,8 +1032,8 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
                 >
                   <defs>
                     <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.45" />
-                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   {[0, 1, 2, 3, 4].map((g) => {
@@ -1244,15 +1041,15 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
                     return (
                       <g key={g}>
                         <line x1={PL} y1={y} x2={W} y2={y} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-                        <text x={PL - 8} y={y + 4} textAnchor="end" fill="rgba(255,255,255,0.3)" fontSize="11">{v}</text>
+                        <text x={PL - 8} y={y + 4} textAnchor="end" fill="rgba(255,255,255,0.6)" fontSize={axis}>{v}</text>
                       </g>
                     );
                   })}
                   {src.map((d, i) => i % labStep === 0 ? (
-                    <text key={i} x={X(i)} y={H - 8} textAnchor="middle" fill="rgba(255,255,255,0.3)" fontSize="11">{d.date}</text>
+                    <text key={i} x={X(i)} y={H - 8} textAnchor="middle" fill="rgba(255,255,255,0.6)" fontSize={axis}>{d.date}</text>
                   ) : null)}
                   <path d={area} fill="url(#areaGrad)" />
-                  <path d={line} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d={line} fill="none" stroke="#3b82f6" strokeWidth="1.75" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
                   {hov ? (
                     <>
                       <line x1={X(hoverIdx!)} y1={PT} x2={X(hoverIdx!)} y2={base} stroke="rgba(255,255,255,0.25)" strokeWidth="1" />
@@ -1281,28 +1078,91 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3 mt-5">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 my-4">
+        <div className="sl-surface rounded-[20px] p-4">
+          <p className="text-[13px] text-[var(--sl-text-2)] mb-1">Total views</p>
+          <p className="text-2xl font-semibold text-white tabular-nums">{totalViews}</p>
+          <p className="text-xs text-emerald-400 mt-1">+{recentViews} in the last 7 days</p>
+        </div>
+        <div className="sl-surface rounded-[20px] p-4">
+          <p className="text-[13px] text-[var(--sl-text-2)] mb-1">Unique visitors</p>
+          <p className="text-2xl font-semibold text-white tabular-nums">{uniqueVisitors}</p>
+        </div>
+        <div className="sl-surface rounded-[20px] p-4">
+          <p className="text-[13px] text-[var(--sl-text-2)] mb-1">Total likes</p>
+          <p className="text-2xl font-semibold text-white tabular-nums">{likes.toLocaleString("en-US")}</p>
+        </div>
+        <div className="sl-surface rounded-[20px] p-4">
+          <p className="text-[13px] text-[var(--sl-text-2)] mb-1">Dislikes</p>
+          <p className="text-2xl font-semibold text-white tabular-nums">{dislikes.toLocaleString("en-US")}</p>
+        </div>
+        <div className="sl-surface rounded-[20px] p-4">
+          <p className="text-[13px] text-[var(--sl-text-2)] mb-1">Like rate</p>
+          <p className="text-2xl font-semibold text-white tabular-nums">{likeRate}%</p>
+        </div>
+        <div className="sl-surface rounded-[20px] p-4">
+          <p className="text-[13px] text-[var(--sl-text-2)] mb-1">Registered users</p>
+          <p className="text-2xl font-semibold text-white tabular-nums">{totalUsers}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
         <InsightPanel title="Countries" rows={countries} flag />
         <InsightPanel title="Referrers" rows={referrers} />
         <InsightPanel title="Devices" rows={devices} />
         <InsightPanel title="Top links" rows={topLinks} />
       </div>
 
-      <p className="text-xs font-semibold text-white/55 mb-3 mt-5">Your Likes</p>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
-        <div className="glass-card rounded-xl p-4">
-          <p className="text-xs font-semibold text-white/55 mb-1">total likes</p>
-          <p className="text-xl font-semibold text-white tabular-nums">{likes.toLocaleString("en-US")}</p>
+      {completion < 100 ? (
+      <div className="sl-surface rounded-[20px] p-5 mb-5">
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-sm font-medium text-white">Profile completion</p>
+          <span className="text-sm font-semibold text-blue-400">{completion}%</span>
         </div>
-        <div className="glass-card rounded-xl p-4">
-          <p className="text-xs font-semibold text-white/55 mb-1">dislikes</p>
-          <p className="text-xl font-semibold text-white tabular-nums">{dislikes.toLocaleString("en-US")}</p>
+
+        <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden mb-2">
+          <div className="h-full rounded-full bg-blue-500 transition duration-300" style={{ width: `${completion}%` }} />
         </div>
-        <div className="glass-card rounded-xl p-4">
-          <p className="text-xs font-semibold text-white/55 mb-1">like rate</p>
-          <p className="text-xl font-semibold text-white tabular-nums">{likeRate}%</p>
+
+        <p className="text-[13px] text-white/70 mb-4">Your profile isn't complete yet.</p>
+
+        <div className="relative">
+          <div className="space-y-1">
+          <button onClick={() => onTab("customize")} className="flex items-center gap-3 cursor-pointer group w-full text-left px-2 py-1.5 -mx-2 rounded-lg hover:bg-white/[0.04] transition-colors">
+            <div className="h-[18px] w-[18px] rounded-[6px] border border-white/15 flex items-center justify-center transition-colors">
+              {hasAvatar && (
+                <svg className="w-3 h-3 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </div>
+            <span className="text-[13px] text-white/60 group-hover:text-white/85 transition-colors">Upload an avatar</span>
+          </button>
+          <button onClick={() => onTab("customize")} className="flex items-center gap-3 cursor-pointer group w-full text-left px-2 py-1.5 -mx-2 rounded-lg hover:bg-white/[0.04] transition-colors">
+            <div className="h-[18px] w-[18px] rounded-[6px] border border-white/15 flex items-center justify-center transition-colors">
+              {hasDescription && (
+                <svg className="w-3 h-3 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </div>
+            <span className="text-[13px] text-white/60 group-hover:text-white/85 transition-colors">Add a description</span>
+          </button>
+          <a href="/api/auth/discord" className="flex items-center gap-3 cursor-pointer group w-full text-left px-2 py-1.5 -mx-2 rounded-lg hover:bg-white/[0.04] transition-colors">
+            <div className="h-[18px] w-[18px] rounded-[6px] border border-white/15 flex items-center justify-center transition-colors">
+              {hasDiscord && (
+                <svg className="w-3 h-3 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </div>
+            <span className="text-[13px] text-white/60 group-hover:text-white/85 transition-colors">Link Discord account</span>
+          </a>
+          </div>
         </div>
       </div>
+      ) : null}
+
       {ovMsg && (
         <div className="fixed bottom-6 right-6 z-[100] bg-red-600/90 backdrop-blur-md text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-2xl border border-white/10 pointer-events-none">
           {ovMsg}
@@ -1314,9 +1174,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
 
 function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u: User) => void }) {
   const [displayName, setDisplayName] = useState(user?.display_name || "");
-  const [savingDisplayName, setSavingDisplayName] = useState(false);
   const [desc, setDesc] = useState(user?.description || "");
-  const [savingDesc, setSavingDesc] = useState(false);
   const [background, setBackground] = useState<string | null>(null);
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
   const [customCursor, setCustomCursor] = useState<string | null>(null);
@@ -1374,7 +1232,6 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [pulseColor, setPulseColor] = useState(user?.panel_pulse_color || "#3b82f6");
   const [pulseSpeed, setPulseSpeed] = useState(user?.panel_pulse_speed ?? 50);
   const [pulseType, setPulseType] = useState<string>(user?.panel_pulse_type || "pulse");
-  const [savingColors, setSavingColors] = useState(false);
   const [displayEffect, setDisplayEffect] = useState(user?.display_effect || "none");
   const [sparkleIntensity, setSparkleIntensity] = useState(user?.sparkle_intensity ?? 14);
   const [font, setFont] = useState(user?.font || "Inter");
@@ -1395,7 +1252,6 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       setDescLines([desc]);
     }
   }, [descEffect]);
-  const [savingEntry, setSavingEntry] = useState(false);
   const [monochromeIcons, setMonochromeIcons] = useState(user?.monochrome_icons || false);
   const [monochromeBadges, setMonochromeBadges] = useState(user?.monochrome_badges || false);
   const [panelMouseFollow, setPanelMouseFollow] = useState(user?.panel_mouse_follow || false);
@@ -1416,7 +1272,6 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [rpcOffsetY, setRpcOffsetY] = useState(user?.discord_rpc_offset_y || 0);
   const [panelOpacity, setPanelOpacity] = useState(user?.panel_opacity ?? 100);
   const [panelHidden, setPanelHidden] = useState(user?.panel_hidden || false);
-  const [savingAvatar, setSavingAvatar] = useState(false);
   const [myBadges, setMyBadges] = useState<string[]>([]);
   const [entryPreview, setEntryPreview] = useState(entryText);
   const [songPlatform, setSongPlatform] = useState(user?.song_platform || "");
@@ -1549,6 +1404,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     setHideDeco(!!user.hide_discord_decoration);
     if (user.song_platform) setSongPlatform(user.song_platform);
     if (user.song_id) setSongId(user.song_id);
+    setReady(true);
   }, [user]);
 
   useEffect(() => {
@@ -1582,89 +1438,25 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     }).catch(() => {});
   }, [user]);
 
-  const saveDesc = async () => {
-    if (!user) return;
-    setSavingDesc(true);
-    const { error } = await apiCall("update", { data: { description: descEffect === "typewriter" ? null : desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descEffect === "typewriter" ? descLines.filter(l => l.trim()) : null } });
-    if (error) console.error("saveDesc error:", error);
-    setSavingDesc(false);
-  };
-
-  const saveDisplayName = async () => {
-    if (!user) return;
-    setSavingDisplayName(true);
-    const target = displayName.trim() || null;
-    const { error } = await apiCall("update", { data: { display_name: target } });
-    if (error) console.error("saveDisplayName error:", error);
-    setSavingDisplayName(false);
-    if (onUpdateUser) onUpdateUser({ ...user, display_name: target });
-  };
-
-  const saveColors = async () => {
-    if (!user) return;
-    setSavingColors(true);
-    const { error } = await apiCall("update", {
-      data: {
-        accent_color: accentColor,
-        text_color: textColor,
-        background_color: backgroundColor,
-        icon_color: iconColor,
-        bg_effect_color: bgEffectColor,
-        primary_color: primaryColor,
-        secondary_color: secondaryColor,
-        panel_glow_mode: glowMode,
-        panel_glow_color: glowColor,
-        panel_glow_color_2: glowColor2,
-        panel_glow_spread: glowSpread,
-  panel_pulse_enabled: pulseOn,
-  panel_pulse_color: pulseColor,
-  panel_pulse_speed: pulseSpeed,
-      },
-    });
-    if (error) console.error("saveColors error:", error);
-    else showSaved("colors saved!");
-    setSavingColors(false);
-  };
-
-  const resetToGlassy = async () => {
-    setAccentColor("rgba(255, 255, 255, 0.05)");
-    setTextColor("#ffffff");
-    setBackgroundColor("#080808");
-    setIconColor("#ffffff");
-    setBgEffectColor("rgba(255, 255, 255, 0.08)");
-    setPrimaryColor("rgba(255, 255, 255, 0.1)");
-    setSecondaryColor("rgba(255, 255, 255, 0.15)");
-    setGlowMode("none");
-    setGlowColor("");
-    setGlowColor2("");
-    setGlowSpread(50);
-  setPulseOn(false);
-  setPulseColor("");
-  setPulseSpeed(50);
-    if (!user) return;
-    setSavingColors(true);
-    const { error } = await apiCall("update", {
-      data: {
-        accent_color: "rgba(255, 255, 255, 0.05)",
-        text_color: "#ffffff",
-        background_color: "#080808",
-        icon_color: "#ffffff",
-        bg_effect_color: "rgba(255, 255, 255, 0.08)",
-        primary_color: "rgba(255, 255, 255, 0.1)",
-        secondary_color: "rgba(255, 255, 255, 0.15)",
-        panel_glow_mode: "none",
-        panel_glow_color: "",
-        panel_glow_color_2: "",
-        panel_glow_spread: 50,
-  panel_pulse_enabled: false,
-  panel_pulse_color: "",
-  panel_pulse_speed: 50,
-      },
-    });
-    if (error) console.error("reset error:", error);
-    setSavingColors(false);
-  };
-
+  const [ready, setReady] = useState(false);
+  const draft = useDraft(
+    { display_name: displayName, desc: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines, discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco, song_platform: songPlatform, song_id: songId, avatar_shape: avatarShape, avatar_size: avatarSize, avatar_offset_x: avatarOffsetX, avatar_offset_y: avatarOffsetY, name_offset_x: nameOffsetX, name_offset_y: nameOffsetY, badge_offset_x: badgeOffsetX, badge_offset_y: badgeOffsetY, desc_offset_x: descOffsetX, desc_offset_y: descOffsetY, song_offset_x: songOffsetX, song_offset_y: songOffsetY, discord_rpc_offset_x: rpcOffsetX, discord_rpc_offset_y: rpcOffsetY, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font: font, custom_font_scope: fontScope, entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, bg_effect: bgEffect, audio_volume: audioVolume, audio_autoplay: audioAutoplay, audio_loop: audioLoop, audio_shuffle: shuffleAudio },
+    ready,
+    { display_name: setDisplayName, desc: setDesc, desc_effect: setDescEffect, desc_effect_speed: setDescSpeed, desc_lines: setDescLines, discord_rpc_enabled: setDiscordRpcEnabled, hide_discord_decoration: setHideDeco, song_platform: setSongPlatform, song_id: (val: any) => { setSongLink(""); songTouched.current = false; setSongId(val); }, avatar_shape: setAvatarShape, avatar_size: setAvatarSize, avatar_offset_x: setAvatarOffsetX, avatar_offset_y: setAvatarOffsetY, name_offset_x: setNameOffsetX, name_offset_y: setNameOffsetY, badge_offset_x: setBadgeOffsetX, badge_offset_y: setBadgeOffsetY, desc_offset_x: setDescOffsetX, desc_offset_y: setDescOffsetY, song_offset_x: setSongOffsetX, song_offset_y: setSongOffsetY, discord_rpc_offset_x: setRpcOffsetX, discord_rpc_offset_y: setRpcOffsetY, display_effect: setDisplayEffect, sparkle_intensity: setSparkleIntensity, font: setFont, custom_font_scope: setFontScope, entry_text: setEntryText, entry_font: setEntryFont, entry_color: setEntryColor, entry_effect: setEntryEffect, bg_effect: setBgEffect, audio_volume: setAudioVolume, audio_autoplay: setAudioAutoplay, audio_loop: setAudioLoop, audio_shuffle: setShuffleAudio },
+    async (patch) => {
+      const data: Record<string, unknown> = { ...patch };
+      if ("display_name" in data) data.display_name = displayName.trim() || null;
+      if ("song_platform" in data || "song_id" in data) { data.song_platform = songPlatform || null; data.song_id = songId || null; }
+      if (["desc", "desc_effect", "desc_effect_speed", "desc_lines"].some((k) => k in data)) {
+        const typed = descEffect === "typewriter";
+        delete data.desc;
+        Object.assign(data, { description: typed ? null : desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: typed ? descLines.filter((l) => l.trim()) : null });
+      }
+      const { error } = await apiCall("update", { data });
+      if (error) return error;
+      if (user) onUpdateUser?.({ ...user, ...data } as User);
+    },
+  );
   const uploadAsset = async (type: string, file: File) => {
     if (!user) return;
     const premium = myBadges.includes("premium");
@@ -1709,7 +1501,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     if (type === "banner") setBanner(busted);
     if (type === "custom_font") {
       setCustomFontUrl(busted); setCustomFontName(file.name); setFont("Custom");
-      await apiCall("update", { data: { font: "Custom", custom_font_scope: fontScope } });
+      if (!(await apiCall("update", { data: { font: "Custom", custom_font_scope: fontScope } })).error) draft.commit({ font: "Custom", custom_font_scope: fontScope });
       showSaved("custom font uploaded and equipped!");
     }
     setSaving(null);
@@ -1764,34 +1556,12 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const isSaving = (name: string) => saving === assetType(name);
 
   return (
+    <>
     <div className="flex flex-col lg:flex-row lg:gap-8 min-h-[calc(100vh-100px)]">
       <div className="lg:w-1/2 flex-1">
-        <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">customize</h1>
+        <h1 className={TITLE}>Customize</h1>
 
-        <div className="relative rounded-2xl p-6 bg-gradient-to-r from-blue-500/40 via-blue-600/50 to-blue-500/40 border border-blue-500/60 backdrop-blur-xl overflow-hidden mb-8">
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent " />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent " />
-          <div className="relative flex items-center gap-4">
-            <div>
-              <h3 className="text-lg font-semibold text-white">Let's customize</h3>
-              <p className="text-sm text-blue-100 mt-1">Use the below features to customize your bio link</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="vfx-frame rounded-2xl mb-8 vfx-shake">
-          <div className="relative rounded-xl bg-black/90 backdrop-blur-xl px-6 py-5 overflow-hidden flex items-center gap-4">
-            <div className="vfx-beam" />
-            <div className="vfx-scan absolute inset-0 pointer-events-none" />
-            <svg className="shrink-0 relative vfx-flicker" xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-            <div className="relative vfx-flicker">
-              <h3 className="text-lg font-semibold text-white">Heads up!</h3>
-              <p className="text-sm text-white/75 mt-1">saving can take a few seconds — wait a moment after clicking save before checking your page</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="glass-card rounded-2xl p-8 bg-blue-500/[0.04] border-blue-500/10 space-y-8">
+        <div className="sl-surface rounded-[20px] p-8 space-y-8">
           <div>
           <p className="text-sm font-semibold text-white/80 mb-4">Assets Uploader</p>
           <div className="rounded-2xl bg-white/[0.02] border border-white/[0.06] p-5 space-y-4">
@@ -1883,9 +1653,6 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           />
           <div className="flex justify-between items-center mt-3">
             <p className="text-xs text-white/55">shown as the name on your biolink — leave empty to use your username</p>
-            <button onClick={saveDisplayName} disabled={savingDisplayName} className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-3 py-1 rounded-lg text-white transition-colors">
-              {savingDisplayName ? "saving..." : "save"}
-            </button>
           </div>
           <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/[0.04]">
             <div>
@@ -2048,13 +1815,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           )}
           <div className="flex justify-between items-center mt-2">
             <p className="text-xs text-white/55">displayed on your profile</p>
-            <button onClick={saveDesc} disabled={savingDesc} className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-3 py-1 rounded-lg text-white transition-colors">
-              {savingDesc ? "saving..." : "save"}
-            </button>
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-6">
+        <div className="sl-surface rounded-[20px] p-6">
           <h3 id="sub-banner-audio" className="text-sm font-semibold text-white/80 mb-4">Audio</h3>
           <p className="text-xs text-white/55 mb-3">Paste a YouTube or Spotify link to add a song to your biolink.</p>
           <input
@@ -2087,7 +1851,8 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               <button
                 onClick={async () => {
                   if (!user) return;
-                  await apiCall("update", { data: { song_platform: null, song_id: null } });
+                  if ((await apiCall("update", { data: { song_platform: null, song_id: null } })).error) return;
+                  draft.commit({ song_platform: "", song_id: "" });
                   setSongLink("");
                   setSongPlatform("");
                   setSongId("");
@@ -2100,21 +1865,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                 remove song
               </button>
             )}
-            <button
-              onClick={async () => {
-                if (!user) return;
-                if (!songPlatform || !songId) { setSongError("No song set"); return; }
-                await apiCall("update", { data: { song_platform: songPlatform, song_id: songId } });
-                showSaved("song saved!");
-              }}
-              className="text-xs bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
-            >
-              save song
-            </button>
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-6">
+        <div className="sl-surface rounded-[20px] p-6">
           <div className="flex items-center justify-between mb-1">
             <h3 className="text-sm font-semibold text-white/80">Click Sound</h3>
             {clickSound && (
@@ -2232,20 +1986,9 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                 <ol className="text-xs text-white/55 space-y-1 list-decimal list-inside">
                   <li>Join our <a href="https://discord.gg/npN6H47KEn" target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300">Discord server</a> (the sire bot can only see members who are in the server).</li>
                   <li>Run <span className="text-white/70 font-mono">/link</span> in the server to get the linked role.</li>
-                  <li>Turn on the toggle above and hit save. Your status, custom status and activity show on your page within ~15 seconds.</li>
+                  <li>Turn on the toggle above and save changes. Your status, custom status and activity show on your page within ~15 seconds.</li>
                 </ol>
                 <div className="flex justify-end">
-                  <button
-                    onClick={async () => {
-                      if (!user) return;
-                      const { error } = await apiCall("update", { data: { discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco } });
-                      if (error) console.error("saveDiscordRpc error:", error);
-                      else showSaved("discord rpc saved!");
-                    }}
-                    className="text-xs bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
-                  >
-                    save discord rpc
-                  </button>
                 </div>
               </>
             ) : (
@@ -2259,7 +2002,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     <div className="lg:w-[55%] flex-1 space-y-6">
       <Preview user={user} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
 
-      <div className="glass-card rounded-2xl p-5 space-y-4">
+      <div className="sl-surface rounded-[20px] p-5 space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs text-white/50 font-semibold ">Shape</span>
           <div className="flex gap-2">
@@ -2337,41 +2080,18 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                   discord_rpc_offset_y: 0,
                 },
               });
-              if (!error) showSaved("positions reset");
+              if (!error) {
+                draft.commit({ avatar_shape: avatarShape, avatar_size: avatarSize, avatar_offset_x: 0, avatar_offset_y: 0, name_offset_x: 0, name_offset_y: 0, badge_offset_x: 0, badge_offset_y: 0, desc_offset_x: 0, desc_offset_y: 0, song_offset_x: 0, song_offset_y: 0, discord_rpc_offset_x: 0, discord_rpc_offset_y: 0 });
+                showSaved("positions reset");
+              }
             }} className="text-xs bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] px-4 py-2 rounded-lg text-white/70 transition-colors cursor-pointer">
               reset
-            </button>
-            <button onClick={async () => {
-              if (!user) return;
-              setSavingAvatar(true);
-              const { error } = await apiCall("update", {
-                data: {
-                  avatar_shape: avatarShape,
-                  avatar_size: avatarSize,
-                  avatar_offset_x: avatarOffsetX,
-                  avatar_offset_y: avatarOffsetY,
-                  name_offset_x: nameOffsetX,
-                  name_offset_y: nameOffsetY,
-                  badge_offset_x: badgeOffsetX,
-                  badge_offset_y: badgeOffsetY,
-                  desc_offset_x: descOffsetX,
-                  desc_offset_y: descOffsetY,
-                  song_offset_x: songOffsetX,
-                  song_offset_y: songOffsetY,
-                  discord_rpc_offset_x: rpcOffsetX,
-                  discord_rpc_offset_y: rpcOffsetY,
-                },
-              });
-              if (!error) showSaved("saved!");
-              setSavingAvatar(false);
-            }} disabled={savingAvatar} className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-4 py-2 rounded-lg text-white font-semibold transition-colors cursor-pointer">
-              {savingAvatar ? "saving..." : "save"}
             </button>
           </div>
         </div>
       </div>
 
-        <div className="glass-card rounded-2xl p-6">
+        <div className="sl-surface rounded-[20px] p-6">
         <h3 id="sub-name-effects" className="text-sm font-semibold text-white/80 mb-4">Display Name Effects</h3>
         <div className="flex flex-wrap gap-2 mb-4">
           {[
@@ -2423,20 +2143,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           </div>
         ) : null}
         <div className="flex justify-end">
-          <button
-            onClick={async () => {
-              if (!user) return;
-              await apiCall("update", { data: { display_effect: displayEffect, sparkle_intensity: sparkleIntensity } });
-              showSaved("effect saved!");
-            }}
-            className="text-xs bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
-          >
-            save effect
-          </button>
         </div>
       </div>
 
-      <div className="glass-card rounded-2xl p-6">
+      <div className="sl-surface rounded-[20px] p-6">
         {customFontUrl ? (
           <style>{CustomFontFace(customFontUrl, customFontName)}</style>
         ) : null}
@@ -2535,20 +2245,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           </span>
         </div>
         <div className="flex justify-end">
-          <button
-            onClick={async () => {
-              if (!user) return;
-              await apiCall("update", { data: { font, custom_font_scope: fontScope } });
-              showSaved("font saved!");
-            }}
-            className="text-xs bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
-          >
-            save font
-          </button>
         </div>
       </div>
 
-      <div className="glass-card rounded-2xl p-6">
+      <div className="sl-surface rounded-[20px] p-6">
         <h3 id="sub-entry-overlay" className="text-sm font-semibold text-white/80 mb-4">Entry Overlay</h3>
         <p className="text-xs text-white/55 mb-3">Customize the "click anywhere to enter" overlay text.</p>
         <input
@@ -2625,29 +2325,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           </p>
         </div>
         <div className="flex justify-end">
-          <button
-            onClick={async () => {
-              if (!user) return;
-              setSavingEntry(true);
-              await apiCall("update", {
-                data: {
-                  entry_text: entryText,
-                  entry_font: entryFont,
-                  entry_color: entryColor,
-                  entry_effect: entryEffect,
-                },
-              });
-              setSavingEntry(false);
-              showSaved("entry settings saved!");
-            }}
-            className="text-xs bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
-          >
-            {savingEntry ? "saving..." : "save entry"}
-          </button>
         </div>
       </div>
 
-      <div className="glass-card rounded-2xl p-6">
+      <div className="sl-surface rounded-[20px] p-6">
         <h3 id="sub-background-effects" className="text-sm font-semibold text-white/80 mb-4">Background Effects</h3>
         <div className="flex flex-wrap gap-2 mb-4">
           {[
@@ -2711,20 +2392,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           <span className="text-sm text-white/55 italic relative z-[2]">preview</span>
         </div>
         <div className="flex justify-end">
-          <button
-            onClick={async () => {
-              if (!user) return;
-              await apiCall("update", { data: { bg_effect: bgEffect } });
-              showSaved("effect saved!");
-            }}
-            className="text-xs bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
-          >
-            save effect
-          </button>
         </div>
       </div>
 
-      <div className="glass-card rounded-2xl p-6">
+      <div className="sl-surface rounded-[20px] p-6">
         <h3 id="sub-other" className="text-sm font-semibold text-white/80 mb-4">Other Customization</h3>
         <div className="flex items-center justify-between">
           <div>
@@ -2994,22 +2665,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
             </div>
 
             <button
-              onClick={async () => {
-                if (!user) return;
-                await apiCall("update", {
-                  data: {
-                    audio_volume: audioVolume,
-                    audio_autoplay: audioAutoplay,
-                    audio_loop: audioLoop,
-                    audio_shuffle: shuffleAudio,
-                  },
-                });
-                showSaved("audio settings saved");
-                setIsAudioModalOpen(false);
-              }}
+              onClick={() => setIsAudioModalOpen(false)}
               className="w-full text-xs bg-blue-600 hover:bg-blue-500 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
             >
-              save settings
+              done
             </button>
           </motion.div>
         </div>
@@ -3119,6 +2778,8 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       )}
       </AnimatePresence>
     </div>
+    <SaveBar {...draft.bar} />
+    </>
   );
 }
 
@@ -3310,12 +2971,12 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
   const songStart = useRef({ x: 0, y: 0 });
   const rpcStart = useRef({ x: 0, y: 0 });
   return (
-      <div className="glass-card rounded-3xl p-3 backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] flex flex-col max-h-[calc(100vh-140px)]">
+      <div className="sl-surface rounded-[20px] p-3 flex flex-col max-h-[calc(100vh-140px)]">
       {customFontUrl ? (
         <style>{CustomFontFace(customFontUrl, customFontName)}</style>
       ) : null}
       <h3 className="text-sm font-semibold text-white/80 mb-4">Live Preview (depends on screen resolution)</h3>
-      <div className="glass-card rounded-3xl backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] flex-1 flex flex-col min-h-0 relative" style={{ backgroundColor: backgroundColor || "#080808", cursor: customCursor ? `url("${ToSameOriginUrl(customCursor)}"), auto` : undefined }}>
+      <div className="sl-surface rounded-[20px] flex-1 flex flex-col min-h-0 relative" style={{ backgroundColor: backgroundColor || "#080808", cursor: customCursor ? `url("${ToSameOriginUrl(customCursor)}"), auto` : undefined }}>
         {videoBg ? (
           <video src={videoBg} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
         ) : background ? (
@@ -3469,7 +3130,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
                   onDrag={(_, info) => onNameOffsetChange?.(Math.round(nameStart.current.x + info.offset.x), Math.round(nameStart.current.y + info.offset.y))}
                   style={{ x: nameMX, y: nameMY }}
                 >
-                  <h1
+                  <p
                     className={`inline-block text-2xl font-semibold tracking-tight mb-1 ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}
                     style={{ color: textColor || "#ffffff", fontFamily: ResolveFontFamily(font, !!customFontUrl) }}
                   >
@@ -3478,7 +3139,7 @@ function Preview({ user, desc, background, audio, profileAvatar, customCursor, d
                     ) : (
                       user?.display_name || user?.username || "Your Name"
                     )}
-                  </h1>
+                  </p>
                   {showUsername !== false && (
                     <p className="text-xs mb-3" style={{ color: textColor || "#ffffff", opacity: 0.4 }}>@{user?.username || "username"}</p>
                   )}
@@ -3724,7 +3385,7 @@ function UserBadges({ user, onTab }: { user: User | null; onTab?: (t: TabId) => 
     await apiCall("badge_pref", { badge, hidden: next.hidden, byName: next.byName });
   };
 
-  if (loading) return <div className="glass-card rounded-2xl p-6"><p className="text-sm text-white/55">loading...</p></div>;
+  if (loading) return <div className="sl-surface rounded-[20px] p-6"><p className="text-sm text-white/55">loading...</p></div>;
 
   const applyColor = async (Next: string) => {
     const Prev = badgeColor;
@@ -3775,7 +3436,7 @@ function UserBadges({ user, onTab }: { user: User | null; onTab?: (t: TabId) => 
   return (
     <div>
       <div className="flex items-start justify-between gap-4 mb-2">
-        <h2 id="sub-my-badges" className="text-xl font-semibold text-white">Available badges</h2>
+        <h1 id="sub-my-badges" className={TITLE}>Badges</h1>
         <button
           onClick={sync}
           className="flex shrink-0 items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-semibold text-blue-300 transition-colors hover:bg-blue-500/20 cursor-pointer"
@@ -3786,7 +3447,7 @@ function UserBadges({ user, onTab }: { user: User | null; onTab?: (t: TabId) => 
       </div>
       <p className="text-sm text-white/55 mb-6">Every badge you can earn on sire.lol. Some sync automatically, others you can claim below.</p>
 
-      <div className="glass-card rounded-2xl p-5 mb-6">
+      <div className="sl-surface rounded-[20px] p-5 mb-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-white/90">force badge color</p>
@@ -3961,9 +3622,9 @@ function AdminBadges() {
 
   return (
     <div>
-      <h1 id="sub-users" className="text-lg font-semibold text-white/55 mb-8 lowercase">admin — badge management</h1>
+      <h2 id="sub-users" className="font-display text-lg font-semibold text-white mb-4">Badge management</h2>
 
-      <div className="glass-card rounded-2xl p-6 space-y-6">
+      <div className="sl-surface rounded-[20px] p-6 space-y-6">
         <div className="flex items-center gap-3">
           <input
             type="text"
@@ -4185,8 +3846,8 @@ function AdminBanUser() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">admin — ban user</h1>
-      <div className="glass-card rounded-2xl p-6 space-y-6 max-w-md">
+      <h2 className="font-display text-lg font-semibold text-white mb-4">Ban user</h2>
+      <div className="sl-surface rounded-[20px] p-6 space-y-6 max-w-md">
         <div className="flex items-center gap-3">
           <input
             type="text"
@@ -4249,8 +3910,8 @@ function AdminStats() {
   const maxDay = Math.max(1, ...(stats?.signups30d || []).map((s) => s.count));
   return (
     <div className="mb-10">
-      <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">admin — site stats</h1>
-      <div className="glass-card rounded-2xl p-6 space-y-6">
+      <h2 className="font-display text-lg font-semibold text-white mb-4">Site stats</h2>
+      <div className="sl-surface rounded-[20px] p-6 space-y-6">
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {[
             { label: "users", value: String(stats?.users ?? "…") },
@@ -4267,12 +3928,20 @@ function AdminStats() {
         </div>
         <div>
           <p className="text-xs text-white/55 mb-3">signups last 30 days</p>
-          <div className="flex items-end gap-1 h-20">
+          <div className="relative flex items-end gap-1 h-20">
             {(stats?.signups30d || []).map((s) => (
-              <div key={s.day} title={`${s.day}: ${s.count}`} className="flex-1 rounded-sm bg-blue-500/50 min-h-[3px]" style={{ height: `${Math.max(4, (s.count / maxDay) * 100)}%` }} />
+              <div key={s.day} tabIndex={0} aria-label={`${s.day}: ${s.count} signups`} className="group flex h-full flex-1 items-end rounded-sm">
+                <span className="w-full rounded-sm bg-blue-500/60 min-h-[3px]" style={{ height: `${Math.max(4, (s.count / maxDay) * 100)}%` }} />
+                <span role="tooltip" className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black px-2 py-1 text-xs text-white opacity-0 group-hover:opacity-100 group-focus:opacity-100">{s.day}: {s.count}</span>
+              </div>
             ))}
             {(stats?.signups30d || []).length === 0 && <p className="text-xs text-white/55">no signups in the last 30 days</p>}
           </div>
+          {stats?.signups30d?.length ? (
+            <div className="mt-2 flex justify-between text-xs text-[var(--sl-text-2)] tabular-nums">
+              <span>{stats.signups30d[0].day}</span><span>highest: {maxDay}</span><span>{stats.signups30d[stats.signups30d.length - 1].day}</span>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -4282,6 +3951,8 @@ function AdminStats() {
 function AdminStorage() {
   const [rows, setRows] = useState<{ user_id: number; username: string | null; files: number; bytes: number }[]>([]);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(10);
   const [files, setFiles] = useState<{ id: string; kind: string; filename: string; content_type: string; size: number; bytes: number; created_at: string }[]>([]);
   const fmtBytes = (b: number) => b > 1048576 ? `${(b / 1048576).toFixed(2)} MB` : `${(b / 1024).toFixed(1)} KB`;
   const load = () => {
@@ -4310,12 +3981,14 @@ function AdminStorage() {
     setOpenUid(null);
     load();
   };
+  const matches = rows.filter((r) => (r.username || String(r.user_id)).toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="mb-10">
-      <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">admin — storage</h1>
-      <div className="glass-card rounded-2xl p-6 space-y-3">
+      <h2 className="font-display text-lg font-semibold text-white mb-4">Storage</h2>
+      <div className="sl-surface rounded-[20px] p-6 space-y-3">
         {rows.length === 0 && <p className="text-xs text-white/55">no stored files</p>}
-        {rows.map((r) => (
+        <input type="search" aria-label="Search by name" placeholder="Search by name" value={query} onChange={(e) => { setQuery(e.target.value); setShown(10); }} className="h-11 w-full rounded-xl border border-white/30 bg-white/5 px-3 text-base sm:text-sm text-white placeholder:text-white/55" />
+        {matches.slice(0, shown).map((r) => (
           <div key={r.user_id} className="rounded-xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
             <div className="flex items-center gap-3 p-3">
               <div className="min-w-0 flex-1">
@@ -4324,9 +3997,6 @@ function AdminStorage() {
               </div>
               <button onClick={() => openFiles(r.user_id)} className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white/[0.04] text-white/50 border border-white/[0.08] hover:text-white transition-colors cursor-pointer">
                 {openUid === r.user_id ? "close" : "files"}
-              </button>
-              <button onClick={() => wipe(r.user_id, r.username)} className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-red-500/10 text-red-300/80 border border-red-500/30 hover:bg-red-500/20 transition-colors cursor-pointer">
-                wipe
               </button>
             </div>
             {openUid === r.user_id && (
@@ -4338,10 +4008,14 @@ function AdminStorage() {
                   </div>
                 ))}
                 {files.length === 0 && <p className="text-xs text-white/55 py-1">no files</p>}
+                <div className="pt-3 pb-1">
+                  <button onClick={() => wipe(r.user_id, r.username)} className="min-h-11 cursor-pointer rounded-lg border border-red-500/30 px-4 text-[13px] text-red-300 hover:bg-red-500/10">Wipe all files of @{r.username || r.user_id}</button>
+                </div>
               </div>
             )}
           </div>
         ))}
+        {matches.length > shown ? <button onClick={() => setShown(shown + 10)} className="min-h-11 w-full cursor-pointer rounded-xl border border-white/15 text-sm text-white/85 hover:bg-white/5">Show more</button> : null}
       </div>
     </div>
   );
@@ -4354,8 +4028,8 @@ function AdminLog() {
   }, []);
   return (
     <div className="mb-10">
-      <h1 id="sub-admin-log" className="text-lg font-semibold text-white/55 mb-8 lowercase">admin — action log</h1>
-      <div className="glass-card rounded-2xl p-6 space-y-1 max-h-96 overflow-y-auto">
+      <h2 id="sub-admin-log" className="font-display text-lg font-semibold text-white mb-4">Action log</h2>
+      <div className="sl-surface rounded-[20px] p-6 space-y-1 max-h-96 overflow-y-auto">
         {log.length === 0 && <p className="text-xs text-white/55">no admin actions yet</p>}
         {log.map((e) => (
           <p key={e.id} className="text-xs text-white/50 py-1 border-b border-white/[0.03]">
@@ -4422,9 +4096,9 @@ function Links({ user }: { user: User | null }) {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-white/55 mb-2 lowercase">Link your social media platforms</h1>
+      <h1 className={TITLE}>Links</h1>
       <p className="text-sm text-white/55 mb-8">Pick your favorite social medias to add them to your profile</p>
-      <div className="glass-card rounded-2xl p-6">
+      <div className="sl-surface rounded-[20px] p-6">
         <div id="sub-platforms" className="flex flex-wrap justify-center gap-x-0.5 gap-y-3">
           {PLATFORMS.map((p) => {
             const connected = !!links[p.id];
@@ -4434,13 +4108,11 @@ function Links({ user }: { user: User | null }) {
                 onClick={() => connected ? removeLink(p.id) : openModal(p.id)}
                 className="relative flex flex-col items-center gap-2 p-2 rounded-xl hover:bg-white/[0.02] transition group cursor-pointer"
               >
-                <div className="h-11 w-11 rounded-xl bg-white/[0.06] flex items-center justify-center transition group-hover:bg-white/[0.1] ">
-                  <img src={p.logoUrl} alt={p.name} className="h-6 w-6" />
+                <div className="h-11 w-11 rounded-xl bg-white/80 flex items-center justify-center">
+                  <img src={p.logoUrl} alt="" className="h-6 w-6" />
                 </div>
-                <span className="text-xs text-white/55 font-medium">{p.name}</span>
-                {connected && (
-                  <div className="absolute top-1 right-1 h-2 w-2 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.6)]" />
-                )}
+                <span className="text-[13px] text-white/85 font-medium">{p.name}</span>
+                {connected ? <span className="text-xs text-emerald-400">Connected</span> : null}
               </button>
             );
           })}
@@ -4517,7 +4189,7 @@ function Links({ user }: { user: User | null }) {
               exit={{ scale: 0.9, opacity: 0 }}
               transition={{ type: "spring", duration: 0.3 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-card rounded-2xl p-6 w-full max-w-sm relative"
+              className="sl-surface rounded-[20px] p-6 w-full max-w-sm relative"
             >
               <button
                 onClick={() => { setModal(null); setUrlInput(""); }}
@@ -4803,7 +4475,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">templates</h1>
+      <h1 className={TITLE}>Templates</h1>
 
       <div className="relative rounded-2xl p-6 overflow-hidden mb-8 border border-blue-300/20 bg-gradient-to-br from-white via-blue-200 to-blue-500 shadow-[0_4px_24px_rgba(37,99,235,0.15)]">
         <div className="absolute -top-20 -right-20 w-52 h-52 rounded-full bg-blue-400/20 blur-3xl" />
@@ -4946,11 +4618,11 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
       )}
 
       {loading ? (
-        <div className="glass-card rounded-2xl p-12 flex items-center justify-center">
+        <div className="sl-surface rounded-[20px] p-12 flex items-center justify-center">
           <p className="text-sm text-white/55 italic">loading templates...</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="glass-card rounded-2xl p-12 flex items-center justify-center">
+        <div className="sl-surface rounded-[20px] p-12 flex items-center justify-center">
           <p className="text-sm text-white/55 italic">
             {tab === "mine" ? "you haven't shared a template yet" : tab === "favorites" ? "no favorite templates yet" : "no community templates yet"}
           </p>
@@ -4963,7 +4635,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
             const isFav = favorites.has(t.user_id);
             const trending = !isMine && s.recent_installs >= 3;
             return (
-              <div key={t.user_id} className={`glass-card rounded-2xl border overflow-hidden relative ${isMine ? "border-blue-500/30" : "border-white/10"}`}>
+              <div key={t.user_id} className={`sl-surface rounded-[20px] border overflow-hidden relative ${isMine ? "border-blue-500/30" : "border-white/10"}`}>
                 <div className="relative overflow-hidden border-b border-white/10" style={{ height: 160 }}>
                   <iframe
                     src={`/${t.username}?entry=skip&preview=1`}
@@ -5231,7 +4903,7 @@ function ProfileLayouts({ user, onUpdateUser }: { user: User | null; onUpdateUse
     <div>
       <div className="flex items-end justify-between mb-6">
         <div>
-          <h1 className="text-lg font-semibold text-white/80 lowercase">profile layouts</h1>
+          <h1 className={TITLE}>Profile layouts</h1>
           <p className="text-xs text-white/55 mt-1">pick a layout · hover to preview · saves instantly</p>
         </div>
         {JustSaved && (
@@ -5248,7 +4920,7 @@ function ProfileLayouts({ user, onUpdateUser }: { user: User | null; onUpdateUse
 
       <motion.div
         layout
-        className="glass-card rounded-2xl p-6 mb-6 border border-white/[0.08] relative overflow-hidden"
+        className="sl-surface rounded-[20px] p-6 mb-6 border border-white/[0.08] relative overflow-hidden"
       >
         <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at 50% 0%, rgba(59,130,246,0.12) 0%, transparent 70%)" }} />
         <div className="relative flex items-center justify-between mb-4">
@@ -5280,7 +4952,7 @@ function ProfileLayouts({ user, onUpdateUser }: { user: User | null; onUpdateUse
               whileHover={{ y: -4, scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
               transition={{ type: "spring", stiffness: 300, damping: 20 }}
-              className={`glass-card rounded-2xl p-4 text-left cursor-pointer relative overflow-hidden ${
+              className={`sl-surface rounded-[20px] p-4 text-left cursor-pointer relative overflow-hidden ${
                 isActive
                   ? "border-blue-500/60 bg-blue-500/[0.08] "
                   : "border-white/[0.08] hover:border-white/20"
@@ -5337,7 +5009,6 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
   const [panelOpacity, setPanelOpacity] = useState(user?.panel_opacity ?? 100);
   const [panelHidden, setPanelHidden] = useState(!!user?.panel_hidden);
   const [savingColors, setSavingColors] = useState(false);
-  const [savingPanel, setSavingPanel] = useState(false);
   const [Bg, setBg] = useState<string | null>(null);
   const [VideoBg, setVideoBg] = useState<string | null>(null);
   const [Avatar, setAvatar] = useState<string | null>(null);
@@ -5386,7 +5057,19 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
     setPulseType(user.panel_pulse_type || "pulse");
     setPanelOpacity(user.panel_opacity ?? 100);
     setPanelHidden(!!user.panel_hidden);
+    setReady(true);
   }, [user?.id]);
+  const [ready, setReady] = useState(false);
+  const draft = useDraft(
+    { accent_color: accentColor, text_color: textColor, background_color: backgroundColor, icon_color: iconColor, bg_effect_color: bgEffectColor, primary_color: primaryColor, secondary_color: secondaryColor, panel_glow_mode: glowMode, panel_glow_color: glowColor, panel_glow_color_2: glowColor2, panel_glow_spread: glowSpread, panel_pulse_enabled: pulseOn, panel_pulse_color: pulseColor, panel_pulse_speed: pulseSpeed, panel_pulse_type: pulseType, panel_opacity: panelOpacity, panel_hidden: panelHidden },
+    ready,
+    { accent_color: setAccentColor, text_color: setTextColor, background_color: setBackgroundColor, icon_color: setIconColor, bg_effect_color: setBgEffectColor, primary_color: setPrimaryColor, secondary_color: setSecondaryColor, panel_glow_mode: setGlowMode, panel_glow_color: setGlowColor, panel_glow_color_2: setGlowColor2, panel_glow_spread: setGlowSpread, panel_pulse_enabled: setPulseOn, panel_pulse_color: setPulseColor, panel_pulse_speed: setPulseSpeed, panel_pulse_type: setPulseType, panel_opacity: setPanelOpacity, panel_hidden: setPanelHidden },
+    async (patch) => {
+      const { error } = await apiCall("update", { data: patch });
+      if (error) return error;
+      if (user) onUpdateUser?.({ ...user, ...patch } as User);
+    },
+  );
   // dragging in this preview saves by itself, shortly after the pointer stops
   const [moved, setMoved] = useState<Record<string, number>>({});
   const move = (key: string) => (x: number, y: number) => setMoved((m) => ({ ...m, [`${key}_offset_x`]: x, [`${key}_offset_y`]: y }));
@@ -5400,34 +5083,6 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
   }, [moved]);
   // leaving the panel inside the 600ms still saves
   useEffect(() => saveMoved, []);
-  const SaveColors = async () => {
-    if (!user) return;
-    setSavingColors(true);
-    const Data = {
-      accent_color: accentColor,
-      text_color: textColor,
-      background_color: backgroundColor,
-      icon_color: iconColor,
-      bg_effect_color: bgEffectColor,
-      primary_color: primaryColor,
-      secondary_color: secondaryColor,
-      panel_glow_mode: glowMode,
-      panel_glow_color: glowColor,
-      panel_glow_color_2: glowColor2,
-      panel_glow_spread: glowSpread,
-      panel_pulse_enabled: pulseOn,
-      panel_pulse_color: pulseColor,
-      panel_pulse_speed: pulseSpeed,
-  panel_pulse_type: pulseType,
-    };
-    const { error } = await apiCall("update", { data: Data });
-    if (error) alert(error);
-    else {
-      if (onUpdateUser) onUpdateUser({ ...user, ...Data } as User);
-      setToast("colors saved!");
-    }
-    setSavingColors(false);
-  };
   const ResetToGlassy = async () => {
     setAccentColor("rgba(255, 255, 255, 0.05)");
     setTextColor("#ffffff");
@@ -5464,23 +5119,18 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
       panel_pulse_type: "pulse",
     };
     const { error } = await apiCall("update", { data: Data });
+    if (!error) draft.commit(Data);
     if (!error && onUpdateUser) onUpdateUser({ ...user, ...Data } as User);
     setSavingColors(false);
   };
-  const SavePanel = async () => {
-    if (!user) return;
-    setSavingPanel(true);
-    const { error } = await apiCall("update", { data: { panel_opacity: panelOpacity, panel_hidden: panelHidden } });
-    if (!error) setToast("panel saved!");
-    setSavingPanel(false);
-  };
   return (
+    <>
     <div className="flex flex-col lg:flex-row lg:gap-8 min-h-[calc(100vh-100px)]">
       <div className="lg:w-[45%] flex-1">
-        <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">panel design</h1>
+        <h1 className={TITLE}>Panel design</h1>
         <div>
           <h3 id="sub-panel-opacity" className="text-sm font-semibold text-white/80 mb-4">Panel Opacity</h3>
-          <div className="glass-card rounded-2xl p-5 space-y-4">
+          <div className="sl-surface rounded-[20px] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs text-white/50 font-semibold ">Panel Opacity</span>
               <div className="flex items-center gap-3">
@@ -5496,9 +5146,6 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
               </label>
             </div>
             <div className="flex justify-end">
-              <button onClick={SavePanel} disabled={savingPanel} className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-4 py-2 rounded-lg text-white font-semibold transition-colors cursor-pointer">
-                {savingPanel ? "saving..." : "save panel"}
-              </button>
             </div>
           </div>
         </div>
@@ -5616,9 +5263,6 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
             <button onClick={ResetToGlassy} disabled={savingColors} className="text-xs bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] disabled:opacity-40 px-4 py-2 rounded-lg text-white transition-colors cursor-pointer">
               reset to glassy
             </button>
-            <button onClick={SaveColors} disabled={savingColors} className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-4 py-2 rounded-lg text-white transition-colors cursor-pointer">
-              {savingColors ? "saving..." : "save colors"}
-            </button>
           </div>
         </div>
       </div>
@@ -5629,6 +5273,8 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[300] bg-black/85 border border-white/10 text-white/90 text-xs px-4 py-2 rounded-lg shadow-lg">{Toast}</div>
     ) : null}
     </div>
+    <SaveBar {...draft.bar} />
+    </>
   );
 }
 
@@ -5648,32 +5294,22 @@ function Visibility({ user }: { user: User | null }) {
       url: String(arr[i]?.url || ""),
     }));
   });
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  const save = async () => {
-    if (!user) return;
-    setSaving(true);
-    const { error } = await apiCall("update", {
-      data: {
-        seo_title: seoTitle || null,
-        seo_description: seoDescription || null,
-        seo_image: seoImage || null,
-        seo_favicon: seoFavicon || null,
-        embed_buttons: embedBtns.filter((b) => b.label.trim() || b.url.trim()),
-      },
-    });
-    setSaving(false);
-    if (error) return;
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
+  const draft = useDraft(
+    { seo_title: seoTitle, seo_description: seoDescription, seo_image: seoImage, seo_favicon: seoFavicon, embed_buttons: embedBtns },
+    !!user,
+    { seo_title: setSeoTitle, seo_description: setSeoDescription, seo_image: setSeoImage, seo_favicon: setSeoFavicon, embed_buttons: setEmbedBtns },
+    async (patch) => {
+      const data: Record<string, unknown> = {};
+      for (const [k, val] of Object.entries(patch)) data[k] = k === "embed_buttons" ? embedBtns.filter((x) => x.label.trim() || x.url.trim()) : val || null;
+      return (await apiCall("update", { data })).error;
+    },
+  );
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">visibility</h1>
+      <h1 className={TITLE}>Visibility</h1>
 
-      <div className="glass-card rounded-2xl p-8 bg-blue-500/[0.04] border-blue-500/10 space-y-6">
+      <div className="sl-surface rounded-[20px] p-8 space-y-6">
         <div>
           <p id="sub-seo" className="text-sm font-semibold text-white/80 mb-1">SEO Title</p>
           <p className="text-xs text-white/55 mb-3">Shown as the blue clickable link title when your profile is shared on Discord, Twitter, etc.</p>
@@ -5799,15 +5435,9 @@ function Visibility({ user }: { user: User | null }) {
         </div>
 
         <div className="flex justify-end pt-2">
-          <button
-            onClick={save}
-            disabled={saving}
-            className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 px-4 py-2 rounded-lg text-white font-semibold transition cursor-pointer"
-          >
-            {saving ? "saving..." : saved ? "saved!" : "save"}
-          </button>
         </div>
       </div>
+      <SaveBar {...draft.bar} />
     </div>
   );
 }
@@ -5815,8 +5445,8 @@ function Visibility({ user }: { user: User | null }) {
 function Placeholder({ title }: { title: string }) {
   return (
     <div>
-      <h1 className="text-lg font-semibold text-white/55 mb-8 lowercase">{title}</h1>
-      <div className="glass-card rounded-2xl p-12 flex items-center justify-center">
+      <h1 className={TITLE}>{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
+      <div className="sl-surface rounded-[20px] p-12 flex items-center justify-center">
         <p className="text-sm text-white/55 italic">nothing here yet</p>
       </div>
     </div>
@@ -5848,16 +5478,15 @@ function Premium({ user }: { user: User | null }) {
 
   return (
     <div className="relative">
-      <div className="absolute inset-0 pointer-events-none -z-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(37,99,235,0.12),transparent_70%)]" />
       <div className="relative z-10">
         <div className="flex items-center gap-3 mb-8">
-          <h1 className="text-lg font-semibold lowercase">premium</h1>
+          <h1 className={TITLE}>Premium</h1>
           <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-300 bg-blue-600/15 border border-blue-500/30 rounded-full px-2.5 py-1 ">
             <Crown size={10} /> premium
           </span>
         </div>
 
-        <div className="relative rounded-2xl p-10 border border-blue-500/30 bg-gradient-to-br from-blue-600/15 via-blue-500/5 to-white/5 flex flex-col items-center justify-center gap-3 text-center ">
+        <div className="relative sl-surface rounded-[20px] p-6 sm:p-10 flex flex-col items-center justify-center gap-3 text-center ">
           <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(ellipse_60%_40%_at_50%_0%,rgba(255,255,255,0.1),transparent_70%)] pointer-events-none" />
           {!loaded ? null : premium ? (
             <>
@@ -6066,12 +5695,11 @@ function HostManager({
   if (premiumChecked && !premium) {
     return (
       <div className="relative">
-        <div className="absolute inset-0 pointer-events-none -z-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(37,99,235,0.12),transparent_70%)]" />
         <div className="relative z-10 flex flex-col items-center justify-center text-center py-20 gap-4">
           <div className="h-14 w-14 rounded-2xl bg-blue-600/20 border border-blue-400/40 flex items-center justify-center ">
             <Crown size={24} className="text-blue-300" />
           </div>
-          <h1 className="text-lg font-semibold lowercase">{title} is premium</h1>
+          <h1 className={TITLE}>{title.charAt(0).toUpperCase() + title.slice(1)} is premium</h1>
           <p className="text-sm text-white/50 max-w-sm">{lockedDesc}</p>
         </div>
       </div>
@@ -6080,14 +5708,13 @@ function HostManager({
 
   return (
     <div className="relative">
-      <div className="absolute inset-0 pointer-events-none -z-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(37,99,235,0.12),transparent_70%)]" />
       <div className="relative z-10">
         <div className="flex items-center gap-3 mb-8">
-          <h1 className="text-lg font-semibold lowercase">{title}</h1>
+          <h1 className={TITLE}>{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
         </div>
 
         <div
-          className="relative rounded-2xl p-10 border border-blue-500/30 bg-gradient-to-br from-blue-600/15 via-blue-500/5 to-white/5 flex flex-col items-center justify-center gap-3 text-center cursor-pointer transition hover:border-blue-400/60 "
+          className="relative sl-surface rounded-[20px] p-6 sm:p-10 flex flex-col items-center justify-center gap-3 text-center cursor-pointer transition hover:border-blue-400/60 "
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -6129,7 +5756,7 @@ function HostManager({
         <div className="mt-8">
           <p id={kind === "media" ? "sub-uploaded-media" : "sub-uploaded-files"} className="text-sm font-semibold text-white/80 mb-4">your files ({items.length})</p>
           {items.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 flex items-center justify-center border-blue-500/10">
+            <div className="sl-surface rounded-[20px] p-8 flex items-center justify-center">
               <p className="text-sm text-white/55 italic">{emptyText}</p>
             </div>
           ) : (
@@ -6215,10 +5842,9 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
   const [premium, setPremium] = useState(false);
   const [widgets, setWidgets] = useState<WidgetsConfig>(emptyWidgets);
   const [pinHint, setPinHint] = useState("");  const [tagInput, setTagInput] = useState("");
-  const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [savedMsg, setSavedMsg] = useState("");
   const hydrated = useRef(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -6231,17 +5857,14 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
     if (!user || hydrated.current) return;
     hydrated.current = true;
     setWidgets(normalizeWidgets(user.widgets));
+    setReady(true);
   }, [user]);
 
-  const save = async () => {
-    setSaving(true);
-    const d = await apiCall("update", { data: { widgets } });
-    setSaving(false);
-    if (d.error) { alert(d.error); return; }
+  const draft = useDraft({ widgets }, ready, { widgets: setWidgets }, async (patch) => {
+    const d = await apiCall("update", { data: patch });
+    if (d.error) return d.error;
     if (d.user) onUpdateUser?.(d.user);
-    setSavedMsg("widgets saved — can take a few seconds for changes to take place");
-    setTimeout(() => setSavedMsg(""), 3500);
-  };
+  });
 
   const setPages = (n: number) =>
     setWidgets((prev) => {
@@ -6340,10 +5963,9 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
 
   return (
     <div className="relative">
-      <div className="absolute inset-0 pointer-events-none -z-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(37,99,235,0.12),transparent_70%)]" />
       <div className="relative z-10">
         <div className="flex items-center gap-3 mb-8">
-          <h1 className="text-lg font-semibold lowercase">widgets</h1>
+          <h1 className={TITLE}>Widgets</h1>
           {premium ? (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-300 bg-blue-600/15 border border-blue-500/30 rounded-full px-2.5 py-1 ">
               <Crown size={10} /> premium
@@ -6355,18 +5977,8 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
           )}
         </div>
 
-        <div className="flex items-center gap-3 mb-6">
-          <button
-            onClick={save}
-            disabled={saving}
-            className="text-sm rounded-xl bg-white/[0.06] border border-white/10 px-4 py-2.5 text-white/80 font-semibold disabled:opacity-40 cursor-pointer"
-          >
-            {saving ? "saving..." : "save widgets"}
-          </button>
-          {savedMsg && <span className="text-xs text-blue-300 font-semibold">{savedMsg}</span>}
-        </div>
 
-        <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
+        <div className="sl-surface rounded-[20px] p-6 mb-6">
           <p id="sub-pages" className="text-xs text-white/55 mb-3">number of pages on your biolink{premium ? "" : " · premium unlocks pages 3–4"}</p>
           <div className="flex gap-2">
             {[1, 2, 3, 4].map((n) => {
@@ -6392,7 +6004,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
         </div>
 
         {widgets.pages >= 2 && widgets.about && (
-          <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
+          <div className="sl-surface rounded-[20px] p-6 mb-6">
             <p id="sub-about" className="text-xs font-semibold text-blue-300/80 mb-4">page 2 · about me</p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-4">
@@ -6625,7 +6237,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
         )}
 
         {widgets.pages >= 3 && widgets.song && (
-          <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
+          <div className="sl-surface rounded-[20px] p-6 mb-6">
             <p id="sub-song" className="text-xs font-semibold text-blue-300/80 mb-4">page 3 · song + live lyrics</p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-4">
@@ -6651,7 +6263,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
         )}
 
         {widgets.pages >= 4 && widgets.projects && (
-          <div className="glass-card rounded-2xl p-6 mb-6 border-blue-500/10">
+          <div className="sl-surface rounded-[20px] p-6 mb-6">
             <div className="flex items-center justify-between mb-4">
               <p id="sub-projects" className="text-xs font-semibold text-blue-300/80">
                 page 4 · my projects ({widgets.projects.projects.length}/{MAX_PROJECTS})
@@ -6689,7 +6301,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                         <p className="text-xs text-amber-300/80 mt-1">discord attachment links expire after about a day. upload the picture instead.</p>
                       )}
                       <label className={`mt-2 inline-block text-xs font-semibold text-blue-300 hover:text-blue-200 focus-within:underline transition-colors ${uploading === null ? "cursor-pointer" : "opacity-40"}`}>
-                        {uploading === i ? "uploading..." : "upload image (max 5mb), then save widgets"}
+                        {uploading === i ? "uploading..." : "upload image (max 5mb), then save changes"}
                         <input
                           type="file"
                           accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp"
@@ -6750,6 +6362,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
           </div>
         )}
       </div>
+      <SaveBar {...draft.bar} />
     </div>
   );
 }
@@ -6771,9 +6384,9 @@ function DataSettings({ user }: { user: User | null }) {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold text-white/55 mb-6 lowercase">data management</h1>
+      <h1 className={TITLE}>Data</h1>
 
-      <div className="glass-card rounded-2xl p-6">
+      <div className="sl-surface rounded-[20px] p-6">
         <h3 className="text-sm font-semibold text-red-400/80 mb-1">delete account</h3>
         <p className="text-xs text-white/55 mb-4">This permanently deletes your account and all associated data. This cannot be undone.</p>
         {deleting ? (
