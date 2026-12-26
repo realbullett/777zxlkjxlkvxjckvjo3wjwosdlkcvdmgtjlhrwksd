@@ -13,7 +13,7 @@ const dropItem: Variants = {
 
 const dropInView = { once: false, amount: 0.1 } as const;
 
-export default function ProjectsPage({ config, instant = false, onLink }: { config: ProjectsPageConfig; instant?: boolean; onLink?: (url: string, e: MouseEvent) => void }) {
+export default function ProjectsPage({ config, instant = false, pop = false, onLink }: { config: ProjectsPageConfig; instant?: boolean; pop?: boolean; onLink?: (url: string, e: MouseEvent) => void }) {
   const projects = (config.projects || []).filter((p) => p.banner || p.name || p.description || projectLink(p.url));
   const [dead, setDead] = useState<string[]>([]);
   const scrollAnim = instant ? {} : { whileInView: "show" as const, viewport: dropInView };
@@ -40,25 +40,26 @@ export default function ProjectsPage({ config, instant = false, onLink }: { conf
           initial={instant ? "show" : "hidden"}
           animate={instant ? "show" : undefined}
           {...(instant ? {} : { whileInView: "show" as const, viewport: { once: false, amount: 0.05 } as const })}
-          className="allow-scroll hide-scrollbar grid w-full max-h-[calc(100vh-10rem)] grid-cols-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-2"
+          className={`allow-scroll hide-scrollbar grid w-full max-h-[calc(100vh-10rem)] gap-4 overflow-y-auto ${pop ? "grid-cols-2 gap-3 p-2 pr-7 sm:pr-2" : "grid-cols-1 pr-1 sm:grid-cols-2"}`}
         >
           {projects.map((pr, i) => (
             <motion.div
               key={i}
               variants={dropItem}
-              className="relative min-h-56 w-full overflow-hidden rounded-[28px] border border-white/15 bg-[#0d1322]"
+              {...(pop ? { whileHover: { scale: 1.045, transition: { duration: 0.25 } }, whileTap: { scale: 0.97 } } : {})}
+              className={`relative w-full overflow-hidden rounded-[28px] border border-white/15 bg-[#0d1322] ${pop ? "min-h-44 sm:min-h-56" : "min-h-56"}`}
             >
               {pr.banner && !dead.includes(pr.banner) ? (
                 <img src={pr.banner} alt={pr.name || `project ${i + 1}`} className="absolute inset-0 h-full w-full object-cover" onError={() => setDead((d) => [...d, pr.banner])} />
               ) : (
                 null
               )}
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-5 pt-16 text-left">
-                <p className="font-display text-2xl font-semibold text-white">
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-16 text-left sm:p-5 sm:pt-16">
+                <p className={`break-words font-display font-semibold text-white ${pop ? "text-lg sm:text-2xl" : "text-2xl"}`}>
                   {pr.name || `Project ${i + 1}`}
                 </p>
                 {pr.description && (
-                  <p className="mt-1 text-sm leading-relaxed text-white/80">{pr.description}</p>
+                  <p className={`mt-1 text-sm leading-relaxed text-white/80 ${pop ? "line-clamp-2 break-words" : ""}`}>{pr.description}</p>
                 )}
               </div>
               {projectLink(pr.url) ? (

@@ -20,7 +20,7 @@ import { CursorEffect } from "../components/CursorEffect";
 import AboutPage from "../components/AboutPage";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
-import OwnerPage from "../components/OwnerPage";
+import ScrollBackdrop from "../components/ScrollBackdrop";
 import SireBackdrop from "../components/SireBackdrop";
 import { buttonClass } from "../components/ui";
 import { normalizeWidgets } from "../lib/widgets";
@@ -372,7 +372,7 @@ export default function Biolink() {
   }, [user]);
 
   useEffect(() => {
-    if (!user || !entered || user.id === OWNER_ID) return;
+    if (!user || !entered) return;
     const pages = normalizeWidgets(user.widgets).pages;
     if (pages <= 1) return;
     // tall pages scroll normally until their edge, then page
@@ -456,7 +456,7 @@ export default function Biolink() {
   useEffect(() => {
     if (!user) return;
     const root = document.documentElement;
-    const on = user.id !== OWNER_ID && normalizeWidgets(user.widgets).pages > 1;
+    const on = normalizeWidgets(user.widgets).pages > 1;
     root.classList.toggle("snap-container", on);
     return () => root.classList.remove("snap-container");
   }, [user]);
@@ -560,16 +560,16 @@ export default function Biolink() {
   }, [cursor]);
 
   useEffect(() => {
-    if (!cursorDataUrl || user?.id === OWNER_ID) return;
+    if (!cursorDataUrl) return;
     const style = document.createElement("style");
     style.id = "custom-cursor-style";
     style.textContent = `* { cursor: url("${cursorDataUrl}"), auto !important; }`;
     document.head.appendChild(style);
     return () => { const s = document.getElementById("custom-cursor-style"); if (s) s.remove(); };
-  }, [cursorDataUrl, user?.id]);
+  }, [cursorDataUrl]);
 
   useEffect(() => {
-    if (!user || user.id === OWNER_ID || user.bg_effect !== "rain" || !entered) return;
+    if (!user || user.bg_effect !== "rain" || !entered) return;
     let timeout: ReturnType<typeof setTimeout>;
     const thunder = () => {
       const ctx = new AudioContext();
@@ -594,7 +594,7 @@ export default function Biolink() {
   }, [user, entered]);
 
   useEffect(() => {
-    if (!user?.username || user.id === OWNER_ID) return;
+    if (!user?.username) return;
     const text = "@" + user.username;
     let i = 0;
     let dir = 1;
@@ -643,11 +643,11 @@ export default function Biolink() {
 
   useEffect(() => {
     const Sound = user?.click_sound;
-    if (!Sound || user?.id === OWNER_ID) return;
+    if (!Sound) return;
     const OnClick = () => PlayClickSound(Sound);
     window.addEventListener("click", OnClick);
     return () => window.removeEventListener("click", OnClick);
-  }, [user?.click_sound, user?.id]);
+  }, [user?.click_sound]);
 
   // Posts with the view token. A stale one (new network, long-open tab) is refetched and
   // tried once more; a token is only accepted a few seconds after it is issued.
@@ -736,14 +736,6 @@ export default function Biolink() {
       }, 3000);
     }
   };
-
-  // The owner page has no entry screen, so its one view per visit starts on load.
-  const viewStarted = useRef(0);
-  useEffect(() => {
-    if (user?.id !== OWNER_ID || Preview || viewStarted.current === user.id) return;
-    viewStarted.current = user.id;
-    startViewTimer();
-  }, [user?.id]);
 
   const handleEnter = async () => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -875,29 +867,13 @@ export default function Biolink() {
     />
   );
 
-  if (user.id === OWNER_ID) {
-    return (
-      <OwnerPage
-        user={user}
-        avatar={pa || user.avatar_url}
-        background={bg}
-        video={videoBg}
-        links={links}
-        onLink={clickLink}
-        onProjectLink={(Url, E) => {
-          if (IsAdultLink(Url)) { E.preventDefault(); SetLinkWarn({ Url, Adult: true }); }
-        }}
-      >
-        {seo}
-        {warnDialog}
-      </OwnerPage>
-    );
-  }
-
   const isPremium = badges.includes("premium");
   const widgetCfg = normalizeWidgets(user.widgets);
   const pageCount = isPremium ? widgetCfg.pages : Math.min(widgetCfg.pages, 2);
   const hasSongPage = pageCount >= 3 && !!widgetCfg.song;
+  // the site owner's page gets a background that moves with scrolling and popping project boxes
+  const isOwnerPage = user.id === OWNER_ID;
+  const scrollBg = isOwnerPage && !Preview && !!(bg || videoBg);
   const displayEffect =
     isPremium || !PREMIUM_DISPLAY_EFFECTS.has(user.display_effect || "")
       ? user.display_effect
@@ -934,8 +910,9 @@ export default function Biolink() {
         <style>{CustomFontFace(customFontUrl, (customFontAsset as any)?.filename)}</style>
       ) : null}
       {seo}
-      <div className="relative min-h-screen overflow-hidden" style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
+      <div className={`relative min-h-screen overflow-hidden ${scrollBg ? "isolate" : ""}`} style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
       {/* one screen tall and pinned: stretched over every page, the picture zoomed in */}
+      {scrollBg ? <ScrollBackdrop image={bg} video={videoBg} /> : (
       <div className={`pointer-events-none overflow-hidden ${Preview ? "absolute inset-0" : "fixed inset-x-0 top-0 h-[100lvh]"}`}>
         {videoBg ? (
           <video
@@ -956,6 +933,7 @@ export default function Biolink() {
           <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 0%, var(--bg-effect-color, #ffffff) 0%, transparent 70%)" }} />
         )}
       </div>
+      )}
       {bgEffect === "rain" && <RainEffect />}
       {bgEffect === "snow" && <SnowEffect />}
       {bgEffect === "aurora" && <AuroraEffect />}
@@ -1430,7 +1408,7 @@ export default function Biolink() {
               transition={{ duration: 0.5, delay: 0.3 }}
               className="relative z-0 flex min-h-screen overflow-y-auto px-8 pt-20 pb-28 snap-page allow-scroll"
             >
-              <ProjectsPage config={widgetCfg.projects} onLink={(Url, E) => { E.preventDefault(); SetLinkWarn({ Url, Adult: IsAdultLink(Url) }); }} />
+              <ProjectsPage config={widgetCfg.projects} pop={isOwnerPage} onLink={(Url, E) => { E.preventDefault(); SetLinkWarn({ Url, Adult: IsAdultLink(Url) }); }} />
             </motion.div>
           ) : null}
           {pageCount > 1 ? (

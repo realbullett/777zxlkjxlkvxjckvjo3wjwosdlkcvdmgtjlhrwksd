@@ -16,6 +16,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
       return;
     }
     let target = 0, at = 0, raf = 0, touch = 0, lastInput = 0, y = window.scrollY;
+    let px = 0, py = 0;
     let decoder: any = null, count = 0, shown = -1, busy = false, gone = false;
 
     const draw = async (i: number) => {
@@ -54,7 +55,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
 
     const tick = () => {
       at += (target - at) * 0.14;
-      if (stage.current) stage.current.style.transform = `translateY(${Math.sin(at / 900) * 2}%) scale(${1.08 + Math.sin(at / 700) * 0.04})`;
+      if (stage.current) stage.current.style.transform = `translate(${px}%, ${py + Math.sin(at / 900) * 2}%) scale(${1.08 + Math.sin(at / 700) * 0.04})`;
       const v = clip.current;
       if (v?.duration && !v.seeking) v.currentTime = (at / 240) % v.duration;
       if (decoder && !busy) {
@@ -72,6 +73,13 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
     const drag = (e: TouchEvent) => { lastInput = e.timeStamp; move(touch - e.touches[0].clientY); touch = e.touches[0].clientY; };
     // scrollbar and keyboard scrolling have no wheel or finger to read
     const scroll = (e: Event) => { if (e.timeStamp - lastInput > 200) move(window.scrollY - y); y = window.scrollY; };
+    // the picture leans away from the mouse or finger
+    const lean = (e: PointerEvent) => {
+      px = (0.5 - e.clientX / window.innerWidth) * 2.4;
+      py = (0.5 - e.clientY / window.innerHeight) * 2.4;
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener("pointermove", lean, { passive: true });
     window.addEventListener("wheel", wheel, { passive: true });
     window.addEventListener("touchstart", start, { passive: true });
     window.addEventListener("touchmove", drag, { passive: true });
@@ -80,6 +88,7 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
       gone = true;
       cancelAnimationFrame(raf);
       decoder?.close();
+      window.removeEventListener("pointermove", lean);
       window.removeEventListener("wheel", wheel);
       window.removeEventListener("touchstart", start);
       window.removeEventListener("touchmove", drag);
@@ -102,7 +111,6 @@ export default function ScrollBackdrop({ image, video }: { image?: string | null
           </>
         )}
       </div>
-      <div className="absolute inset-0 bg-[#05070c]/60" />
     </div>
   );
 }
