@@ -933,24 +933,27 @@ export default function Biolink() {
       ) : null}
       {seo}
       <div className="relative min-h-screen overflow-hidden" style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
-      {videoBg ? (
-        <video
-          key={videoBg}
-          ref={videoRef}
-          src={videoBg}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="auto"
-          className="absolute inset-0 h-full w-full object-cover"
-          onLoadedMetadata={() => videoRef.current?.play().catch(() => {})}
-        />
-      ) : bg ? (
-        <img src={bg} className="absolute inset-0 h-full w-full object-cover" />
-      ) : (
-        <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 0%, var(--bg-effect-color, #ffffff) 0%, transparent 70%)" }} />
-      )}
+      {/* one screen tall and pinned: stretched over every page, the picture zoomed in */}
+      <div className={`pointer-events-none overflow-hidden ${Preview ? "absolute inset-0" : "fixed inset-x-0 top-0 h-[100lvh]"}`}>
+        {videoBg ? (
+          <video
+            key={videoBg}
+            ref={videoRef}
+            src={videoBg}
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            className="absolute inset-0 h-full w-full object-cover"
+            onLoadedMetadata={() => videoRef.current?.play().catch(() => {})}
+          />
+        ) : bg ? (
+          <img src={bg} className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 0%, var(--bg-effect-color, #ffffff) 0%, transparent 70%)" }} />
+        )}
+      </div>
       {bgEffect === "rain" && <RainEffect />}
       {bgEffect === "snow" && <SnowEffect />}
       {bgEffect === "aurora" && <AuroraEffect />}
