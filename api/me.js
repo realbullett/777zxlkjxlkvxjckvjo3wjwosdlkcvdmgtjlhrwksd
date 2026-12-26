@@ -74,7 +74,6 @@ const USER_TABLES = ["badges", "badge_prefs", "links", "link_clicks", "page_view
 
 // Everything that points at a user, run before the users row goes (presence is found through it).
 async function PurgeRows(Uid) {
-  await RevokeUser(Db(), Uid);
   const Run = (Sql) => Db().execute({ sql: Sql, args: [Uid] }).catch(() => {});
   await Run("DELETE FROM discord_presence WHERE discord_id = (SELECT discord_id FROM users WHERE id = ?)");
   await Run("DELETE FROM template_installs WHERE template_user_id = ?");
@@ -1238,6 +1237,7 @@ export default async function handler(req, res) {
       try {
         await PurgeRows(uid);
         await Db().execute({ sql: "DELETE FROM users WHERE id = ?", args: [uid] });
+        await RevokeUser(Db(), uid);
       } catch (e) {
         console.error("me delete_account error:", e);
         res.status(500).json({ error: "Failed to delete account" });
@@ -1256,6 +1256,7 @@ export default async function handler(req, res) {
       await PurgeRows(targetUid);
       try {
         await Db().execute({ sql: "DELETE FROM users WHERE id = ?", args: [targetUid] });
+        await RevokeUser(Db(), targetUid);
       } catch (e) {
         console.error("me admin_delete_user error:", e);
         res.status(500).json({ error: "Failed to delete user" });
