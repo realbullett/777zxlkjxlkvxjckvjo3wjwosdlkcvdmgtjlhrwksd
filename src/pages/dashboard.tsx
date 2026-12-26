@@ -265,7 +265,7 @@ export default function Dashboard() {
   const [searchParams] = useSearchParams();
   const [user, setUser] = useState<User | null>(null);
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [activeTab, setActiveTab] = useState<TabId>(() => (tabs.find((t) => t.id === searchParams.get("tab"))?.id as TabId) || "overview");
   const [apiError, setApiError] = useState("");
   useEffect(() => {
     const onError = (e: Event) => setApiError(String((e as CustomEvent).detail));
