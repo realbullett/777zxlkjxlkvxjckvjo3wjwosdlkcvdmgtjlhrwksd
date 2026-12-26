@@ -954,6 +954,12 @@ export default async function handler(req, res) {
               description: String(p.description || "").slice(0, 200),
               url: ProjectLink(p.url),
             }];
+        // The dashboard sends projects: null while they are hidden (under 4 pages); keep what is stored.
+        let storedProjects = null;
+        if (!w.projects) {
+          const row = await One("SELECT widgets FROM users WHERE id = ?", [uid]);
+          try { storedProjects = JSON.parse(row?.widgets)?.projects || null; } catch {}
+        }
         data.widgets = {
           pages,
           about: {
@@ -973,7 +979,7 @@ export default async function handler(req, res) {
             side: cleanSide,
           },
           song: { url: String(s.url || "").slice(0, 500) },
-          projects: { projects: projectList },
+          projects: storedProjects || { projects: projectList },
         };
       }
       if (data.desc_lines !== undefined && data.desc_lines !== null && typeof data.desc_lines !== "string" && typeof data.desc_lines !== "number") {
