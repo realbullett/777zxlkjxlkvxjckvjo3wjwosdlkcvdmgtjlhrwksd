@@ -8,7 +8,7 @@ function accentColor(alpha: number) {
   return `rgba(96, 165, 250, ${alpha})`;
 }
 
-function RainStreak({ i }: { i: number }) {
+function RainStreak({ i }: { i: number; key?: number }) {
   const style = useMemo(() => ({
     left: `${Math.random() * 100}%`,
     top: `${Math.random() * -100}%`,
@@ -17,11 +17,11 @@ function RainStreak({ i }: { i: number }) {
     opacity: 0.2 + Math.random() * 0.4,
     animationDuration: `${0.3 + Math.random() * 0.3}s`,
     animationDelay: `${Math.random() * 0.5}s`,
-  } as React.CSSProperties), [i]);
+  }), [i]);
   return <div className="rain-streak" style={style} />;
 }
 
-function SnowFlake({ i }: { i: number }) {
+function SnowFlake({ i }: { i: number; key?: number }) {
   const size = 3 + Math.random() * 5;
   const style = useMemo(() => ({
     left: `${Math.random() * 100}%`,
@@ -31,7 +31,7 @@ function SnowFlake({ i }: { i: number }) {
     opacity: 0.3 + Math.random() * 0.5,
     animationDuration: `${4 + Math.random() * 6}s`,
     animationDelay: `${Math.random() * 8}s`,
-  } as React.CSSProperties), [i]);
+  }), [i]);
   return <div className="snow-flake" style={style} />;
 }
 

@@ -28,7 +28,7 @@ const compact = (n: number) => {
 
 const REDUCED = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function CountUp({ value, format, delay = 0, duration = 1100 }: { value: number; format: (n: number) => string; delay?: number; duration?: number }) {
+function CountUp({ value, format, delay = 0, duration = 1100 }: { value: number; format: (n: number) => string; delay?: number; duration?: number; key?: string }) {
   const [text, setText] = useState(() => (REDUCED ? format(value) : format(0)));
   useEffect(() => {
     if (REDUCED) { setText(format(value)); return; }

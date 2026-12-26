@@ -8,7 +8,7 @@ declare global {
     YT?: any;
     onYouTubeIframeAPIReady?: () => void;
     SpotifyIframeApi?: any;
-    onSpotifyIframeApiReady?: () => void;
+    onSpotifyIframeApiReady?: (Api: any) => void;
   }
 }
 

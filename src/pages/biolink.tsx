@@ -570,7 +570,7 @@ export default function Biolink() {
 
   useEffect(() => {
     if (!user || user.id === OWNER_ID || user.bg_effect !== "rain" || !entered) return;
-    let timeout: number;
+    let timeout: ReturnType<typeof setTimeout>;
     const thunder = () => {
       const ctx = new AudioContext();
       const noise = ctx.createBufferSource();
@@ -598,7 +598,7 @@ export default function Biolink() {
     const text = "@" + user.username;
     let i = 0;
     let dir = 1;
-    let timer: number;
+    let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       document.title = text.slice(0, i) + "|";
       i += dir;
