@@ -61,7 +61,7 @@ const TEMPLATE_FIELDS = new Set([
   "tags",
 ]);
 
-const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "banner", "custom_font", "click_sound", "project_banner", "seo_image", "seo_favicon"]);
+const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "banner", "custom_font", "click_sound", "project_banner", "project_video", "seo_image", "seo_favicon"]);
 const BADGES = new Set(["og", "premium", "verified", "booster", "staff", "bug", "corrupt", "owner", "halloween", "gold", "silver", "bronze", "mostliked"]);
 const HALLOWEEN_END_MS = Date.parse("2026-11-02T00:00:00Z");
 const OG_MAX = 100;
@@ -87,11 +87,12 @@ const UPLOAD_CHUNK_CHARS = 2000000;
 const AssetCap = (t, premium) => {
   if (t === "click_sound" || t === "project_banner") return 5 * 1024 * 1024;
   if (t === "seo_image" || t === "seo_favicon") return 4 * 1024 * 1024;
+  if (t === "project_video") return 10 * 1024 * 1024;
   if (t === "video_background" || String(t || "").startsWith("audio")) return premium ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
   return 10 * 1024 * 1024;
 };
 const CapLabel = (t, premium) => `${Math.round(AssetCap(t, premium) / (1024 * 1024))}MB`;
-const CapHint = (t, premium) => (t === "video_background"
+const CapHint = (t, premium) => (t === "video_background" || t === "project_video"
   ? `Video too large (max ${CapLabel(t, premium)}). Please compress your video to reduce the file size and try again.`
   : t === "click_sound"
     ? `Click sound too large (max ${CapLabel(t, premium)}). Please use a shorter clip and try again.`
@@ -388,6 +389,7 @@ async function assetChunk(req, res) {
   if (!ASSET_TYPES.has(chunkType)) { res.status(400).json({ error: "Invalid asset slot" }); return; }
   {
     const premium = await isPremiumUser(uid);
+    if (chunkType === "project_video" && !premium) { res.status(403).json({ error: "Project videos are a premium feature." }); return; }
     const maxChunks = Math.ceil((AssetCap(chunkType, premium) * 4) / 3 / UPLOAD_CHUNK_CHARS) + 1;
     if (total > maxChunks) { res.status(413).json({ error: CapHint(chunkType, premium) }); return; }
   }
@@ -422,8 +424,11 @@ async function assetUpload(req, res) {
   if (!contentType) { res.status(400).json({ error: "Unsupported file type. Images, videos, audio and fonts only." }); return; }
   const isBanner = assetType === "project_banner";
   if (isBanner && !contentType.startsWith("image/")) { res.status(400).json({ error: "Project banners have to be an image." }); return; }
+  const isVideo = assetType === "project_video";
+  if (isVideo && !/^video\/(mp4|webm)$/.test(contentType)) { res.status(400).json({ error: "Use an MP4 or WebM video." }); return; }
   if (assetType.startsWith("seo_") && !/^image\/(png|jpeg|gif|webp)$/.test(contentType)) { res.status(400).json({ error: "Use a PNG, JPG, GIF or WebP image." }); return; }
   const premium = await isPremiumUser(uid);
+  if (isVideo && !premium) { res.status(403).json({ error: "Project videos are a premium feature." }); return; }
   const Cap = AssetCap(assetType, premium);
 
   let Buf = null;
@@ -477,8 +482,8 @@ async function assetUpload(req, res) {
     if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium) }); return; }
   }
 
-  // Banners get a fresh id per upload: one per project, and never stale in the immutable cache.
-  const slot = isBanner ? `${assetType}-${hostShortcode()}` : assetType;
+  // Project banners and videos get a fresh id per upload: one per project, and never stale in the immutable cache.
+  const slot = isBanner || isVideo ? `${assetType}-${hostShortcode()}` : assetType;
   const id = `u${uid}-${slot}`;
   const path = `asset/${uid}/${slot}.${ext}`;
   try {
@@ -492,17 +497,17 @@ async function assetUpload(req, res) {
     return;
   }
 
-  if (isBanner) {
-    // Drop banners that neither the saved page nor the open editor still points to.
+  if (isBanner || isVideo) {
+    // Drop project files that neither the saved page nor the open editor still points to.
     const keep = JSON.stringify([].concat(req.body.keep || []).slice(0, 4));
     await Db().execute({
       sql: "DELETE FROM hosted_files WHERE user_id = ? AND id LIKE ? AND id != ? AND instr(? || COALESCE((SELECT widgets FROM users WHERE id = ?), ''), id) = 0",
-      args: [uid, `u${uid}-project_banner-%`, id, keep, uid],
+      args: [uid, `u${uid}-${assetType}-%`, id, keep, uid],
     }).catch((e) => console.error("banner prune error:", e));
     // keep is client input, so also cap the count: 4 saved + 4 in the editor + this one.
     await Db().execute({
       sql: "DELETE FROM hosted_files WHERE user_id = ? AND id LIKE ? AND id NOT IN (SELECT id FROM hosted_files WHERE user_id = ? AND id LIKE ? ORDER BY rowid DESC LIMIT 9)",
-      args: [uid, `u${uid}-project_banner-%`, uid, `u${uid}-project_banner-%`],
+      args: [uid, `u${uid}-${assetType}-%`, uid, `u${uid}-${assetType}-%`],
     }).catch((e) => console.error("banner cap error:", e));
   }
 
@@ -552,6 +557,19 @@ function SetFileSafety(res, row) {
   res.setHeader("Content-Disposition", `${Inline ? "inline" : "attachment"}; filename="${Name}"`);
 }
 
+// Sends part of a file when asked: iPhones will not play a video without this.
+function SendBytes(req, res, buffer) {
+  res.setHeader("Accept-Ranges", "bytes");
+  const M = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers?.range || ""));
+  if (!M || (!M[1] && !M[2])) { res.setHeader("Content-Length", buffer.byteLength); res.send(buffer); return; }
+  const Size = buffer.byteLength;
+  const Start = M[1] ? Number(M[1]) : Math.max(0, Size - Number(M[2]));
+  const End = M[1] && M[2] ? Math.min(Number(M[2]), Size - 1) : Size - 1;
+  if (Start > End || Start >= Size) { res.status(416).setHeader("Content-Range", `bytes */${Size}`); res.end(); return; }
+  res.status(206).setHeader("Content-Range", `bytes ${Start}-${End}/${Size}`).setHeader("Content-Length", End - Start + 1);
+  res.send(buffer.subarray(Start, End + 1));
+}
+
 async function hostServe(req, res) {
   const code = String(req.params?.code || req.query?.code || "").trim().split("?")[0].split("/")[0];
   const viaPath = String(req.path || "").startsWith("/f/");
@@ -567,11 +585,10 @@ async function hostServe(req, res) {
 
   res.status(200)
     .setHeader("Content-Type", row.content_type || "application/octet-stream")
-    .setHeader("Content-Length", buffer.byteLength)
     .setHeader("Cache-Control", "public, max-age=31536000, immutable")
     .setHeader("Access-Control-Allow-Origin", "*");
   SetFileSafety(res, row);
-  res.send(buffer);
+  SendBytes(req, res, buffer);
 
   try {
     await Db().execute({ sql: "UPDATE hosted_files SET views = ? WHERE id = ?", args: [Number(row.views || 0) + 1, code] });
@@ -954,6 +971,7 @@ export default async function handler(req, res) {
               .slice(0, 4)
               .map((x) => ({
                 banner: String(x.banner || "").slice(0, 500),
+                video: canFullWidgets ? String(x.video || "").slice(0, 500) : "",
                 name: String(x.name || "").slice(0, 80),
                 description: String(x.description || "").slice(0, 200),
                 url: ProjectLink(x.url),

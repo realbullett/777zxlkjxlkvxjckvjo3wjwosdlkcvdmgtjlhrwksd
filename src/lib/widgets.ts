@@ -79,6 +79,7 @@ export type SongPageConfig = {
 
 export type ProjectItem = {
   banner: string;
+  video: string;
   name: string;
   description: string;
   url: string;
@@ -91,7 +92,7 @@ export type ProjectsPageConfig = {
 export const MAX_PROJECTS = 4;
 export const OWNER_ID = 2; // has the /obc page; by id, never by name: names can change
 
-export const emptyProject = (): ProjectItem => ({ banner: "", name: "", description: "", url: "" });
+export const emptyProject = (): ProjectItem => ({ banner: "", video: "", name: "", description: "", url: "" });
 
 // Only web addresses are ever turned into links; the server applies the same rule on save.
 // A bare domain like example.com/page gets https:// (api/me.js does the same).
@@ -144,6 +145,7 @@ export function normalizeProjects(p: Record<string, unknown> | null): ProjectsPa
       .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
       .map((x) => ({
         banner: String(x.banner || ""),
+        video: String(x.video || ""),
         name: String(x.name || ""),
         description: String(x.description || ""),
         url: String(x.url || ""),
@@ -152,7 +154,7 @@ export function normalizeProjects(p: Record<string, unknown> | null): ProjectsPa
   }
   if (p) {
     return {
-      projects: [{ banner: String(p.banner || ""), name: String(p.name || ""), description: String(p.description || ""), url: String(p.url || "") }],
+      projects: [{ banner: String(p.banner || ""), video: String(p.video || ""), name: String(p.name || ""), description: String(p.description || ""), url: String(p.url || "") }],
     };
   }
   return null;

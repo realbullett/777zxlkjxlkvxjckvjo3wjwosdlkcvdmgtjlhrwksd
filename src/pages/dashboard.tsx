@@ -6025,6 +6025,18 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
     setUploading(null);
   };
 
+  const uploadVideo = async (idx: number, file: File) => {
+    if (file.size > 10 * 1024 * 1024) { alert("Video too large (max 10MB). Please compress your video to reduce the file size and try again."); return; }
+    setUploading(idx);
+    try {
+      const url = await sendAsset("project_video", file, { keep: widgets.projects?.projects.map((p) => p.video) });
+      patchProject(idx, { video: url });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "upload failed");
+    }
+    setUploading(null);
+  };
+
   const findLocation = async () => {
     setLocating(true);
     try {
@@ -6399,6 +6411,34 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                           }}
                         />
                       </label>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/55 mb-1">project video {!premium && <span className="text-blue-300">(premium)</span>}</p>
+                      <div className="flex flex-wrap items-center gap-4">
+                        {premium ? (
+                          <label className={`inline-block text-xs font-semibold text-blue-300 hover:text-blue-200 focus-within:underline transition-colors ${uploading === null ? "cursor-pointer" : "opacity-40"}`}>
+                            {uploading === i ? "uploading..." : `${pr.video ? "replace video" : "upload video"} (mp4 or webm, max 10mb), then save changes`}
+                            <input
+                              type="file"
+                              accept="video/mp4,video/webm"
+                              disabled={uploading !== null}
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = "";
+                                if (file) uploadVideo(i, file);
+                              }}
+                            />
+                          </label>
+                        ) : (
+                          <span className="text-xs text-white/55">get premium to add a video.</span>
+                        )}
+                        {pr.video && (
+                          <button onClick={() => patchProject(i, { video: "" })} disabled={uploading !== null} className="text-xs text-red-400/70 hover:text-red-300 transition-colors">
+                            remove video
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div>
                       <label className="text-xs text-white/55 block mb-1">project name</label>
