@@ -14,6 +14,7 @@ const Biolink = lazy(() => import('./pages/biolink.tsx'));
 const LeaderboardPage = lazy(() => import('./pages/leaderboard.tsx'));
 const PrivacyPage = lazy(() => import('./pages/privacy.tsx'));
 const TermsPage = lazy(() => import('./pages/terms.tsx'));
+const Portfolio = lazy(() => import('./pages/portfolio.tsx'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/obc/portfolio" element={<Portfolio />} />
             <Route path="/:username" element={<Biolink />} />
           </Routes>
         </Suspense>
