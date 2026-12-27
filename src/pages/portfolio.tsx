@@ -148,7 +148,7 @@ function Hero({ still }: { still: boolean }) {
         <motion.div className="pf-name" style={{ scale: nameScale, x: nameX, opacity: nameFade }} aria-hidden="true">
           <div className="pf-name-in">
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <motion.img key={i} src={`${A}n${i}.webp`} alt="" width={1800} height={544} initial={{ opacity: 0, y: "45%", rotateX: -35 }} animate={{ opacity: 1, y: "0%", rotateX: 0 }} transition={{ duration: 1, delay: 0.2 + i * 0.075, ease: EASE }} style={{ transformPerspective: 900 }} />
+              <motion.img key={i} src={`${A}n${i}.webp`} alt="" width={1800} height={688} initial={{ opacity: 0, y: "45%", rotateX: -35 }} animate={{ opacity: 1, y: "0%", rotateX: 0 }} transition={{ duration: 1, delay: 0.2 + i * 0.075, ease: EASE }} style={{ transformPerspective: 900 }} />
             ))}
             <span className="pf-shine" />
           </div>
