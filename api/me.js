@@ -590,6 +590,8 @@ async function hostServe(req, res) {
   SetFileSafety(res, row);
   SendBytes(req, res, buffer);
 
+  // a player asks for one file in many pieces: count the first piece only
+  if (req.headers?.range && !/^bytes=0-/.test(req.headers.range)) return;
   try {
     await Db().execute({ sql: "UPDATE hosted_files SET views = ? WHERE id = ?", args: [Number(row.views || 0) + 1, code] });
   } catch {}
