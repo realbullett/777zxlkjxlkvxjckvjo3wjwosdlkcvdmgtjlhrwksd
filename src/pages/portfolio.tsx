@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, animate, type MotionValue } from "motion/react";
+import { motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, animate, MotionConfig, type MotionValue } from "motion/react";
 import SEO from "../components/SEO";
 import "./portfolio.css";
 
@@ -50,8 +50,8 @@ function Stars() {
   useEffect(() => {
     const c = ref.current!;
     const draw = () => {
-      const w = (c.width = window.innerWidth);
-      const h = (c.height = window.innerHeight);
+      const w = (c.width = c.clientWidth);
+      const h = (c.height = c.clientHeight);
       const g = c.getContext("2d")!;
       let seed = 7;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -192,6 +192,7 @@ export default function Portfolio() {
   }, [still]);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="pf">
       {/* noindex until the owner of the page says it is ready to be found */}
       <SEO title="Afthab — portfolio" description="Games, websites, events and content by Afthab (obc)." path="/obc/portfolio" noindex />
@@ -291,5 +292,6 @@ export default function Portfolio() {
         </footer>
       </main>
     </div>
+    </MotionConfig>
   );
 }
