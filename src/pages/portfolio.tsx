@@ -9,9 +9,9 @@ const A = "/portfolio/";
 // where each chrome object floats in the hero (% of the hero box) and which chapter it opens
 const ORBIT = [
   { img: "pad", to: "games", label: "Games", x: 3, y: 4, wx: 3, wy: 53, sub: "3 Roblox games", size: 1.05, delay: 0 },
-  { img: "web", to: "websites", label: "Websites", x: 76, y: 4, wx: 97, wy: 53, sub: "sire.lol, tabib.cc", size: 0.92, delay: 1.1 },
+  { img: "web", to: "websites", label: "Websites", x: 76, y: 4, wx: 97, wy: 53, sub: "Four live sites", size: 0.92, delay: 1.1 },
   { img: "mic", to: "tedx", label: "TEDx", x: 83, y: 53, wx: 97, wy: 67, sub: "Lead organizer", size: 1, delay: 0.5 },
-  { img: "crown", to: "leadership", label: "Leadership", x: 2, y: 55, wx: 3, wy: 67, sub: "Head Prefect", size: 0.95, delay: 1.6 },
+  { img: "crown", to: "leadership", label: "Leadership", x: 2, y: 55, wx: 3, wy: 67, sub: "Head and Best Prefect", size: 0.95, delay: 1.6 },
   { img: "play", to: "content", label: "Content", x: 80, y: 73, wx: 97, wy: 81, sub: "63.1K likes", size: 0.82, delay: 2.1 },
   { img: "s", to: "business", label: "Obc.hq", x: 4, y: 74, wx: 3, wy: 81, sub: "Websites made to order", size: 0.86, delay: 0.8 },
 ];
@@ -43,6 +43,8 @@ const GAMES = [
 const SITES = [
   { name: "sire.lol", role: "Developer", href: "https://www.sire.lol", img: "sire", text: "A link-in-bio platform: your page, your files and your links behind one address." },
   { name: "Tabib", role: "tabib.cc", href: "https://tabib.cc", img: "tabib", text: "A health assistant that takes symptoms in Arabic or English, checks medications and prepares a report for your doctor." },
+  { name: "Roman", role: "Website", href: "https://roman-nu-dusky.vercel.app", img: "roman", text: "The website for Roman, an AI coding agent that runs as a native Windows app." },
+  { name: "TEDxMES Youth 2026", role: "Event site", href: "https://tedxmesindianschoolyouth.com", img: "tedx-web", text: "The site for The Voices You Borrow: the theme, the speakers, the team and the partners." },
 ];
 
 // function transforms stay in JS: the array form of opacity is handed to a native scroll timeline, which snaps back past its range
@@ -162,7 +164,7 @@ function Hero({ still }: { still: boolean }) {
           ))}
         </nav>
         <motion.div className="pf-title" style={{ y: titleY, opacity: titleFade }}>
-          <h1>Afthab</h1>
+          <h1>Afthab Basheer Abdulla</h1>
           <p>
             {"I make games, websites and events.".split(" ").map((w, i) => (
               <span key={i} className="pf-word">
@@ -282,6 +284,28 @@ const Out = ({ href, children, solid = false }: { href: string; children: ReactN
   </a>
 );
 
+function Shot({ img, w, h, alt, cap }: { img: string; w: number; h: number; alt: string; cap: string }) {
+  return (
+    <Rise className="pf-photo">
+      <figure>
+        <img src={`${A}${img}.webp`} alt={alt} width={w} height={h} loading="lazy" />
+        <figcaption>{cap}</figcaption>
+      </figure>
+    </Rise>
+  );
+}
+
+function Clip({ name, w, h, label }: { name: string; w: number; h: number; label: string }) {
+  return (
+    <Rise className="pf-photo">
+      <figure>
+        <video src={`${A}${name}.mp4`} poster={`${A}${name}.jpg`} width={w} height={h} controls playsInline preload="none" aria-label={label} />
+        <figcaption>{label}</figcaption>
+      </figure>
+    </Rise>
+  );
+}
+
 export default function Portfolio() {
   const still = !!useReducedMotion();
   const { scrollYProgress } = useScroll();
@@ -316,11 +340,11 @@ export default function Portfolio() {
     <MotionConfig reducedMotion="user">
     <div className="pf" id="top">
       {/* noindex until the owner of the page says it is ready to be found */}
-      <SEO title="Afthab — portfolio" description="Games, websites, events and content by Afthab (obc)." path="/obc/portfolio" noindex />
+      <SEO title="Afthab Basheer Abdulla — portfolio" description="Games, websites, events, leadership and content by Afthab Basheer Abdulla (obc)." path="/obc/portfolio" noindex />
       <Stars />
       {ready && <motion.nav className="pf-nav" aria-label="Main" initial={{ y: -70, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.8, delay: 1.4, ease: EASE }}>
         <a className="pf-logo" href="#top">obc</a>
-        {["Games", "Websites", "Leadership", "Content"].map((n) => {
+        {["Games", "Websites", "TEDx", "Leadership", "Content"].map((n) => {
           const on = active === n.toLowerCase();
           return (
             <a key={n} className={on ? "pf-nav-link pf-nav-on" : "pf-nav-link"} href={`#${n.toLowerCase()}`} aria-current={on ? "location" : undefined}>
@@ -352,26 +376,49 @@ export default function Portfolio() {
               </Rise>
             ))}
           </div>
-          <Rise className="pf-card pf-next">
-            <span className="pf-tag">Next up</span>
-            <h3>Roman</h3>
-            <p>A website I am working on now.</p>
-          </Rise>
         </Chapter>
 
         <Chapter id="tedx" icon="mic" title="TEDx" lead="Putting ideas on a stage." still={still}>
           <Rise className="pf-card pf-feature">
-            <h3>Lead organizer</h3>
-            <p>I led the organizing of a TEDx event.</p>
-            <Out href="https://www.instagram.com/p/Df5cmW-irSE/">See the post</Out>
+            <h3>Lead organizer, 2026</h3>
+            <p>TEDxMES Indian School Youth, "The Voices You Borrow". Seven voices, 20 November 2026, Doha. I also built the event's website.</p>
+            <div className="pf-actions">
+              <Out solid href="https://tedxmesindianschoolyouth.com">Event site</Out>
+              <Out href="https://www.instagram.com/p/Df5cmW-irSE/">See the post</Out>
+            </div>
           </Rise>
+          <Rise className="pf-card pf-feature pf-gap">
+            <h3>Curation sub-committee, 2025</h3>
+            <p>Grade 11, on the team that curated TEDxYouth@MESIndianSchool.</p>
+          </Rise>
+          <div className="pf-gallery">
+            <Shot img="tedx-award" w={1118} h={838} alt="Afthab holding the TEDx award on stage with school leadership" cap="Receiving the lead organizer award" />
+            <Shot img="tedx-poster" w={800} h={1000} alt="Lead organizer announcement poster for Afthab Basheer" cap="Lead organizer announcement" />
+            <Shot img="tedx-stage" w={900} h={900} alt="Afthab and a co-host speaking on the TEDx stage" cap="Hosting on the TEDx stage" />
+            <Shot img="tedx-certs" w={900} h={945} alt="TEDx trophy and certificate of distinction" cap="Certificate of distinction" />
+          </div>
         </Chapter>
 
-        <Chapter id="leadership" icon="crown" title="Leadership" lead="M.E.S Indian School." still={still}>
+        <Chapter id="leadership" icon="crown" title="Leadership" lead="M.E.S Indian School, Doha, Qatar." still={still}>
           <Rise className="pf-card pf-feature">
             <h3>Head Prefect</h3>
-            <p>Grades 11 and 12.</p>
+            <p>Grades 11 and 12. Awarded Best Prefect for 2026-2027.</p>
+            <Out href="https://thepeninsulaqatar.com/article/17/08/2026/mes-indian-school-marks-indian-independence-day">In The Peninsula Qatar</Out>
           </Rise>
+          <div className="pf-gallery pf-one">
+            <Shot img="best-prefect" w={900} h={756} alt="Best Prefect plaque and trophy presented to Afthab Basheer Abdulla" cap="Best Prefect, 2026-2027" />
+          </div>
+          <Rise className="pf-sub">
+            <h3>On stage</h3>
+            <p>Anchoring, welcome addresses and votes of thanks, including the school's annual day.</p>
+          </Rise>
+          <div className="pf-videos">
+            <Clip name="welcome" w={540} h={970} label="Welcome address, annual day 2026" />
+            <div>
+              <Clip name="annual-day" w={960} h={430} label="Anchoring the annual day" />
+              <Shot img="anchoring" w={675} h={877} alt="Afthab anchoring with a co-host" cap="Anchoring a school event" />
+            </div>
+          </div>
         </Chapter>
 
         <Chapter id="content" icon="play" title="Content" lead="I make videos and motion graphics." still={still}>
