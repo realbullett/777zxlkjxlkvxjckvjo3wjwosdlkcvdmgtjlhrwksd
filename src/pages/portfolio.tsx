@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, useState } from "react";
 import { motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, animate, MotionConfig, type MotionValue } from "motion/react";
 import SEO from "../components/SEO";
 import "./portfolio.css";
@@ -8,12 +8,12 @@ const A = "/portfolio/";
 
 // where each chrome object floats in the hero (% of the hero box) and which chapter it opens
 const ORBIT = [
-  { img: "pad", to: "games", label: "Games", x: 3, y: 4, wx: 3, wy: 12, size: 1.05, delay: 0 },
-  { img: "web", to: "websites", label: "Websites", x: 76, y: 4, wx: 87, wy: 12, size: 0.92, delay: 1.1 },
-  { img: "mic", to: "tedx", label: "TEDx", x: 83, y: 53, wx: 89, wy: 42, size: 1, delay: 0.5 },
-  { img: "crown", to: "leadership", label: "Leadership", x: 2, y: 55, wx: 1, wy: 42, size: 0.95, delay: 1.6 },
-  { img: "play", to: "content", label: "Content", x: 80, y: 73, wx: 86, wy: 71, size: 0.82, delay: 2.1 },
-  { img: "s", to: "business", label: "Obc.hq", x: 4, y: 74, wx: 4, wy: 72, size: 0.86, delay: 0.8 },
+  { img: "pad", to: "games", label: "Games", x: 3, y: 4, wx: 3, wy: 53, sub: "3 Roblox games", size: 1.05, delay: 0 },
+  { img: "web", to: "websites", label: "Websites", x: 76, y: 4, wx: 97, wy: 53, sub: "sire.lol, tabib.cc", size: 0.92, delay: 1.1 },
+  { img: "mic", to: "tedx", label: "TEDx", x: 83, y: 53, wx: 97, wy: 67, sub: "Lead organizer", size: 1, delay: 0.5 },
+  { img: "crown", to: "leadership", label: "Leadership", x: 2, y: 55, wx: 3, wy: 67, sub: "Head Prefect", size: 0.95, delay: 1.6 },
+  { img: "play", to: "content", label: "Content", x: 80, y: 73, wx: 97, wy: 81, sub: "63.1K likes", size: 0.82, delay: 2.1 },
+  { img: "s", to: "business", label: "Obc.hq", x: 4, y: 74, wx: 3, wy: 81, sub: "Websites made to order", size: 0.86, delay: 0.8 },
 ];
 
 const GAMES = [
@@ -85,24 +85,39 @@ function Orbit({ o, p, mx, my, still }: { key?: string; o: (typeof ORBIT)[number
   return (
     <motion.a
       href={`#${o.to}`}
-      className="pf-orbit"
+      className={o.wx > 50 ? "pf-orbit pf-orbit-right" : "pf-orbit"}
       style={{ x, y, rotate, "--s": o.size, "--x": `${o.x}%`, "--y": `${o.y}%`, "--wx": `${o.wx}%`, "--wy": `${o.wy}%` } as never}
-      initial={{ opacity: 0, scale: 0.4 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: 0.25 + o.delay * 0.18, type: "spring", stiffness: 140, damping: 16 }}
     >
-      <span className="pf-bob" style={{ animationDelay: `-${o.delay * 2}s` }}>
-        <img src={`${A}${o.img}.webp`} alt="" width={640} height={640} />
-        <span className="pf-orbit-label">{o.label}</span>
-      </span>
+      {/* flies out from behind the portrait */}
+      <motion.span
+        className="pf-fly"
+        initial={{ opacity: 0, scale: 0.5, x: (50 - o.x) * 3, y: (50 - o.y) * 2 }}
+        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+        transition={{ delay: 1.05 + o.delay * 0.09, type: "spring", stiffness: 90, damping: 15 }}
+      >
+        <span className="pf-bob" style={{ animationDelay: `-${o.delay * 2}s` }}>
+          <span className="pf-chip">
+            <img src={`${A}${o.img}.webp`} alt="" width={640} height={640} />
+            <span>
+              <b>{o.label}</b>
+              <small>{o.sub}</small>
+            </span>
+          </span>
+        </span>
+      </motion.span>
     </motion.a>
   );
 }
 
+const EASE = [0.16, 1, 0.3, 1] as const;
+const SMOOTH = { stiffness: 140, damping: 30, mass: 0.4 };
+const STEP = { off: { opacity: 0, y: 22 }, on: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE } } };
+
 function Hero({ still }: { still: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   // the hero stays pinned while this taller wrapper scrolls past it
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const p = useSpring(scrollYProgress, SMOOTH);
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const mx = useSpring(rawX, { stiffness: 60, damping: 18 });
@@ -116,7 +131,6 @@ function Hero({ still }: { still: boolean }) {
   const titleFade = useRamp(p, 0, 0.25, 1, still ? 1 : 0);
   const nameX = useTransform(mx, (m) => (still ? 0 : m * -18));
   const meX = useTransform(mx, (m) => (still ? 0 : m * 10));
-  const slam = { duration: 0.9, ease: [0.16, 1, 0.3, 1] as const };
   return (
     <div ref={ref} className="pf-stage">
       <motion.header
@@ -128,15 +142,19 @@ function Hero({ still }: { still: boolean }) {
           rawY.set(e.clientY / window.innerHeight - 0.5);
         }}
       >
-        <div className="pf-beams" aria-hidden="true" />
+        <motion.div className="pf-beams-wrap" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.6 }}>
+          <div className="pf-beams" />
+        </motion.div>
         <motion.div className="pf-name" style={{ scale: nameScale, x: nameX, opacity: nameFade }} aria-hidden="true">
-          <motion.div className="pf-name-in" initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...slam, delay: 0.1 }}>
-            <img src={`${A}name.webp`} alt="" width={1800} height={544} />
+          <div className="pf-name-in">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <motion.img key={i} src={`${A}n${i}.webp`} alt="" width={1800} height={544} initial={{ opacity: 0, y: "45%", rotateX: -35 }} animate={{ opacity: 1, y: "0%", rotateX: 0 }} transition={{ duration: 1, delay: 0.2 + i * 0.075, ease: EASE }} style={{ transformPerspective: 900 }} />
+            ))}
             <span className="pf-shine" />
-          </motion.div>
+          </div>
         </motion.div>
         <motion.div className="pf-me" style={{ scale: meScale, x: meX }}>
-          <motion.img src={`${A}me.webp`} alt="Afthab, rendered as a chrome sculpture" width={864} height={1152} fetchPriority="high" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...slam, delay: 0.35 }} />
+          <motion.img src={`${A}me.webp`} alt="Afthab, rendered as a chrome sculpture" width={864} height={1152} fetchPriority="high" initial={{ y: 90, scale: 0.94, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ duration: 1.2, delay: 0.55, ease: EASE }} />
         </motion.div>
         <nav className="pf-orbits" aria-label="Chapters">
           {ORBIT.map((o) => (
@@ -145,38 +163,60 @@ function Hero({ still }: { still: boolean }) {
         </nav>
         <motion.div className="pf-title" style={{ y: titleY, opacity: titleFade }}>
           <h1>Afthab</h1>
-          <p>I make games, websites and events.</p>
-          <div className="pf-actions">
+          <p>
+            {"I make games, websites and events.".split(" ").map((w, i) => (
+              <span key={i} className="pf-word">
+                <motion.span initial={{ y: "110%" }} animate={{ y: "0%" }} transition={{ duration: 0.8, delay: 1.25 + i * 0.06, ease: EASE }}>
+                  {w}
+                </motion.span>{" "}
+              </span>
+            ))}
+          </p>
+          <motion.div className="pf-actions" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 1.7, ease: EASE }}>
             <a className="pf-btn pf-btn-solid" href="#games">See my work</a>
             <a className="pf-btn" href="#business">Hire me</a>
-          </div>
+          </motion.div>
         </motion.div>
       </motion.header>
     </div>
   );
 }
 
-/** A chapter opens with a blade of light, its object flying in from the camera and its name wiping across. */
+/** Words rise out of a mask one after another. */
+function Words({ text, delay = 0 }: { text: string; delay?: number }) {
+  return (
+    <motion.span initial="off" whileInView="on" viewport={{ once: true, margin: "-40px" }} transition={{ delayChildren: delay, staggerChildren: 0.045 }}>
+      {text.split(" ").map((w, i) => (
+        <span key={i} className="pf-word">
+          <motion.span variants={{ off: { y: "110%" }, on: { y: "0%", transition: { duration: 0.75, ease: EASE } } }}>{w}</motion.span>{" "}
+        </span>
+      ))}
+    </motion.span>
+  );
+}
+
+/** Each chapter: a line of light draws, the object settles with the scroll, then the name and lead rise. */
 function Chapter({ id, icon, title, lead, still, children }: { id: string; icon: string; title: string; lead: string; still: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start end", "end 0.45"] });
-  const rotateY = useTransform(p, [0, 0.9], [still ? 0 : -200, 0]);
-  const scale = useTransform(p, [0, 0.9], [still ? 1 : 2.6, 1]);
-  const opacity = useRamp(p, 0, 0.45, still ? 1 : 0, 1);
-  const wipe = useTransform(p, [0.35, 0.95], [still ? 0 : 100, 0]);
-  const clipPath = useTransform(wipe, (w) => `inset(-20% ${w}% -20% -5%)`);
-  const titleX = useTransform(p, [0.3, 1], [still ? 0 : -90, 0]);
-  const blade = useTransform(p, [0, 0.6], [still ? 1 : 0, 1]);
-  const file = `h-${id}`;
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end 0.55"] });
+  const p = useSpring(scrollYProgress, SMOOTH);
+  const rotate = useTransform(p, [0, 1], [still ? 0 : -14, 0]);
+  const y = useTransform(p, [0, 1], [still ? 0 : 60, 0]);
+  const scale = useTransform(p, [0, 1], [still ? 1 : 0.72, 1]);
+  const opacity = useRamp(p, 0, 0.55, still ? 1 : 0, 1);
   return (
     <section id={id} className="pf-chapter">
-      <motion.i className="pf-blade" style={{ scaleX: blade }} aria-hidden="true" />
+      <motion.i className="pf-blade" initial={{ scaleX: 0, opacity: 0 }} whileInView={{ scaleX: 1, opacity: 1 }} viewport={{ once: true }} transition={{ duration: 1.1, ease: EASE }} aria-hidden="true" />
       <div ref={ref} className="pf-head">
-        <motion.img className="pf-icon" src={`${A}${icon}.webp`} alt="" width={640} height={640} loading="lazy" style={{ rotateY, scale, opacity, transformPerspective: 900 }} />
-        <motion.h2 style={{ clipPath, x: titleX }}>
-          <img src={`${A}${file}.webp`} alt={title} />
+        <motion.img className="pf-icon" src={`${A}${icon}.webp`} alt="" width={640} height={640} loading="lazy" style={{ rotate, y, scale, opacity }} />
+        <motion.h2 initial="off" whileInView="on" viewport={{ once: true, margin: "-40px" }}>
+          <motion.span variants={{ off: { opacity: 0, y: "70%" }, on: { opacity: 1, y: "0%", transition: { duration: 0.9, ease: EASE } } }}>
+            <img src={`${A}h-${id}.webp`} alt={title} />
+          </motion.span>
         </motion.h2>
-        <p>{lead}</p>
+        <p>
+          <Words text={lead} delay={0.2} />
+        </p>
       </div>
       {children}
     </section>
@@ -185,7 +225,7 @@ function Chapter({ id, icon, title, lead, still, children }: { id: string; icon:
 
 function Rise({ children, className = "", delay = 0 }: { key?: string; children: ReactNode; className?: string; delay?: number }) {
   return (
-    <motion.div className={className} initial={{ opacity: 0, y: 90, rotateX: 38, scale: 0.9 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.85, delay, ease: [0.16, 1, 0.3, 1] }} style={{ transformPerspective: 1000 }}>
+    <motion.div className={className} initial={{ opacity: 0, y: 44, scale: 0.97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.85, delay, ease: EASE }}>
       {children}
     </motion.div>
   );
@@ -208,16 +248,18 @@ function GameCard({ g, i, p, still }: { key?: string; g: (typeof GAMES)[number];
   const scale = useTransform(p, [i / GAMES.length, 1], [1, still ? 1 : 1 - (GAMES.length - 1 - i) * 0.06]);
   return (
     <motion.article className="pf-card pf-game" style={{ top: `calc(72px + ${i * 18}px)`, scale }}>
-      <div className="pf-game-text">
-        <span className={g.live ? "pf-tag pf-tag-live" : "pf-tag"}>{g.status}</span>
-        <h3>{g.name}</h3>
-        <p>{g.text}</p>
-      </div>
-      <div className="pf-shots">
+      <motion.div className="pf-game-text" initial="off" whileInView="on" viewport={{ once: true, margin: "-60px" }} transition={{ staggerChildren: 0.09 }}>
+        <motion.span variants={STEP} className={g.live ? "pf-tag pf-tag-live" : "pf-tag"}>{g.status}</motion.span>
+        <motion.h3 variants={STEP}>{g.name}</motion.h3>
+        <motion.p variants={STEP}>{g.text}</motion.p>
+      </motion.div>
+      <motion.div className="pf-shots" initial="off" whileInView="on" viewport={{ once: true, margin: "-40px" }} transition={{ delayChildren: 0.2, staggerChildren: 0.12 }}>
         {g.shots.map((s) => (
-          <img key={s} src={`${A}${s}.webp`} alt={`${g.name} screenshot`} loading="lazy" />
+          <span key={s} className="pf-shot">
+            <motion.img variants={{ off: { scale: 1.25, opacity: 0 }, on: { scale: 1, opacity: 1, transition: { duration: 1.1, ease: EASE } } }} src={`${A}${s}.webp`} alt={`${g.name} screenshot`} loading="lazy" />
+          </span>
         ))}
-      </div>
+      </motion.div>
     </motion.article>
   );
 }
@@ -242,6 +284,27 @@ const Out = ({ href, children, solid = false }: { href: string; children: ReactN
 
 export default function Portfolio() {
   const still = !!useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, SMOOTH);
+  const [active, setActive] = useState("");
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const load = ["me", "n0", "n1", "n2", "n3", "n4", "n5", ...ORBIT.map((o) => o.img)].map((n) => {
+      const img = new Image();
+      img.src = `${A}${n}.webp`;
+      return img.decode().catch(() => {});
+    });
+    // never wait more than 2.5 seconds on a slow connection
+    Promise.race([Promise.all(load), new Promise((r) => setTimeout(r, 2500))]).then(() => live && setReady(true));
+    return () => void (live = false);
+  }, []);
+  useEffect(() => {
+    // a chapter is "current" while it crosses the middle of the screen
+    const seen = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)), { rootMargin: "-45% 0px -54% 0px" });
+    document.querySelectorAll(".pf-chapter, .pf-stage").forEach((el) => seen.observe(el));
+    return () => seen.disconnect();
+  }, [ready]);
   useEffect(() => {
     const root = document.documentElement;
     const before = root.style.scrollBehavior;
@@ -251,11 +314,25 @@ export default function Portfolio() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="pf">
+    <div className="pf" id="top">
       {/* noindex until the owner of the page says it is ready to be found */}
       <SEO title="Afthab — portfolio" description="Games, websites, events and content by Afthab (obc)." path="/obc/portfolio" noindex />
       <Stars />
-      <Hero still={still} />
+      {ready && <motion.nav className="pf-nav" aria-label="Main" initial={{ y: -70, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.8, delay: 1.4, ease: EASE }}>
+        <a className="pf-logo" href="#top">obc</a>
+        {["Games", "Websites", "Leadership", "Content"].map((n) => {
+          const on = active === n.toLowerCase();
+          return (
+            <a key={n} className={on ? "pf-nav-link pf-nav-on" : "pf-nav-link"} href={`#${n.toLowerCase()}`} aria-current={on ? "location" : undefined}>
+              {on && <motion.i layoutId="pf-pill" className="pf-pill" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+              <span>{n}</span>
+            </a>
+          );
+        })}
+        <a className="pf-nav-cta" href="#business">Hire me</a>
+        <motion.i className="pf-progress" style={{ scaleX: progress }} aria-hidden="true" />
+      </motion.nav>}
+      {ready ? <Hero still={still} /> : <div className="pf-stage" />}
 
       <main>
         <Chapter id="games" icon="pad" title="Games" lead="I design and build Roblox games." still={still}>
@@ -327,7 +404,9 @@ export default function Portfolio() {
 
         <footer className="pf-foot">
           <img src={`${A}mail.webp`} alt="" width={640} height={640} loading="lazy" />
-          <p>Want something made?</p>
+          <p>
+            <Words text="Want something made?" />
+          </p>
           <div className="pf-actions">
             <Out solid href="https://www.instagram.com/obc.hq/">Contact @obc.hq</Out>
             <a className="pf-btn" href="/obc">My sire page</a>
