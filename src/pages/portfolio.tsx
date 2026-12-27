@@ -45,6 +45,10 @@ const SITES = [
   { name: "Tabib", role: "tabib.cc", href: "https://tabib.cc", img: "tabib", text: "A health assistant that takes symptoms in Arabic or English, checks medications and prepares a report for your doctor." },
 ];
 
+// function transforms stay in JS: the array form of opacity is handed to a native scroll timeline, which snaps back past its range
+const useRamp = (p: MotionValue<number>, from: number, to: number, a: number, b: number) =>
+  useTransform(p, (v) => a + (b - a) * Math.min(1, Math.max(0, (v - from) / (to - from))));
+
 function Stars() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -96,59 +100,82 @@ function Orbit({ o, p, mx, my, still }: { key?: string; o: (typeof ORBIT)[number
 }
 
 function Hero({ still }: { still: boolean }) {
-  const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  const ref = useRef<HTMLDivElement>(null);
+  // the hero stays pinned while this taller wrapper scrolls past it
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const mx = useSpring(rawX, { stiffness: 60, damping: 18 });
   const my = useSpring(rawY, { stiffness: 60, damping: 18 });
-  const nameY = useTransform(p, [0, 1], [0, still ? 0 : 260]);
-  const nameScale = useTransform(p, [0, 1], [1, still ? 1 : 1.35]);
-  const meY = useTransform(p, [0, 1], [0, still ? 0 : 110]);
-  const nameX = useTransform(mx, (m) => (still ? 0 : m * -16));
-  const meX = useTransform(mx, (m) => (still ? 0 : m * 8));
+  const fly = useTransform(p, [0, 0.5], [0, 1]);
+  const nameScale = useTransform(p, [0, 0.7], [1, still ? 1 : 1.9]);
+  const nameFade = useRamp(p, 0.3, 0.6, 1, still ? 1 : 0);
+  const meScale = useTransform(p, [0, 0.7], [1, still ? 1 : 1.3]);
+  const sceneFade = useRamp(p, 0.4, 0.75, 1, still ? 1 : 0);
+  const titleY = useTransform(p, [0, 0.3], [0, still ? 0 : 90]);
+  const titleFade = useRamp(p, 0, 0.25, 1, still ? 1 : 0);
+  const nameX = useTransform(mx, (m) => (still ? 0 : m * -18));
+  const meX = useTransform(mx, (m) => (still ? 0 : m * 10));
+  const slam = { duration: 0.9, ease: [0.16, 1, 0.3, 1] as const };
   return (
-    <header
-      ref={ref}
-      className="pf-hero"
-      onPointerMove={(e) => {
-        if (e.pointerType !== "mouse") return;
-        rawX.set(e.clientX / window.innerWidth - 0.5);
-        rawY.set(e.clientY / window.innerHeight - 0.5);
-      }}
-    >
-      <motion.div className="pf-name" style={{ y: nameY, scale: nameScale, x: nameX }} aria-hidden="true">
-        <img src={`${A}name.webp`} alt="" width={1600} height={542} />
-      </motion.div>
-      <motion.div className="pf-me" style={{ y: meY, x: meX }}>
-        <img src={`${A}me.webp`} alt="Afthab, rendered as a chrome sculpture" width={864} height={1152} fetchPriority="high" />
-      </motion.div>
-      <nav className="pf-orbits" aria-label="Chapters">
-        {ORBIT.map((o) => (
-          <Orbit key={o.img} o={o} p={p} mx={mx} my={my} still={still} />
-        ))}
-      </nav>
-      <div className="pf-title">
-        <h1>Afthab</h1>
-        <p>I make games, websites and events.</p>
-        <span className="pf-hint">Scroll, or tap an object</span>
-      </div>
-    </header>
+    <div ref={ref} className="pf-stage">
+      <motion.header
+        className="pf-hero"
+        style={{ opacity: sceneFade }}
+        onPointerMove={(e) => {
+          if (e.pointerType !== "mouse") return;
+          rawX.set(e.clientX / window.innerWidth - 0.5);
+          rawY.set(e.clientY / window.innerHeight - 0.5);
+        }}
+      >
+        <div className="pf-beams" aria-hidden="true" />
+        <motion.div className="pf-name" style={{ scale: nameScale, x: nameX, opacity: nameFade }} aria-hidden="true">
+          <motion.div className="pf-name-in" initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...slam, delay: 0.1 }}>
+            <img src={`${A}name.webp`} alt="" width={1800} height={544} />
+            <span className="pf-shine" />
+          </motion.div>
+        </motion.div>
+        <motion.div className="pf-me" style={{ scale: meScale, x: meX }}>
+          <motion.img src={`${A}me.webp`} alt="Afthab, rendered as a chrome sculpture" width={864} height={1152} fetchPriority="high" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...slam, delay: 0.35 }} />
+        </motion.div>
+        <nav className="pf-orbits" aria-label="Chapters">
+          {ORBIT.map((o) => (
+            <Orbit key={o.img} o={o} p={fly} mx={mx} my={my} still={still} />
+          ))}
+        </nav>
+        <motion.div className="pf-title" style={{ y: titleY, opacity: titleFade }}>
+          <h1>Afthab</h1>
+          <p>I make games, websites and events.</p>
+          <div className="pf-actions">
+            <a className="pf-btn pf-btn-solid" href="#games">See my work</a>
+            <a className="pf-btn" href="#business">Hire me</a>
+          </div>
+        </motion.div>
+      </motion.header>
+    </div>
   );
 }
 
-/** A chapter heading whose chrome object swings in as it scrolls into view. */
+/** A chapter opens with a blade of light, its object flying in from the camera and its name wiping across. */
 function Chapter({ id, icon, title, lead, still, children }: { id: string; icon: string; title: string; lead: string; still: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start end", "end 0.35"] });
-  const rotate = useTransform(p, [0, 1], [still ? 0 : -38, still ? 0 : 8]);
-  const y = useTransform(p, [0, 1], [still ? 0 : 34, 0]);
-  const scale = useTransform(p, [0, 0.8], [still ? 1 : 0.5, 1]);
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start end", "end 0.45"] });
+  const rotateY = useTransform(p, [0, 0.9], [still ? 0 : -200, 0]);
+  const scale = useTransform(p, [0, 0.9], [still ? 1 : 2.6, 1]);
+  const opacity = useRamp(p, 0, 0.45, still ? 1 : 0, 1);
+  const wipe = useTransform(p, [0.35, 0.95], [still ? 0 : 100, 0]);
+  const clipPath = useTransform(wipe, (w) => `inset(-20% ${w}% -20% -5%)`);
+  const titleX = useTransform(p, [0.3, 1], [still ? 0 : -90, 0]);
+  const blade = useTransform(p, [0, 0.6], [still ? 1 : 0, 1]);
+  const file = `h-${id}`;
   return (
     <section id={id} className="pf-chapter">
+      <motion.i className="pf-blade" style={{ scaleX: blade }} aria-hidden="true" />
       <div ref={ref} className="pf-head">
-        <motion.img src={`${A}${icon}.webp`} alt="" width={640} height={640} loading="lazy" style={{ rotate, y, scale }} />
-        <h2>{title}</h2>
+        <motion.img className="pf-icon" src={`${A}${icon}.webp`} alt="" width={640} height={640} loading="lazy" style={{ rotateY, scale, opacity, transformPerspective: 900 }} />
+        <motion.h2 style={{ clipPath, x: titleX }}>
+          <img src={`${A}${file}.webp`} alt={title} />
+        </motion.h2>
         <p>{lead}</p>
       </div>
       {children}
@@ -158,9 +185,40 @@ function Chapter({ id, icon, title, lead, still, children }: { id: string; icon:
 
 function Rise({ children, className = "", delay = 0 }: { key?: string; children: ReactNode; className?: string; delay?: number }) {
   return (
-    <motion.div className={className} initial={{ opacity: 0, y: 48 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}>
+    <motion.div className={className} initial={{ opacity: 0, y: 90, rotateX: 38, scale: 0.9 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.85, delay, ease: [0.16, 1, 0.3, 1] }} style={{ transformPerspective: 1000 }}>
       {children}
     </motion.div>
+  );
+}
+
+/** Game cards pin and stack; each one sinks back as the next slides over it. */
+function GameStack({ still }: { still: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start 0.2", "end 0.8"] });
+  return (
+    <div ref={ref} className="pf-stack">
+      {GAMES.map((g, i) => (
+        <GameCard key={g.name} g={g} i={i} p={p} still={still} />
+      ))}
+    </div>
+  );
+}
+
+function GameCard({ g, i, p, still }: { key?: string; g: (typeof GAMES)[number]; i: number; p: MotionValue<number>; still: boolean }) {
+  const scale = useTransform(p, [i / GAMES.length, 1], [1, still ? 1 : 1 - (GAMES.length - 1 - i) * 0.06]);
+  return (
+    <motion.article className="pf-card pf-game" style={{ top: `calc(72px + ${i * 18}px)`, scale }}>
+      <div className="pf-game-text">
+        <span className={g.live ? "pf-tag pf-tag-live" : "pf-tag"}>{g.status}</span>
+        <h3>{g.name}</h3>
+        <p>{g.text}</p>
+      </div>
+      <div className="pf-shots">
+        {g.shots.map((s) => (
+          <img key={s} src={`${A}${s}.webp`} alt={`${g.name} screenshot`} loading="lazy" />
+        ))}
+      </div>
+    </motion.article>
   );
 }
 
@@ -201,22 +259,7 @@ export default function Portfolio() {
 
       <main>
         <Chapter id="games" icon="pad" title="Games" lead="I design and build Roblox games." still={still}>
-          <div className="pf-stack">
-            {GAMES.map((g, i) => (
-              <article key={g.name} className="pf-card pf-game" style={{ top: `calc(72px + ${i * 18}px)` }}>
-                <div className="pf-game-text">
-                  <span className={g.live ? "pf-tag pf-tag-live" : "pf-tag"}>{g.status}</span>
-                  <h3>{g.name}</h3>
-                  <p>{g.text}</p>
-                </div>
-                <div className="pf-shots">
-                  {g.shots.map((s) => (
-                    <img key={s} src={`${A}${s}.webp`} alt={`${g.name} screenshot`} loading="lazy" />
-                  ))}
-                </div>
-              </article>
-            ))}
-          </div>
+          <GameStack still={still} />
         </Chapter>
 
         <Chapter id="websites" icon="web" title="Websites" lead="Things on the internet that people can use." still={still}>
