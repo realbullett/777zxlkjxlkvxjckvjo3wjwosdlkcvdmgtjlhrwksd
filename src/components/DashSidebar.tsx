@@ -53,7 +53,8 @@ function Nav({ rail, group, onDone, ...p }: Props & { rail: boolean; group: stri
                 const Icon = t.icon;
                 const on = p.active === t.id;
                 const subs = rail ? null : p.subs[t.id] || null;
-                const open = !!subs && p.openNav === t.id;
+                const q = query.trim().toLowerCase();
+                const open = !!subs && (p.openNav === t.id || (!!q && subs.some((s) => s.toLowerCase().includes(q))));
                 return (
                   <div key={t.id}>
                     <button

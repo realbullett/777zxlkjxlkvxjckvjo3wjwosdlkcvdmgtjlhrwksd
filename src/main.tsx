@@ -1,6 +1,6 @@
 import {StrictMode, lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
-import {BrowserRouter, Routes, Route} from 'react-router-dom';
+import {BrowserRouter, Routes, Route, Navigate} from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { Analytics } from '@vercel/analytics/react';
 import './index.css';
@@ -31,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/obc/portfolio" element={<Portfolio />} />
             <Route path="/:username" element={<Biolink />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

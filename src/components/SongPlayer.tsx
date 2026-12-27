@@ -18,9 +18,10 @@ function StoredGain() {
   return Number.isFinite(N) ? Math.max(0, Math.min(100, N)) / 100 : 1;
 }
 
-function loadYTAPI() {
+let ytReady: Promise<void> | null = null;
+export function loadYTAPI() {
   if (window.YT?.Player) return Promise.resolve();
-  return new Promise<void>((resolve) => {
+  return ytReady ||= new Promise<void>((resolve) => {
     window.onYouTubeIframeAPIReady = () => resolve();
     const s = document.createElement("script");
     s.src = "https://www.youtube.com/iframe_api";

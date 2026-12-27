@@ -63,28 +63,15 @@ async function TrackTurso(UserId, VisitorId, IpHash, Country, Referrer, Device) 
   const Row = Target.rows?.[0];
   if (!Row) return { status: 404 };
   if (Number(Row.views_blacklisted) === 1) return { status: 200, body: { counted: false, blacklisted: true } };
-  const Burst10 = await Db.execute({ sql: "SELECT COUNT(*) AS c FROM page_views WHERE user_id = ? AND viewed_at >= ?", args: [UserId, Since10] });
-  if (Number(Burst10.rows?.[0]?.c || 0) > 30) {
-    await Db.execute({ sql: "DELETE FROM page_views WHERE user_id = ? AND viewed_at >= ?", args: [UserId, Since10] });
-    return { status: 429, body: { counted: false, rolledBack: true } };
-  };
-  const IpCount = await Db.execute({ sql: "SELECT COUNT(*) AS c FROM page_views WHERE user_id = ? AND ip_hash = ? AND viewed_at >= ?", args: [UserId, IpHash, Since20] });
-  if (Number(IpCount.rows?.[0]?.c || 0) >= 8) {
-    await Db.execute({ sql: "DELETE FROM page_views WHERE user_id = ? AND ip_hash = ? AND viewed_at >= ?", args: [UserId, IpHash, Since20] });
-    return { status: 429, body: { counted: false } };
-  }
-  const [C20, C60] = await Promise.all([
+  // a burst is refused, never "rolled back": deleting by time window also wiped real visitors
+  const [B10, IpCount, C20, C60] = await Promise.all([
+    Db.execute({ sql: "SELECT COUNT(*) AS c FROM page_views WHERE user_id = ? AND viewed_at >= ?", args: [UserId, Since10] }),
+    Db.execute({ sql: "SELECT COUNT(*) AS c FROM page_views WHERE user_id = ? AND ip_hash = ? AND viewed_at >= ?", args: [UserId, IpHash, Since20] }),
     Db.execute({ sql: "SELECT COUNT(*) AS c FROM page_views WHERE user_id = ? AND viewed_at >= ?", args: [UserId, Since20] }),
     Db.execute({ sql: "SELECT COUNT(*) AS c FROM page_views WHERE user_id = ? AND viewed_at >= ?", args: [UserId, Since60] })
   ]);
-  if (Number(C20.rows?.[0]?.c || 0) >= 10) {
-    await Db.execute({ sql: "DELETE FROM page_views WHERE user_id = ? AND viewed_at >= ?", args: [UserId, Since20] });
-    return { status: 429, body: { counted: false } };
-  }
-  if (Number(C60.rows?.[0]?.c || 0) >= 50) {
-    await Db.execute({ sql: "DELETE FROM page_views WHERE user_id = ? AND viewed_at >= ?", args: [UserId, Since60] });
-    return { status: 429, body: { counted: false } };
-  }
+  const N = (Rs) => Number(Rs.rows?.[0]?.c || 0);
+  if (N(B10) > 30 || N(IpCount) >= 8 || N(C20) >= 10 || N(C60) >= 50) return { status: 429, body: { counted: false } };
   const ByIp = await Db.execute({ sql: "SELECT id FROM page_views WHERE user_id = ? AND ip_hash = ? AND viewed_at >= ? LIMIT 1", args: [UserId, IpHash, SevenAgo] });
   if (ByIp.rows?.length) return { status: 200, body: { counted: false } };
   const ByVis = await Db.execute({ sql: "SELECT id FROM page_views WHERE user_id = ? AND visitor_id = ? AND viewed_at >= ? LIMIT 1", args: [UserId, VisitorId, SevenAgo] });

@@ -67,7 +67,7 @@ const HALLOWEEN_END_MS = Date.parse("2026-11-02T00:00:00Z");
 const OG_MAX = 100;
 const OgClaimSlotOpen = async (id) => {
   if (!(id > 0)) return false;
-  const row = await Db().execute({ sql: "SELECT EXISTS(SELECT 1 FROM (SELECT id FROM users WHERE id >= 1 ORDER BY id ASC LIMIT 100) t WHERE t.id = ?) AS ok", args: [id] });
+  const row = await Db().execute({ sql: "SELECT EXISTS(SELECT 1 FROM users WHERE id = ? AND id <= 100) AS ok", args: [id] });
   const first = row?.rows?.[0];
   return Number(first?.ok ?? first?.[0]) === 1;
 };
@@ -394,6 +394,8 @@ async function assetChunk(req, res) {
     if (total > maxChunks) { res.status(413).json({ error: CapHint(chunkType, premium) }); return; }
   }
   if (!chunk.length || chunk.length > UPLOAD_CHUNK_CHARS + 1024) { res.status(400).json({ error: "Invalid chunk size" }); return; }
+  // swept first: after the limit check, a full account could never clear its own leftovers
+  await Db().execute({ sql: "DELETE FROM upload_chunks WHERE user_id = ? AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 hours')", args: [uid] }).catch(() => {});
   // shortcut: 60 parked chunks per account covers a few uploads at once, raise it if uploads get bigger
   const Parked = await One("SELECT COUNT(*) AS c FROM upload_chunks WHERE user_id = ? AND upload_id != ?", [uid, uploadId]);
   if (Number(Parked?.c || 0) >= 60) { res.status(429).json({ error: "Too many unfinished uploads. Try again later." }); return; }
@@ -402,7 +404,6 @@ async function assetChunk(req, res) {
       sql: "INSERT INTO upload_chunks (upload_id, user_id, idx, data) VALUES (?, ?, ?, ?) ON CONFLICT(upload_id, idx) DO UPDATE SET data = excluded.data WHERE upload_chunks.user_id = excluded.user_id",
       args: [uploadId, uid, index, Buffer.from(chunk, "utf8")],
     });
-    Db().execute({ sql: "DELETE FROM upload_chunks WHERE user_id = ? AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 hours')", args: [uid] }).catch(() => {});
   } catch (e) {
     console.error("asset chunk error:", e);
     res.status(500).json({ error: "Could not store chunk" });
@@ -420,7 +421,7 @@ async function assetUpload(req, res) {
 
   const name = String(req.body.filename || "").trim().toLowerCase();
   const ext = name.includes(".") ? name.split(".").pop() : "";
-  const contentType = ext ? HOST_MEDIA_TYPES[ext] : null;
+  const contentType = Object.hasOwn(HOST_MEDIA_TYPES, ext) ? HOST_MEDIA_TYPES[ext] : null;
   if (!contentType) { res.status(400).json({ error: "Unsupported file type. Images, videos, audio and fonts only." }); return; }
   const isBanner = assetType === "project_banner";
   if (isBanner && !contentType.startsWith("image/")) { res.status(400).json({ error: "Project banners have to be an image." }); return; }
@@ -437,14 +438,14 @@ async function assetUpload(req, res) {
     if (!/^[A-Za-z0-9-]{8,64}$/.test(uploadId)) { res.status(400).json({ error: "Invalid upload" }); return; }
     let rows = [];
     try {
-      const Rs = await Db().execute({ sql: "SELECT data FROM upload_chunks WHERE upload_id = ? AND user_id = ? ORDER BY idx ASC", args: [uploadId, uid] });
+      const Rs = await Db().execute({ sql: "SELECT idx, data FROM upload_chunks WHERE upload_id = ? AND user_id = ? ORDER BY idx ASC", args: [uploadId, uid] });
       rows = Rs.rows || [];
     } catch (e) {
       console.error("asset finalize read error:", e);
       res.status(500).json({ error: "Could not read upload" });
       return;
     }
-    if (!rows.length) { res.status(400).json({ error: "Upload expired. Please try again." }); return; }
+    if (!rows.length || rows.some((r, i) => Number(r.idx) !== i)) { res.status(400).json({ error: "Upload expired. Please try again." }); return; }
     try {
       const parts = rows.map((r) => BlobToBuffer(r.data)).filter(Boolean);
       const b64 = parts.map((p) => p.toString("utf8")).join("");
@@ -886,6 +887,14 @@ export default async function handler(req, res) {
           data[k] = Math.round(Number(data[k]));
         }
       }
+      // a null or a non-number would only fail later, as a 500 from a NOT NULL column
+      for (const k of ["show_joindate", "show_views", "show_votes", "sparkle_intensity", "country", "click_sound", "profile_layout", "panel_glow_mode"]) {
+        if (data[k] === null) delete data[k];
+      }
+      for (const k of INT_FIELDS) {
+        if (data[k] !== undefined && data[k] !== null && Number.isNaN(Number(data[k]))) delete data[k];
+      }
+      if (data.audio_volume != null) data.audio_volume = Math.max(0, Math.min(100, data.audio_volume));
       if (data.sparkle_intensity !== undefined && data.sparkle_intensity !== null) {
         data.sparkle_intensity = Math.max(1, Math.min(60, data.sparkle_intensity));
       }
@@ -1150,6 +1159,11 @@ export default async function handler(req, res) {
       const badge = String(req.body.badge || "");
       if (!BADGES.has(badge)) {
         res.status(400).json({ error: "Invalid badge" });
+        return;
+      }
+      // admin-granted badges cannot be claimed back, so their owner cannot drop them by accident (or a script) either
+      if (action === "badge_remove" && badge !== "og" && badge !== "halloween") {
+        res.status(403).json({ error: "Hide this badge instead. Only an admin can remove it." });
         return;
       }
       if (action === "badge_set") {
@@ -1423,6 +1437,7 @@ export default async function handler(req, res) {
       if (!targetUid) { res.status(400).json({ error: "Missing targetUid" }); return; }
       if (targetUid === 1) { res.status(403).json({ error: "That account cannot be renamed" }); return; }
       if (!/^[a-z0-9_]{1,20}$/.test(username)) { res.status(400).json({ error: "Invalid username (a-z, 0-9, _, max 20)" }); return; }
+      if (RESERVED_NAMES.has(username)) { res.status(409).json({ error: "That name is reserved" }); return; }
       const clashU = await One("SELECT id FROM users WHERE username = ? AND id != ? LIMIT 1", [username, targetUid]);
       const clashA = await One("SELECT id FROM users WHERE alias = ? AND id != ? LIMIT 1", [username, targetUid]);
       if (clashU || clashA) { res.status(409).json({ error: "Username is taken" }); return; }
@@ -1511,7 +1526,7 @@ export default async function handler(req, res) {
       if (!targetUid) { res.status(400).json({ error: "Missing targetUid" }); return; }
       if (targetUid === 1) { res.status(403).json({ error: "That account cannot be wiped" }); return; }
       const gone = await Db().execute({
-        sql: "DELETE FROM hosted_files WHERE user_id = ? AND id NOT LIKE 'u%'",
+        sql: "DELETE FROM hosted_files WHERE user_id = ? AND id NOT GLOB 'u*'",
         args: [targetUid]
       });
       await LogAdmin(uid, "storage_wipe", targetUid, `${Number(gone.rowsAffected || 0)} files (profile assets kept)`);

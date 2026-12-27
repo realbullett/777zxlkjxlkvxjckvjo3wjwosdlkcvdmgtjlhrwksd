@@ -1,3 +1,4 @@
+import { loadYTAPI } from "./SongPlayer";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Play, Pause, Music, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { motion, type Variants } from "motion/react";
@@ -28,16 +29,6 @@ type TrackInfo = {
 
 declare global {
   interface Window { YT?: any; onYouTubeIframeAPIReady?: () => void; }
-}
-
-function loadYTAPI() {
-  if (window.YT?.Player) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    window.onYouTubeIframeAPIReady = () => resolve();
-    const s = document.createElement("script");
-    s.src = "https://www.youtube.com/iframe_api";
-    document.head.appendChild(s);
-  });
 }
 
 function withAlpha(c: string, a: number): string {
@@ -298,7 +289,7 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
       return () => cancelAnimationFrame(raf);
     }
     const a = audioRef.current;
-    if (!a || lines.length === 0) return;
+    if (!a) return;
     const onTime = () => {
       const t = a.currentTime;
       setCurrent(computeLine(t));

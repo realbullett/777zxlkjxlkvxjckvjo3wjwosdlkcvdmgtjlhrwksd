@@ -96,8 +96,10 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     setLoading(true);
+    let stale = false; // a slower, older filter must not overwrite the newer one
     fetch(`/api/leaderboard?period=${period}&sort=${sort}`).then(async (R) => {
       const J = await R.json().catch(() => null);
+      if (stale) return;
       const rows = J?.entries || [];
       setData(rows.map((e: any, i: number) => ({
         rank: i + 1,
@@ -109,7 +111,8 @@ export default function LeaderboardPage() {
         badges: Array.isArray(e.badges) ? e.badges.map((b: any) => String(b)) : [],
       })));
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch(() => { if (!stale) setLoading(false); });
+    return () => { stale = true; };
   }, [period, sort]);
 
   useEffect(() => {

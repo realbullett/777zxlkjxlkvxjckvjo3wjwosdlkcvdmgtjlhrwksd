@@ -385,7 +385,7 @@ export default function Biolink() {
     } else {
       setSelectedAudio(null);
     }
-  }, [assets, user?.audio_shuffle]);
+  }, [audioTracks.join("|"), user?.audio_shuffle]);
 
   const audio = selectedAudio || audio1 || null;
   const cursor = getAsset("custom_cursor");
@@ -398,7 +398,7 @@ export default function Biolink() {
   useEffect(() => {
     const Gain = Muted ? 0 : Volume / 100;
     if (audioRef.current) {
-      audioRef.current.volume = ((user?.audio_volume ?? 30) / 100) * Gain;
+      audioRef.current.volume = Math.max(0, Math.min(1, ((user?.audio_volume ?? 30) / 100) * Gain));
       audioRef.current.muted = Muted;
     }
     if (videoRef.current) {
@@ -412,7 +412,10 @@ export default function Biolink() {
     SetVolume(V);
     SetMuted(V === 0);
   };
-  const ToggleMute = () => SetMuted((M) => !M);
+  const ToggleMute = () => {
+    if (!Volume) { SetVolume(50); SetMuted(false); return; }
+    SetMuted((M) => !M);
+  };
 
   const [cursorDataUrl, setCursorDataUrl] = useState<string | null>(null);
 
@@ -474,6 +477,7 @@ export default function Biolink() {
     let timeout: ReturnType<typeof setTimeout>;
     let audio: AudioContext | null = null; // browsers limit how many can exist, so reuse one
     const thunder = () => {
+      if (IsMuted()) { timeout = setTimeout(thunder, 8000); return; }
       const ctx = (audio ||= new AudioContext());
       const noise = ctx.createBufferSource();
       const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -546,7 +550,7 @@ export default function Biolink() {
   useEffect(() => {
     const Sound = user?.click_sound;
     if (!Sound) return;
-    const OnClick = () => PlayClickSound(Sound);
+    const OnClick = () => { if (!IsMuted()) PlayClickSound(Sound); };
     window.addEventListener("click", OnClick);
     return () => window.removeEventListener("click", OnClick);
   }, [user?.click_sound]);
@@ -610,6 +614,7 @@ export default function Biolink() {
 
   const voteAudioRef = useRef<AudioContext | null>(null);
   const playVoteSound = (saved: boolean) => {
+    if (IsMuted()) return;
     try {
       if (!voteAudioRef.current) voteAudioRef.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
       const ctx = voteAudioRef.current;
@@ -645,10 +650,10 @@ export default function Biolink() {
     setActivePage(0);
     setEntered(true);
     const wcfg = user ? normalizeWidgets(user.widgets) : null;
-    const hasSongPage = !!wcfg && wcfg.pages >= 3 && !!wcfg.song;
+    const hasSongPage = !!wcfg && (badges.includes("premium") ? wcfg.pages : Math.min(wcfg.pages, 2)) >= 3 && !!wcfg.song;
     startViewTimer();
     if (!Preview && audioRef.current && !hasSongPage && (user?.audio_autoplay ?? true)) {
-      audioRef.current.volume = ((user?.audio_volume ?? 30) / 100) * (Muted ? 0 : Volume / 100);
+      audioRef.current.volume = Math.max(0, Math.min(1, ((user?.audio_volume ?? 30) / 100) * (Muted ? 0 : Volume / 100)));
       audioRef.current.muted = Muted;
       audioRef.current.loop = user?.audio_loop ?? true;
       audioRef.current.play().catch(() => {});
@@ -1355,6 +1360,9 @@ export default function Biolink() {
     );
 }
 
+// read from storage so sound effects and timers see the current choice
+const IsMuted = () => localStorage.getItem("sire_muted") === "1";
+
 function TypewriterDesc({ lines, speed, Left }: { lines: string[]; speed?: number; Left?: boolean }) {
   const [displayText, setDisplayText] = useState(lines[0] || "");
   const maxLine = lines.reduce((a, b) => a.length >= b.length ? a : b, "");
@@ -1375,7 +1383,7 @@ function TypewriterDesc({ lines, speed, Left }: { lines: string[]; speed?: numbe
       }
     }, speed ?? 50);
     return () => clearInterval(timer);
-  }, [lines, speed]);
+  }, [lines.join("\n"), speed]);
   return (
     <p className={`text-sm ${Left ? "max-w-md" : "max-w-xs mx-auto"} mb-6`} style={{ color: "var(--text-color, #ffffff)", display: "grid" }}>
       <span className="invisible" style={{ gridArea: "1/1" }}>{maxLine}</span>

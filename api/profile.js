@@ -62,26 +62,13 @@ async function VoteCounts(Db, Uid) {
   return { likes: Number(Rs.rows?.[0]?.likes || 0), dislikes: Number(Rs.rows?.[0]?.dislikes || 0) };
 }
 
-// Anti-cheat: likes and dislikes can never exceed views — you can't get more
-// votes than visitors. Trims newest-first (burst/botted votes land last) and
-// returns the healed counts plus the view count (the cap).
+// Anti-cheat: likes and dislikes are never shown above the view count.
+// Nothing is deleted: a low view count must not destroy real votes.
 async function EnforceVoteCap(Db, Uid) {
   const ViewRs = await Db.execute({ sql: "SELECT COUNT(*) AS c FROM page_views WHERE user_id = ?", args: [Uid] });
   const views = Number(ViewRs.rows?.[0]?.c || 0);
   const C = await VoteCounts(Db, Uid);
-  let likes = C.likes, dislikes = C.dislikes;
-  for (const side of [1, -1]) {
-    const count = side === 1 ? likes : dislikes;
-    const excess = count - views;
-    if (excess > 0) {
-      await Db.execute({
-        sql: "DELETE FROM profile_votes WHERE rowid IN (SELECT rowid FROM profile_votes WHERE user_id = ? AND vote = ? ORDER BY rowid DESC LIMIT ?)",
-        args: [Uid, side, excess]
-      });
-      if (side === 1) likes -= excess; else dislikes -= excess;
-    }
-  }
-  return { views, likes, dislikes };
+  return { views, likes: Math.min(C.likes, views), dislikes: Math.min(C.dislikes, views) };
 }
 
 function CleanVoter(V) {
@@ -126,7 +113,7 @@ export default async function handler(req, res) {
       if (Number(IpBurst.rows?.[0]?.c || 0) >= 8) { res.status(429).json({ error: "Slow down" }); return; }
       const UidRs = await Db.batch([
         { sql: "SELECT id, username, suspended, hidden FROM users WHERE username = ? OR alias = ? LIMIT 2", args: [Name, Name] },
-        { sql: "SELECT user_id, voter_key, vote FROM profile_votes WHERE ip_hash = ? OR voter_key = ? LIMIT 100", args: [IpHash, Voter] }
+        { sql: "SELECT user_id, voter_key, vote FROM profile_votes WHERE (ip_hash = ? OR voter_key = ?) AND user_id IN (SELECT id FROM users WHERE username = ? OR alias = ?) LIMIT 100", args: [IpHash, Voter, Name, Name] }
       ]);
       const Rows = UidRs[0].rows || [];
       const Match = Rows.find((R) => String(R.username || "").toLowerCase() === Name) || Rows[0];
@@ -139,8 +126,7 @@ export default async function handler(req, res) {
         { sql: "SELECT COUNT(*) AS c FROM profile_votes WHERE user_id = ? AND created_at >= ?", args: [Uid, Since60] }
       ]);
       if (Number(T10.rows?.[0]?.c || 0) > 30) {
-        await Db.execute({ sql: "DELETE FROM profile_votes WHERE user_id = ? AND created_at >= ?", args: [Uid, Since10] });
-        res.status(429).json({ error: "Slow down", rolledBack: true });
+        res.status(429).json({ error: "Slow down" });
         return;
       }
       if (Number(T20.rows?.[0]?.c || 0) >= 10 || Number(T60.rows?.[0]?.c || 0) >= 50) {

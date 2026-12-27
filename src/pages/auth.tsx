@@ -245,13 +245,13 @@ export default function AuthPage() {
                   setLoading(false);
                 } catch { setError("Something went wrong"); setLoading(false); }
               } else {
-                if (!email.trim() && !username.trim()) { setError("Enter email or username"); return; }
+                if (!username.trim()) { setError("Enter email or username"); return; }
                 setLoading(true);
                 try {
                   const r = await fetch("/api/auth/login", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ login: email.includes("@") ? email : username, password }),
+                    body: JSON.stringify({ login: username.trim(), password }),
                   });
                   const d = await r.json();
                   if (!r.ok) { setError(d.suspended && d.reason ? `This account has been suspended: ${d.reason}` : (d.error || "Login failed")); setLoading(false); return; }
@@ -339,7 +339,7 @@ export default function AuthPage() {
                       </>
                     )}
                   </div>
-                  <Button type="submit" className="w-full" busy={loading} disabled={isSignUp ? (!isValidEmail(email) || !username.trim()) : (!password || (!email.trim() && !username.trim()))}>
+                  <Button type="submit" className="w-full" busy={loading} disabled={isSignUp ? (!isValidEmail(email) || !username.trim()) : (!password || !username.trim())}>
                     {isSignUp ? "Create account" : "Sign in"}
                   </Button>
                   {errorLine}

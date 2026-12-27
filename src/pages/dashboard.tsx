@@ -197,9 +197,14 @@ const apiCall = async (action: string, payload: Record<string, unknown> = {}) =>
 };
 
 const FetchProfile = async (Username: string) => {
-  const R = await fetch(`/api/profile?username=${encodeURIComponent(Username)}`);
-  if (!R.ok) return null;
-  return R.json().catch(() => null);
+  for (let Try = 0; Try < 2; Try++) {
+    const R = await fetch(`/api/profile?username=${encodeURIComponent(Username)}`).catch(() => null);
+    if (R?.ok) return R.json().catch(() => null);
+    if (R?.status === 404) return null;
+    await new Promise((Next) => setTimeout(Next, 1200));
+  }
+  unreachable();
+  return null;
 };
 
 const FileToBase64 = (File: File): Promise<string> => new Promise((Resolve, Reject) => {
@@ -258,6 +263,8 @@ const sendAsset = async (type: string, file: File, extra: Record<string, unknown
 
 const fetchMe = async () => (await fetch("/api/me")).json();
 
+const unreachable = () => window.dispatchEvent(new CustomEvent("sire-error", { detail: "couldn't reach the server, reload to try again" }));
+
 // POST so another site cannot sign people out, and the server revokes this login.
 const signOut = () => fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
 
@@ -299,13 +306,14 @@ export default function Dashboard() {
     const loadMe = () => {
       fetchMe().then((data) => {
         const u = data?.user || null;
+        if (!u && data?.error && !data?.suspended && data.error !== "Unauthorized") { unreachable(); return; }
         if (data?.suspended) setSuspendedMsg(typeof data?.reason === "string" && data.reason ? data.reason : "");
         if (u && !u.onboarding_done) { navigate(`/welcome?uid=${u.id}`, { replace: true }); return; }
         if (u) setUser(u);
         else { localStorage.clear(); setUnauth(true); }
-      });
+      }).catch(unreachable);
     };
-    fetch("/api/auth/verify").then(r => r.json()).then((session) => {
+    fetch("/api/auth/verify").then(r => { if (!r.ok) throw new Error(); return r.json(); }).then((session) => {
       if (!session?.authed) {
         if (!uid) { navigate("/auth", { replace: true }); return; }
         localStorage.clear(); setUnauth(true); return;
@@ -317,7 +325,7 @@ export default function Dashboard() {
         return;
       }
       loadMe();
-    }).catch(() => { localStorage.clear(); setUnauth(true); });
+    }).catch(unreachable);
   }, [searchParams]);
 
   useEffect(() => {
@@ -456,7 +464,7 @@ return (
                 {activeTab === "customize" && <Customize user={user} onUpdateUser={setUser} />}
                 {activeTab === "layouts" && <ProfileLayouts user={user} onUpdateUser={setUser} />}
                 {activeTab === "design" && <PanelDesign user={user} onUpdateUser={setUser} />}
-                {activeTab === "visibility" && <Visibility user={user} onUpdateUser={setUser} />}
+                {activeTab === "visibility" && <div key={user?.id ?? 0}><Visibility user={user} onUpdateUser={setUser} /></div>}
                 {activeTab === "links" && <Links user={user} />}
                 {activeTab === "imagehost" && <MediaHost user={user} />}
                 {activeTab === "filehost" && <FileHost user={user} />}
@@ -620,7 +628,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
 
   const hasAvatar = !!profileAvatar || (user?.avatar_url && user?.avatar_url !== "") || false;
   const hasDescription = (user?.description && user?.description.trim() !== "") || (user?.desc_effect === "typewriter" && !!user?.desc_lines?.some((l) => l.trim()));
-  const hasDiscord = user?.provider === "discord" || !!user?.discord_id || false;
+  const hasDiscord = !!user?.discord_id;
   const completion = [0, 33, 67, 100][[hasAvatar, hasDescription, hasDiscord].filter(Boolean).length];
 
   const handleSaveAlias = async () => {
@@ -1300,7 +1308,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [country, setCountry] = useState(user?.country || "");
   const [showViews, setShowViews] = useState(user?.show_views !== false);
   const [showVotes, setShowVotes] = useState(user?.show_votes !== false);
-  const linkedDiscordId = user?.discord_id || (user?.provider === "discord" ? user?.provider_id : null) || null;
+  const linkedDiscordId = user?.discord_id || null;
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const showSaved = (msg: string, delayNote = true) => {
     if (apiFailed) return;
@@ -1346,6 +1354,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const paRef = useRef<HTMLInputElement>(null);
   const cursorRef = useRef<HTMLInputElement>(null);
   const videoBgRef = useRef<HTMLInputElement>(null);
+  const videoBgModalRef = useRef<HTMLInputElement>(null);
   const bannerRef = useRef<HTMLInputElement>(null);
   const clickSoundRef = useRef<HTMLInputElement>(null);
 
@@ -1464,7 +1473,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
       if (["desc", "desc_effect", "desc_effect_speed", "desc_lines"].some((k) => k in data)) {
         const typed = descEffect === "typewriter";
         delete data.desc;
-        Object.assign(data, { description: typed ? null : desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: typed ? descLines.filter((l) => l.trim()) : null });
+        Object.assign(data, { description: typed && !descLines.some((l) => l.trim()) ? null : desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: typed ? descLines.filter((l) => l.trim()) : null });
       }
       const { error } = await apiCall("update", { data });
       if (error) return error;
@@ -1961,13 +1970,13 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               </svg>
               <span className="text-sm text-white/70">Discord</span>
             </div>
-            {user?.provider === "discord" || !!user?.discord_id ? (
+            {user?.discord_id ? (
               <span className="flex items-center gap-1.5 text-xs text-green-400">linked</span>
             ) : (
               <a href="/api/auth/discord" className="text-xs text-blue-400 hover:text-blue-300 transition-colors">link account</a>
             )}
           </div>
-          {(user?.provider === "discord" || !!user?.discord_id) && (
+          {!!user?.discord_id && (
             <button
               onClick={async () => {
                 if (!user || !window.confirm("Unlink your Discord account? Your Discord status will stop showing on your page.")) return;
@@ -2742,15 +2751,15 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                 <span className="text-xs text-white/60">Video</span>
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-white/55">{myBadges.includes("premium") ? "max 10MB" : "max 5MB"}</span>
-                  <input ref={videoBgRef} type="file" accept="video/mp4,video/webm,video/ogg" className="hidden" onChange={async () => {
-                    const file = videoBgRef.current?.files?.[0];
+                  <input ref={videoBgModalRef} type="file" accept="video/mp4,video/webm,video/ogg" className="hidden" onChange={async () => {
+                    const file = videoBgModalRef.current?.files?.[0];
                     if (!file) return;
                     const vcap = myBadges.includes("premium") ? 10 : 5;
                     if (file.size > vcap * 1024 * 1024) { showSaved(`video too large (max ${vcap}MB) — compress your video and try again`, false); return; }
                     await uploadAsset("video_background", file);
                     setIsBgModalOpen(false);
                   }} />
-                  <button onClick={() => videoBgRef.current?.click()} disabled={saving === "video_background"} className="text-xs text-blue-400 hover:text-blue-300 disabled:opacity-40 transition-colors cursor-pointer">
+                  <button onClick={() => videoBgModalRef.current?.click()} disabled={saving === "video_background"} className="text-xs text-blue-400 hover:text-blue-300 disabled:opacity-40 transition-colors cursor-pointer">
                     {saving === "video_background" ? "uploading..." : videoBg ? "change" : "upload"}
                   </button>
                 </div>
@@ -3417,7 +3426,7 @@ function UserBadges({ user, onTab }: { user: User | null; onTab?: (t: TabId) => 
     const cur = prefs[badge] || { hidden: false, byName: false };
     const next = { ...cur, ...patch };
     setPrefs({ ...prefs, [badge]: next });
-    await apiCall("badge_pref", { badge, hidden: next.hidden, byName: next.byName });
+    if ((await apiCall("badge_pref", { badge, hidden: next.hidden, byName: next.byName })).error) setPrefs((now) => ({ ...now, [badge]: cur }));
   };
 
   if (loading) return <Loading className="min-h-[240px]" />;
@@ -3549,8 +3558,8 @@ function AdminBadges() {
     if (!search.trim()) return;
     setLoading(true);
     setMsg("");
-    const R = await fetch(`/api/admin-user?u=${encodeURIComponent(search.trim())}`);
-    const J = await R.json().catch(() => null);
+    const R = await fetch(`/api/admin-user?u=${encodeURIComponent(search.trim())}`).catch(() => null);
+    const J = await R?.json().catch(() => null);
     if (J?.user) {
       setTargetUser(J.user);
       setUserBadges(Array.isArray(J.badges) ? J.badges : []);
@@ -3570,10 +3579,10 @@ function AdminBadges() {
     if (!targetUser) return;
     const has = userBadges.includes(badge);
     if (has) {
-      await apiCall("admin_badge_remove", { badge, targetUid: targetUser.id });
+      if ((await apiCall("admin_badge_remove", { badge, targetUid: targetUser.id })).error) return;
       setUserBadges(userBadges.filter((b) => b !== badge));
     } else {
-      await apiCall("admin_badge_set", { badge, targetUid: targetUser.id });
+      if ((await apiCall("admin_badge_set", { badge, targetUid: targetUser.id })).error) return;
       setUserBadges([...userBadges, badge]);
     }
   };
@@ -4124,6 +4133,8 @@ function Links({ user }: { user: User | null }) {
   const addCustomLink = async () => {
     const label = customLabel.trim();
     if (!label || !customUrl.trim()) return;
+    // the label is the key, so a platform's name here would overwrite that platform's link
+    if (PLATFORMS.some((p) => p.id === label.toLowerCase())) { window.dispatchEvent(new CustomEvent("sire-error", { detail: `use the ${label} button above, or pick another label` })); return; }
     if (!(await saveLink(label, customUrl))) return;
     setCustomLabel("");
     setCustomUrl("");
@@ -4359,7 +4370,8 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
     if (!user) return;
     if (enabled) {
       setConfirming(false);
-      apiCall("template_toggle", { on: false });
+      const before = templates;
+      apiCall("template_toggle", { on: false }).then((res) => { if (res.error) { setEnabled(true); setTemplates(before); } });
       setEnabled(false);
       setTemplates((prev) => prev.filter((t) => t.user_id !== user.id));
     } else {
@@ -4459,7 +4471,12 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
       },
     }));
     apiCall("update", { data }).then((res) => {
-      if (res.error) { onUpdateUser?.(prev); window.alert(res.error); return; }
+      if (res.error) {
+        onUpdateUser?.(prev);
+        setStats((s) => ({ ...s, [t.user_id]: { ...s[t.user_id], installs: s[t.user_id].installs - 1, recent_installs: s[t.user_id].recent_installs - 1 } }));
+        window.alert(res.error);
+        return;
+      }
       apiCall("template_install", { targetUserId: t.user_id }).then(() => fetchMe()).then((d) => { if (d?.user) onUpdateUser?.(d.user); });
     });
   };
@@ -5962,7 +5979,13 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
     });
 
   const patchAbout = (patch: Partial<AboutPageConfig>) =>
-    setWidgets((prev) => ({ ...prev, about: prev.about ? { ...prev.about, ...patch } : prev.about }));
+    setWidgets((prev) => {
+      if (!prev.about) return prev;
+      const about = { ...prev.about, ...patch };
+      // a widget that was just cleared gives its pinned slot back
+      const emptied = ([["discordServer", "server"], ["lastfm", "lastfm"], ["roblox", "roblox"], ["clock", "clock"]] as const).filter(([field]) => field in patch && !patch[field]).map(([, key]) => key as string);
+      return { ...prev, about: emptied.length ? { ...about, side: (about.side || []).filter((k) => !emptied.includes(k)) } : about };
+    });
 
   const patchClock = (patch: Partial<ClockWidgetConfig>) =>
     setWidgets((prev) => ({ ...prev, about: prev.about?.clock ? { ...prev.about, clock: { ...prev.about.clock, ...patch } } : prev.about }));

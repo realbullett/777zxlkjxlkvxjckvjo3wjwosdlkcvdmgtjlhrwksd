@@ -24,8 +24,10 @@ export const Navbar = () => {
       setOpen(false);
       menuButton.current?.focus();
     };
+    const onTap = (e: PointerEvent) => { if (!(e.target as Element).closest?.("#nav-menu, [aria-controls='nav-menu']")) setOpen(false); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onTap);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onTap); };
   }, [open]);
 
   const links = (

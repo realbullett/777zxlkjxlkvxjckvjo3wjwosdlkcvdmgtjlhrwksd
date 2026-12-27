@@ -14,7 +14,7 @@ export default function TermsPage() {
           <button onClick={() => navigate("/")} className="hover:opacity-70 transition-opacity">
             <Logo ClassName="h-7 w-7" />
           </button>
-          <button onClick={() => navigate(-1)} className="text-sm text-white/55 hover:text-white/70 transition-colors">
+          <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"))} className="text-sm text-white/55 hover:text-white/70 transition-colors">
             go back
           </button>
         </div>

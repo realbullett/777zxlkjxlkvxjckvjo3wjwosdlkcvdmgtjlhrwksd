@@ -25,7 +25,7 @@ const Ops = {
 
 export default function handler(req, res, OpOverride) {
   const Op = OpOverride || req.query?.op || "";
-  const Fn = Ops[Op];
+  const Fn = Object.hasOwn(Ops, Op) ? Ops[Op] : null;
   if (!Fn) { res.status(404).json({ error: "unknown auth op" }); return; }
   if (req.method === "POST" && !SameOrigin(req)) { res.status(403).json({ error: "Cross-site request blocked" }); return; }
   return Fn(req, res);
