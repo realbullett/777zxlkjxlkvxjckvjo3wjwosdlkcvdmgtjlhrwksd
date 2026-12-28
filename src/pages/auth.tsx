@@ -95,6 +95,7 @@ export default function AuthPage() {
     const uid = params.get("uid");
     if (params.get("suspended") === "1") { setError("This account has been suspended."); }
     // the sign-in tab, because the closed sign-up tab hides errors
+    if (params.get("closed") === "1") { setError("New signups are closed for now. Existing accounts can still sign in."); }
     if (params.get("oauth_retry") === "1") { setIsSignUp(false); setError("Sign-in expired, try again."); }
     if (params.get("discord_success") === "true" || params.get("google_success") === "true") {
       if (uid) { navigate(`/dashboard?uid=${uid}`, { replace: true }); return; }

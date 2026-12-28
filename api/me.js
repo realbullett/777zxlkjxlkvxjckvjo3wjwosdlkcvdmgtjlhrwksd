@@ -58,6 +58,9 @@ const TEMPLATE_FIELDS = new Set([
   "audio_volume", "audio_autoplay", "audio_loop", "audio_shuffle", "cursor_effect",
   "avatar_shape", "avatar_size", "avatar_offset_x", "avatar_offset_y",
   "name_offset_x", "name_offset_y", "badge_offset_x", "badge_offset_y",
+  "panel_opacity", "panel_hidden", "panel_glow_mode", "panel_glow_color", "panel_glow_color_2", "panel_glow_spread",
+  "panel_pulse_enabled", "panel_pulse_type", "panel_pulse_color", "panel_pulse_speed",
+  "sparkle_intensity", "desc_effect", "desc_effect_speed", "banner_enabled",
   "tags",
 ]);
 
@@ -571,6 +574,11 @@ function SendBytes(req, res, buffer) {
   res.send(buffer.subarray(Start, End + 1));
 }
 
+// a suspended or hidden page takes its uploads with it
+async function OwnerBlocked(row) {
+  return !!(row.user_id && await One("SELECT 1 FROM users WHERE id = ? AND (COALESCE(suspended, 0) = 1 OR COALESCE(hidden, 0) = 1)", [row.user_id]));
+}
+
 async function hostServe(req, res) {
   const code = String(req.params?.code || req.query?.code || "").trim().split("?")[0].split("/")[0];
   const viaPath = String(req.path || "").startsWith("/f/");
@@ -579,7 +587,7 @@ async function hostServe(req, res) {
 
   let row = await One("SELECT * FROM hosted_files WHERE id = ? AND kind = ?", [code, kind]);
   if (!row) row = await One("SELECT * FROM hosted_files WHERE id = ?", [code]);
-  if (!row) { res.status(404).json({ error: "Not found" }); return; }
+  if (!row || await OwnerBlocked(row)) { res.status(404).json({ error: "Not found" }); return; }
 
   const buffer = BlobToBuffer(row.content);
   if (!buffer || !buffer.length) { res.status(404).json({ error: "Not found" }); return; }
@@ -616,7 +624,7 @@ async function assetServe(req, res) {
     row = await One("SELECT * FROM hosted_files WHERE path = ?", [C]);
     if (row) break;
   }
-  if (!row) { res.status(404).json({ error: "Not found" }); return; }
+  if (!row || await OwnerBlocked(row)) { res.status(404).json({ error: "Not found" }); return; }
   const buffer = BlobToBuffer(row.content);
   if (!buffer || !buffer.length) { res.status(404).json({ error: "Not found" }); return; }
   res.status(200)

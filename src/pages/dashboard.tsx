@@ -4095,6 +4095,7 @@ function Links({ user }: { user: User | null }) {
   const [urlInput, setUrlInput] = useState("");
   const [customLabel, setCustomLabel] = useState("");
   const [customUrl, setCustomUrl] = useState("");
+  const [editingLabel, setEditingLabel] = useState("");
 
   useEffect(() => {
     if (!user) return;
@@ -4136,6 +4137,11 @@ function Links({ user }: { user: User | null }) {
     // the label is the key, so a platform's name here would overwrite that platform's link
     if (PLATFORMS.some((p) => p.id === label.toLowerCase())) { window.dispatchEvent(new CustomEvent("sire-error", { detail: `use the ${label} button above, or pick another label` })); return; }
     if (!(await saveLink(label, customUrl))) return;
+    // a renamed link replaces the old one instead of sitting next to it
+    if (editingLabel && editingLabel !== label && links[editingLabel] && !(await apiCall("link_delete", { platform: editingLabel })).error) {
+      setLinks((prev) => { const n = { ...prev }; delete n[editingLabel]; return n; });
+    }
+    setEditingLabel("");
     setCustomLabel("");
     setCustomUrl("");
   };
@@ -4203,7 +4209,7 @@ function Links({ user }: { user: User | null }) {
                     <p className="text-xs text-white/55 truncate">{links[label]}</p>
                   </div>
                   <button
-                    onClick={() => { setCustomLabel(label); setCustomUrl(links[label]); }}
+                    onClick={() => { setEditingLabel(label); setCustomLabel(label); setCustomUrl(links[label]); }}
                     className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
                   >
                     edit
@@ -4455,7 +4461,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
     if (!user) return;
     const prev = { ...user };
     const data: Record<string, unknown> = {};
-    const Fields = ["description", "accent_color", "text_color", "background_color", "icon_color", "bg_effect_color", "primary_color", "secondary_color", "display_effect", "font", "bg_effect", "entry_text", "entry_font", "entry_color", "entry_effect", "monochrome_icons", "monochrome_badges", "show_username", "panel_mouse_follow", "audio_volume", "audio_autoplay", "audio_loop", "audio_shuffle", "cursor_effect", "avatar_shape", "avatar_size", "avatar_offset_x", "avatar_offset_y", "name_offset_x", "name_offset_y", "badge_offset_x", "badge_offset_y"];
+    const Fields = ["description", "accent_color", "text_color", "background_color", "icon_color", "bg_effect_color", "primary_color", "secondary_color", "display_effect", "font", "bg_effect", "entry_text", "entry_font", "entry_color", "entry_effect", "monochrome_icons", "monochrome_badges", "show_username", "panel_mouse_follow", "audio_volume", "audio_autoplay", "audio_loop", "audio_shuffle", "cursor_effect", "avatar_shape", "avatar_size", "avatar_offset_x", "avatar_offset_y", "name_offset_x", "name_offset_y", "badge_offset_x", "badge_offset_y", "panel_opacity", "panel_hidden", "panel_glow_mode", "panel_glow_color", "panel_glow_color_2", "panel_glow_spread", "panel_pulse_enabled", "panel_pulse_type", "panel_pulse_color", "panel_pulse_speed", "sparkle_intensity", "desc_effect", "desc_effect_speed", "banner_enabled"];
     for (const K of Fields) {
       const V = (t as unknown as Record<string, unknown>)[K];
       if (V !== undefined && V !== null) data[K] = V;

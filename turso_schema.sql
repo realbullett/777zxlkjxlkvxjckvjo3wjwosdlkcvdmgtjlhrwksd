@@ -126,7 +126,10 @@ CREATE TABLE IF NOT EXISTS templates (
   name_offset_y INTEGER DEFAULT 0,
   badge_offset_x INTEGER DEFAULT 0,
   badge_offset_y INTEGER DEFAULT 0,
-  tags TEXT DEFAULT '[]'
+  tags TEXT DEFAULT '[]',
+  panel_opacity INTEGER, panel_hidden INTEGER, panel_glow_mode TEXT, panel_glow_color TEXT, panel_glow_color_2 TEXT, panel_glow_spread INTEGER,
+  panel_pulse_enabled INTEGER, panel_pulse_type TEXT, panel_pulse_color TEXT, panel_pulse_speed INTEGER,
+  sparkle_intensity INTEGER, banner_enabled INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS links (
