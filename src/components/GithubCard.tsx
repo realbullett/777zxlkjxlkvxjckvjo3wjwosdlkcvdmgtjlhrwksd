@@ -17,7 +17,7 @@ type ShellProps = {
 };
 
 /** Card frame shared with TwitchCard. */
-export function ProfileCard({ instant, loading, error, image, name = "", sub, stats = [], href, action }: ShellProps) {
+export function ProfileCard({ instant, loading, error, image, icon, name = "", sub, stats = [], href, action }: ShellProps & { icon?: import("react").ReactNode }) {
   const [deadImage, setDeadImage] = useState("");
   return (
     <motion.div
@@ -42,7 +42,7 @@ export function ProfileCard({ instant, loading, error, image, name = "", sub, st
             <img src={image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" onError={() => setDeadImage(image)} />
           ) : (
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 font-semibold" style={text}>
-              {name.charAt(0).toUpperCase()}
+              {icon ?? name.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0 flex-1" style={text}>

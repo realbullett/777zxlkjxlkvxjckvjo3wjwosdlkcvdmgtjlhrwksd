@@ -21,11 +21,12 @@ import AboutPage from "../components/AboutPage";
 import SEO from "../components/SEO";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
-import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, CARD_LABELS, MAX_CARDS, cleanCardValue, browserTimeZone, type CardConfig, type CardKind, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, normalizeProjects, OWNER_ID, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
+import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, CARD_LABELS, MAX_CARDS, cleanCardValue, cardWidths, isSocial, browserTimeZone, type CardConfig, type CardKind, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, normalizeProjects, OWNER_ID, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
 import TagIcon from "../components/TagIcon";
 import { CLICK_SOUNDS, PlayClickSound } from "../lib/click-sounds";
 import { PanelTracer } from "../components/PanelTracer";
 import { LOOKS, SKIES, type Look } from "../lib/looks";
+import { GLASS_DEFAULT, glassStyle, parseGlass, writeGlass } from "../lib/glass";
 
 type User = {
   id: number;
@@ -61,6 +62,8 @@ type User = {
   bg_effect: string | null;
   song_platform: string | null;
   song_id: string | null;
+  song_color?: string | null;
+  panel_glass?: string | null;
   entry_text: string | null;
   entry_font: string | null;
   entry_color: string | null;
@@ -1278,6 +1281,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [entryPreview, setEntryPreview] = useState(entryText);
   const [songPlatform, setSongPlatform] = useState(user?.song_platform || "");
   const [songId, setSongId] = useState(user?.song_id || "");
+  const [songColor, setSongColor] = useState(user?.song_color || "");
   const [songLink, setSongLink] = useState("");
   const [songError, setSongError] = useState("");
   const songTouched = useRef(false);
@@ -1407,6 +1411,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     setHideDeco(!!user.hide_discord_decoration);
     if (user.song_platform) setSongPlatform(user.song_platform);
     if (user.song_id) setSongId(user.song_id);
+    setSongColor(user.song_color || "");
     setReady(true);
   }, [user]);
 
@@ -1443,9 +1448,9 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
 
   const [ready, setReady] = useState(false);
   const draft = useDraft(
-    { display_name: displayName, desc: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines, discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco, song_platform: songPlatform, song_id: songId, avatar_shape: avatarShape, avatar_size: avatarSize, avatar_offset_x: avatarOffsetX, avatar_offset_y: avatarOffsetY, name_offset_x: nameOffsetX, name_offset_y: nameOffsetY, badge_offset_x: badgeOffsetX, badge_offset_y: badgeOffsetY, desc_offset_x: descOffsetX, desc_offset_y: descOffsetY, song_offset_x: songOffsetX, song_offset_y: songOffsetY, discord_rpc_offset_x: rpcOffsetX, discord_rpc_offset_y: rpcOffsetY, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font: font, custom_font_scope: fontScope, entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, bg_effect: bgEffect, audio_volume: audioVolume, audio_autoplay: audioAutoplay, audio_loop: audioLoop, audio_shuffle: shuffleAudio },
+    { display_name: displayName, desc: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines, discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco, song_platform: songPlatform, song_id: songId, song_color: songColor, avatar_shape: avatarShape, avatar_size: avatarSize, avatar_offset_x: avatarOffsetX, avatar_offset_y: avatarOffsetY, name_offset_x: nameOffsetX, name_offset_y: nameOffsetY, badge_offset_x: badgeOffsetX, badge_offset_y: badgeOffsetY, desc_offset_x: descOffsetX, desc_offset_y: descOffsetY, song_offset_x: songOffsetX, song_offset_y: songOffsetY, discord_rpc_offset_x: rpcOffsetX, discord_rpc_offset_y: rpcOffsetY, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font: font, custom_font_scope: fontScope, entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, bg_effect: bgEffect, audio_volume: audioVolume, audio_autoplay: audioAutoplay, audio_loop: audioLoop, audio_shuffle: shuffleAudio },
     ready,
-    { display_name: setDisplayName, desc: setDesc, desc_effect: setDescEffect, desc_effect_speed: setDescSpeed, desc_lines: setDescLines, discord_rpc_enabled: setDiscordRpcEnabled, hide_discord_decoration: setHideDeco, song_platform: setSongPlatform, song_id: (val: any) => { setSongLink(""); songTouched.current = false; setSongId(val); }, avatar_shape: setAvatarShape, avatar_size: setAvatarSize, avatar_offset_x: setAvatarOffsetX, avatar_offset_y: setAvatarOffsetY, name_offset_x: setNameOffsetX, name_offset_y: setNameOffsetY, badge_offset_x: setBadgeOffsetX, badge_offset_y: setBadgeOffsetY, desc_offset_x: setDescOffsetX, desc_offset_y: setDescOffsetY, song_offset_x: setSongOffsetX, song_offset_y: setSongOffsetY, discord_rpc_offset_x: setRpcOffsetX, discord_rpc_offset_y: setRpcOffsetY, display_effect: setDisplayEffect, sparkle_intensity: setSparkleIntensity, font: setFont, custom_font_scope: setFontScope, entry_text: setEntryText, entry_font: setEntryFont, entry_color: setEntryColor, entry_effect: setEntryEffect, bg_effect: setBgEffect, audio_volume: setAudioVolume, audio_autoplay: setAudioAutoplay, audio_loop: setAudioLoop, audio_shuffle: setShuffleAudio },
+    { display_name: setDisplayName, desc: setDesc, desc_effect: setDescEffect, desc_effect_speed: setDescSpeed, desc_lines: setDescLines, discord_rpc_enabled: setDiscordRpcEnabled, hide_discord_decoration: setHideDeco, song_platform: setSongPlatform, song_color: setSongColor, song_id: (val: any) => { setSongLink(""); songTouched.current = false; setSongId(val); }, avatar_shape: setAvatarShape, avatar_size: setAvatarSize, avatar_offset_x: setAvatarOffsetX, avatar_offset_y: setAvatarOffsetY, name_offset_x: setNameOffsetX, name_offset_y: setNameOffsetY, badge_offset_x: setBadgeOffsetX, badge_offset_y: setBadgeOffsetY, desc_offset_x: setDescOffsetX, desc_offset_y: setDescOffsetY, song_offset_x: setSongOffsetX, song_offset_y: setSongOffsetY, discord_rpc_offset_x: setRpcOffsetX, discord_rpc_offset_y: setRpcOffsetY, display_effect: setDisplayEffect, sparkle_intensity: setSparkleIntensity, font: setFont, custom_font_scope: setFontScope, entry_text: setEntryText, entry_font: setEntryFont, entry_color: setEntryColor, entry_effect: setEntryEffect, bg_effect: setBgEffect, audio_volume: setAudioVolume, audio_autoplay: setAudioAutoplay, audio_loop: setAudioLoop, audio_shuffle: setShuffleAudio },
     async (patch) => {
       const data: Record<string, unknown> = { ...patch };
       if ("display_name" in data) data.display_name = displayName.trim() || null;
@@ -1834,19 +1839,15 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           {songPlatform && songId && (
             <div className="mb-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
               <p className="text-xs text-white/55 mb-2">Preview</p>
-              {songPlatform === "spotify" ? (
-                <iframe
-                  src={`https://open.spotify.com/embed/track/${songId}`}
-                  className="w-full h-[80px] rounded-lg"
-                  allow="autoplay; encrypted-media"
-                />
-              ) : (
-                <iframe
-                  src={`https://www.youtube.com/embed/${songId}?controls=1`}
-                  className="w-full aspect-video rounded-lg"
-                  allow="autoplay; encrypted-media"
-                />
-              )}
+              <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} color={songColor ?? user?.song_color} fill />
+              <div role="group" aria-label="Player colour" className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-xs text-white/55">Player colour</span>
+                <button type="button" aria-pressed={!songColor} onClick={() => setSongColor("")} className={`rounded-full border px-3 py-1 text-xs ${songColor ? "border-white/15 text-white/60" : "border-white bg-white text-black"}`}>Default</button>
+                {["#1db954", "#3b82f6", "#a855f7", "#f472b6", "#ef4444", "#fb923c"].map((c) => (
+                  <button key={c} type="button" aria-label={c} aria-pressed={songColor === c} onClick={() => setSongColor(c)} style={{ background: c }} className={`h-6 w-6 rounded-full border-2 ${songColor === c ? "border-white" : "border-transparent"}`} />
+                ))}
+                <input type="color" aria-label="Pick any colour" value={songColor || "#ffffff"} onChange={(e) => setSongColor(e.target.value)} className="h-7 w-9 cursor-pointer rounded bg-transparent" />
+              </div>
             </div>
           )}
           <div className="flex justify-end gap-2">
@@ -2003,7 +2004,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     </div>
 
     <div className="lg:w-[55%] flex-1 space-y-6">
-      <Preview user={user} displayName={displayName} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
+      <Preview user={user} displayName={displayName} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} songColor={songColor} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
 
       <div className="sl-surface rounded-[20px] p-5 space-y-4">
         <div className="flex items-center justify-between">
@@ -2834,7 +2835,7 @@ function FontLoadStatus({ url }: { url: string }) {
   return <p className="text-xs text-white/55 mt-1">checking font file…</p>;
 }
 
-function Preview({ user, displayName, desc, background, audio, profileAvatar, customCursor, displayEffect, sparkleIntensity, font, customFontUrl, customFontName, fontScope, videoBg, videoAudio, bgEffect, descEffect, descSpeed, descLines, avatarShape, avatarSize, avatarOffsetX, avatarOffsetY, onAvatarOffsetChange, banner, bannerEnabled, entryText, entryFont, entryColor, entryEffect, songPlatform, songId, showUsername, primaryColor, secondaryColor, accentColor, textColor, backgroundColor, iconColor, bgEffectColor, panelMouseFollow, cursorEffect: cursorEffectType, nameOffsetX, nameOffsetY, onNameOffsetChange, badgeOffsetX, badgeOffsetY, onBadgeOffsetChange, descOffsetX, descOffsetY, onDescOffsetChange, songOffsetX, songOffsetY, onSongOffsetChange, rpcOffsetX, rpcOffsetY, onRpcOffsetChange, badges, panelOpacity, panelHidden, glowMode, glowColor, glowColor2, glowSpread, pulseEnabled, pulseColor, pulseSpeed, pulseType, discordId, discordRpcEnabled }: { 
+function Preview({ user, displayName, desc, background, audio, profileAvatar, customCursor, displayEffect, sparkleIntensity, font, customFontUrl, customFontName, fontScope, videoBg, videoAudio, bgEffect, descEffect, descSpeed, descLines, avatarShape, avatarSize, avatarOffsetX, avatarOffsetY, onAvatarOffsetChange, banner, bannerEnabled, entryText, entryFont, entryColor, entryEffect, songPlatform, songId, songColor, panelGlass, showUsername, primaryColor, secondaryColor, accentColor, textColor, backgroundColor, iconColor, bgEffectColor, panelMouseFollow, cursorEffect: cursorEffectType, nameOffsetX, nameOffsetY, onNameOffsetChange, badgeOffsetX, badgeOffsetY, onBadgeOffsetChange, descOffsetX, descOffsetY, onDescOffsetChange, songOffsetX, songOffsetY, onSongOffsetChange, rpcOffsetX, rpcOffsetY, onRpcOffsetChange, badges, panelOpacity, panelHidden, glowMode, glowColor, glowColor2, glowSpread, pulseEnabled, pulseColor, pulseSpeed, pulseType, discordId, discordRpcEnabled }: { 
   user: User | null; 
   desc?: string;
   background: string | null; 
@@ -2866,6 +2867,8 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
   entryEffect?: string;
   songPlatform?: string;
   songId?: string;
+  songColor?: string;
+  panelGlass?: string;
   showUsername?: boolean;
   primaryColor?: string;
   secondaryColor?: string;
@@ -3079,7 +3082,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                   cardRef.current.style.transform = "";
                 }
               }}
-              className={`relative ${panelHidden ? "" : "glass-card rounded-3xl p-8 backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]"}`} style={{
+              className={`relative ${!panelHidden && parseGlass(panelGlass ?? user?.panel_glass) ? "panel-glass" : ""} ${panelHidden ? "" : "glass-card rounded-3xl p-8 backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]"}`} style={{
                 backgroundColor: (() => {
                   const base = accentColor || "rgba(255, 255, 255, 0.05)";
                   const opacity = panelHidden ? 0 : (panelOpacity ?? 100) / 100;
@@ -3094,6 +3097,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                   }
                   return base;
                 })(),
+                ...(!panelHidden && parseGlass(panelGlass ?? user?.panel_glass) ? glassStyle(parseGlass(panelGlass ?? user?.panel_glass)!, accentColor) : {}),
                 borderColor: panelHidden ? "transparent" : (primaryColor || "rgba(255, 255, 255, 0.1)"),
                 borderWidth: "1px",
                 borderStyle: "solid",
@@ -3255,7 +3259,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                         className="w-full max-w-md [&_iframe]:pointer-events-none"
                         style={{ x: songMX, y: songMY }}
                       >
-                        <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} fill />
+                        <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} color={songColor ?? user?.song_color} fill />
                       </motion.div>
                     )}
                   </div>
@@ -5131,6 +5135,11 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
   const [pulseType, setPulseType] = useState<string>(user?.panel_pulse_type || "pulse");
   const [panelOpacity, setPanelOpacity] = useState(user?.panel_opacity ?? 100);
   const [panelHidden, setPanelHidden] = useState(!!user?.panel_hidden);
+  const [panelGlass, setPanelGlass] = useState(user?.panel_glass || "");
+  const [glassAllowed, setGlassAllowed] = useState(false);
+  useEffect(() => {
+    if (user) FetchProfile(user.username).then((J) => setGlassAllowed(Array.isArray(J?.badges) && J.badges.includes("premium"))).catch(() => {});
+  }, [user?.username]);
   const [savingColors, setSavingColors] = useState(false);
   const [Bg, setBg] = useState<string | null>(null);
   const [VideoBg, setVideoBg] = useState<string | null>(null);
@@ -5180,13 +5189,14 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
     setPulseType(user.panel_pulse_type || "pulse");
     setPanelOpacity(user.panel_opacity ?? 100);
     setPanelHidden(!!user.panel_hidden);
+    setPanelGlass(user.panel_glass || "");
     setReady(true);
   }, [user?.id]);
   const [ready, setReady] = useState(false);
   const draft = useDraft(
-    { accent_color: accentColor, text_color: textColor, background_color: backgroundColor, icon_color: iconColor, bg_effect_color: bgEffectColor, primary_color: primaryColor, secondary_color: secondaryColor, panel_glow_mode: glowMode, panel_glow_color: glowColor, panel_glow_color_2: glowColor2, panel_glow_spread: glowSpread, panel_pulse_enabled: pulseOn, panel_pulse_color: pulseColor, panel_pulse_speed: pulseSpeed, panel_pulse_type: pulseType, panel_opacity: panelOpacity, panel_hidden: panelHidden },
+    { accent_color: accentColor, text_color: textColor, background_color: backgroundColor, icon_color: iconColor, bg_effect_color: bgEffectColor, primary_color: primaryColor, secondary_color: secondaryColor, panel_glow_mode: glowMode, panel_glow_color: glowColor, panel_glow_color_2: glowColor2, panel_glow_spread: glowSpread, panel_pulse_enabled: pulseOn, panel_pulse_color: pulseColor, panel_pulse_speed: pulseSpeed, panel_pulse_type: pulseType, panel_opacity: panelOpacity, panel_hidden: panelHidden, panel_glass: panelGlass },
     ready,
-    { accent_color: setAccentColor, text_color: setTextColor, background_color: setBackgroundColor, icon_color: setIconColor, bg_effect_color: setBgEffectColor, primary_color: setPrimaryColor, secondary_color: setSecondaryColor, panel_glow_mode: setGlowMode, panel_glow_color: setGlowColor, panel_glow_color_2: setGlowColor2, panel_glow_spread: setGlowSpread, panel_pulse_enabled: setPulseOn, panel_pulse_color: setPulseColor, panel_pulse_speed: setPulseSpeed, panel_pulse_type: setPulseType, panel_opacity: setPanelOpacity, panel_hidden: setPanelHidden },
+    { accent_color: setAccentColor, text_color: setTextColor, background_color: setBackgroundColor, icon_color: setIconColor, bg_effect_color: setBgEffectColor, primary_color: setPrimaryColor, secondary_color: setSecondaryColor, panel_glow_mode: setGlowMode, panel_glow_color: setGlowColor, panel_glow_color_2: setGlowColor2, panel_glow_spread: setGlowSpread, panel_pulse_enabled: setPulseOn, panel_pulse_color: setPulseColor, panel_pulse_speed: setPulseSpeed, panel_pulse_type: setPulseType, panel_opacity: setPanelOpacity, panel_hidden: setPanelHidden, panel_glass: setPanelGlass },
     async (patch) => {
       const { error } = await apiCall("update", { data: patch });
       if (error) return error;
@@ -5251,6 +5261,25 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
     <div className="flex flex-col lg:flex-row lg:gap-8 min-h-[calc(100vh-100px)]">
       <div className="lg:w-[45%] flex-1">
         <h1 className={TITLE}>Panel design</h1>
+        <div className="mb-8">
+          <h3 className="text-sm font-semibold text-white/80 mb-4">Glass panel <span className="text-xs font-normal text-white/45">Premium</span></h3>
+          <div className="sl-surface rounded-[20px] p-5 space-y-4">
+            <label className="flex items-center gap-2 text-xs text-white/60 cursor-pointer">
+              <Toggle checked={!!parseGlass(panelGlass)} onChange={(on: boolean) => { if (on && !glassAllowed) return window.alert("Glass panels are a premium feature."); setPanelGlass(on ? writeGlass(GLASS_DEFAULT) : ""); }} />
+              {glassAllowed || panelGlass ? "Make my panel glass" : "Unlock with Premium"}
+            </label>
+            {parseGlass(panelGlass) && ([["blur", "Blur", 40], ["tint", "Tint", 60], ["shine", "Shine", 100]] as const).map(([key, label, max]) => (
+              <label key={key} className="flex items-center justify-between gap-3 text-xs text-white/50 font-semibold">
+                {label}
+                <span className="flex items-center gap-3">
+                  <input type="range" min="0" max={max} disabled={!glassAllowed} value={parseGlass(panelGlass)![key]} onChange={(e) => setPanelGlass(writeGlass({ ...parseGlass(panelGlass)!, [key]: Number(e.target.value) }))} className="w-40 h-1 accent-blue-500 cursor-pointer" />
+                  <span className="w-8 text-right text-white/55">{parseGlass(panelGlass)![key]}</span>
+                </span>
+              </label>
+            ))}
+            <p className="text-xs text-white/55">Looks best over a picture, video or background effect. Tint uses your panel colour.</p>
+          </div>
+        </div>
         <div>
           <h3 id="sub-panel-opacity" className="text-sm font-semibold text-white/80 mb-4">Panel Opacity</h3>
           <div className="sl-surface rounded-[20px] p-5 space-y-4">
@@ -5390,7 +5419,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
         </div>
       </div>
       <div className="lg:w-[55%] flex-1 space-y-6">
-        <Preview user={user} desc={user?.description || ""} descEffect={(user as any)?.desc_effect || "none"} descSpeed={user?.desc_effect_speed ?? 50} descLines={user?.desc_lines?.length ? user.desc_lines : (user?.description ? [user.description] : [])} background={Bg} audio={AudioAsset} profileAvatar={Avatar} customCursor={Cursor} displayEffect={user?.display_effect ?? "none"} sparkleIntensity={user?.sparkle_intensity ?? 14} font={user?.font ?? "Inter"} customFontUrl={(user as any)?.custom_font_url ?? null} customFontName={(user as any)?.custom_font_name ?? null} fontScope={(user as any)?.custom_font_scope ?? "all"} videoBg={VideoBg} videoAudio={null} bgEffect={(user as any)?.bg_effect ?? "none"} avatarShape={(user as any)?.avatar_shape ?? "circle"} avatarSize={(user as any)?.avatar_size ?? 48} avatarOffsetX={moved.avatar_offset_x ?? (user as any)?.avatar_offset_x ?? 0} avatarOffsetY={moved.avatar_offset_y ?? (user as any)?.avatar_offset_y ?? 0} onAvatarOffsetChange={move("avatar")} banner={Banner} bannerEnabled={user?.banner_enabled ?? true} entryText={user?.entry_text || "click anywhere to enter"} entryFont={user?.entry_font || "Inter"} entryColor={user?.entry_color || "rgba(255,255,255,0.5)"} entryEffect={user?.entry_effect || "none"} songPlatform={(user as any)?.song_platform ?? ""} songId={(user as any)?.song_id ?? ""} showUsername={user?.show_username !== false} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={!!user?.panel_mouse_follow} cursorEffect={user?.cursor_effect || "none"} nameOffsetX={moved.name_offset_x ?? (user as any)?.name_offset_x ?? 0} nameOffsetY={moved.name_offset_y ?? (user as any)?.name_offset_y ?? 0} onNameOffsetChange={move("name")} badgeOffsetX={moved.badge_offset_x ?? (user as any)?.badge_offset_x ?? 0} badgeOffsetY={moved.badge_offset_y ?? (user as any)?.badge_offset_y ?? 0} onBadgeOffsetChange={move("badge")} descOffsetX={moved.desc_offset_x ?? (user as any)?.desc_offset_x ?? 0} descOffsetY={moved.desc_offset_y ?? (user as any)?.desc_offset_y ?? 0} onDescOffsetChange={move("desc")} songOffsetX={moved.song_offset_x ?? (user as any)?.song_offset_x ?? 0} songOffsetY={moved.song_offset_y ?? (user as any)?.song_offset_y ?? 0} onSongOffsetChange={move("song")} rpcOffsetX={moved.discord_rpc_offset_x ?? (user as any)?.discord_rpc_offset_x ?? 0} rpcOffsetY={moved.discord_rpc_offset_y ?? (user as any)?.discord_rpc_offset_y ?? 0} onRpcOffsetChange={move("discord_rpc")} badges={[]} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={null} discordRpcEnabled={false} />
+        <Preview panelGlass={panelGlass} user={user} desc={user?.description || ""} descEffect={(user as any)?.desc_effect || "none"} descSpeed={user?.desc_effect_speed ?? 50} descLines={user?.desc_lines?.length ? user.desc_lines : (user?.description ? [user.description] : [])} background={Bg} audio={AudioAsset} profileAvatar={Avatar} customCursor={Cursor} displayEffect={user?.display_effect ?? "none"} sparkleIntensity={user?.sparkle_intensity ?? 14} font={user?.font ?? "Inter"} customFontUrl={(user as any)?.custom_font_url ?? null} customFontName={(user as any)?.custom_font_name ?? null} fontScope={(user as any)?.custom_font_scope ?? "all"} videoBg={VideoBg} videoAudio={null} bgEffect={(user as any)?.bg_effect ?? "none"} avatarShape={(user as any)?.avatar_shape ?? "circle"} avatarSize={(user as any)?.avatar_size ?? 48} avatarOffsetX={moved.avatar_offset_x ?? (user as any)?.avatar_offset_x ?? 0} avatarOffsetY={moved.avatar_offset_y ?? (user as any)?.avatar_offset_y ?? 0} onAvatarOffsetChange={move("avatar")} banner={Banner} bannerEnabled={user?.banner_enabled ?? true} entryText={user?.entry_text || "click anywhere to enter"} entryFont={user?.entry_font || "Inter"} entryColor={user?.entry_color || "rgba(255,255,255,0.5)"} entryEffect={user?.entry_effect || "none"} songPlatform={(user as any)?.song_platform ?? ""} songId={(user as any)?.song_id ?? ""} showUsername={user?.show_username !== false} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={!!user?.panel_mouse_follow} cursorEffect={user?.cursor_effect || "none"} nameOffsetX={moved.name_offset_x ?? (user as any)?.name_offset_x ?? 0} nameOffsetY={moved.name_offset_y ?? (user as any)?.name_offset_y ?? 0} onNameOffsetChange={move("name")} badgeOffsetX={moved.badge_offset_x ?? (user as any)?.badge_offset_x ?? 0} badgeOffsetY={moved.badge_offset_y ?? (user as any)?.badge_offset_y ?? 0} onBadgeOffsetChange={move("badge")} descOffsetX={moved.desc_offset_x ?? (user as any)?.desc_offset_x ?? 0} descOffsetY={moved.desc_offset_y ?? (user as any)?.desc_offset_y ?? 0} onDescOffsetChange={move("desc")} songOffsetX={moved.song_offset_x ?? (user as any)?.song_offset_x ?? 0} songOffsetY={moved.song_offset_y ?? (user as any)?.song_offset_y ?? 0} onSongOffsetChange={move("song")} rpcOffsetX={moved.discord_rpc_offset_x ?? (user as any)?.discord_rpc_offset_x ?? 0} rpcOffsetY={moved.discord_rpc_offset_y ?? (user as any)?.discord_rpc_offset_y ?? 0} onRpcOffsetChange={move("discord_rpc")} badges={[]} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={null} discordRpcEnabled={false} />
       </div>
     {Toast ? (
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[300] bg-black/85 border border-white/10 text-white/90 text-xs px-4 py-2 rounded-lg shadow-lg">{Toast}</div>
@@ -6215,10 +6244,31 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
             <span className="text-xs font-mono text-white/55">{cards.length}/{MAX_CARDS}</span>
           </div>
           <p className="text-xs text-white/55 mb-3">shown in this order by the cards layout. hit save when done.</p>
+          {user && user.profile_layout !== "cards" && (
+            <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">
+              <span>Your page uses the {user.profile_layout || "classic"} layout, so these cards are not showing.</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const { error } = await apiCall("update", { data: { profile_layout: "cards" } });
+                  if (error) { window.alert(error); return; }
+                  onUpdateUser?.({ ...user, profile_layout: "cards" });
+                }}
+                className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500"
+              >
+                Switch to cards layout
+              </button>
+            </div>
+          )}
           <ol className="mb-3 space-y-1.5">
             {cards.map((card, i) => (
               <li key={`${i}:${card.kind}:${card.value}`} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/75">
                 <span className="min-w-0 flex-1 truncate">{CARD_LABELS[card.kind]}{card.value ? ` · ${card.value}` : ""}</span>
+                <select aria-label={`size of ${CARD_LABELS[card.kind]} card`} value={card.size || ""} onChange={(e) => setCards(cards.map((c, j) => (j === i ? { kind: c.kind, value: c.value, ...(e.target.value ? { size: e.target.value as "half" | "full" } : {}) } : c)))} className="rounded-lg border border-white/10 bg-[#0d1322] px-1.5 py-1 text-xs text-white/75">
+                  <option value="">auto</option>
+                  <option value="half">half</option>
+                  <option value="full">full width</option>
+                </select>
                 {([[-1, "up", "↑"], [1, "down", "↓"]] as const).map(([step, word, arrow]) => (
                   <button
                     key={word}
@@ -6239,6 +6289,22 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
               </li>
             ))}
           </ol>
+          {cards.length > 0 && (
+            <div className="mb-3 space-y-2">
+              <label className="flex items-center gap-2 text-xs text-white/55">
+                Cards sit
+                <select aria-label="cards position" value={widgets.cardsBelow ? "below" : "above"} onChange={(e) => setWidgets((prev) => ({ ...prev, cardsBelow: e.target.value === "below" }))} className="rounded-lg border border-white/10 bg-[#0d1322] px-2 py-1 text-xs text-white/75">
+                  <option value="above">above your links</option>
+                  <option value="below">below your links</option>
+                </select>
+              </label>
+              <div aria-hidden="true" className="grid max-w-[260px] grid-cols-2 gap-1">
+                {cards.map((c, i) => (
+                  <div key={i} className={`truncate rounded-md border border-white/10 bg-white/[0.05] px-2 py-2 text-[11px] text-white/60 ${cardWidths(cards)[i] ? "col-span-2" : ""}`}>{CARD_LABELS[c.kind]}</div>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <select aria-label="card type" value={cardKind} onChange={(e) => { setCardKind(e.target.value as CardKind); setCardInput(""); setCardHint(""); }} className="bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500/50 [&>option]:bg-neutral-900">
               {(Object.keys(CARD_LABELS) as CardKind[]).map((k) => <option key={k} value={k}>{CARD_LABELS[k]}</option>)}
@@ -6255,7 +6321,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                 value={cardInput}
                 onChange={(e) => setCardInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && cards.length < MAX_CARDS) addCard(); }}
-                placeholder={cardKind === "server" ? "discord.gg/invite" : "username"}
+                placeholder={cardKind === "server" ? "discord.gg/invite" : isSocial(cardKind) ? "username or profile link" : "username"}
                 className="min-w-0 flex-1 bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500/50"
               />
             )}
@@ -6338,7 +6404,6 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                     <div className="flex flex-wrap gap-1.5">
                       {LANGUAGE_TAGS
                         .filter((l) => !(widgets.about.tags || []).some((t) => t.toLowerCase() === l.toLowerCase()))
-                        .slice(0, MAX_TAGS - widgets.about.tags.length)
                         .map((l) => (
                           <button
                             key={l}
@@ -6437,6 +6502,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                     <span className="text-xs font-mono text-white/55">{(widgets.about.side || []).length}/{MAX_SIDE_WIDGETS}</span>
                   </div>
                   <p id="sub-pinned-widgets" className="text-xs text-white/55 mb-3 leading-relaxed">pick up to 3 widgets to dock on the right side of your main page, next to your info. off by default — pinned widgets stay on your about page too. hit save below when done.</p>
+                  {user?.profile_layout === "cards" && <p role="alert" className="mb-3 rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">The cards layout has no side column, so pins only show on the About page.</p>}
                   <div className="flex gap-1.5 mb-3">
                     <div className="flex-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-2 text-center text-xs text-white/50">profile info</div>
                     {(widgets.about.side || []).map((k) => (
@@ -6528,7 +6594,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
           <div className="sl-surface rounded-[20px] p-6 mb-6">
             <div className="flex items-center justify-between mb-4">
               <p id="sub-projects" className="text-xs font-semibold text-blue-300/80">
-                {user?.id === OWNER_ID ? "" : "page 4 · "}my projects ({widgets.projects.projects.length}/{MAX_PROJECTS})
+                {widgets.pages < 4 ? "shows once you have 4 pages · " : "page 4 · "}my projects ({widgets.projects.projects.length}/{MAX_PROJECTS})
               </p>
               <button
                 onClick={addProject}

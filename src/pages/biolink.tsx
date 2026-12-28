@@ -9,6 +9,8 @@ import { RainEffect, SnowEffect, AuroraEffect, TvStaticEffect, ParticlesEffect, 
 import { ConstellationEffect, FirefliesEffect, WarpEffect, RipplesEffect } from "../components/ExtraEffects";
 import NameFx from "../components/NameFx";
 import SongPlayer from "../components/SongPlayer";
+import SocialCard from "../components/SocialCard";
+import { glassStyle, parseGlass } from "../lib/glass";
 import VolumeControl from "../components/VolumeControl";
 import { PanelTracer } from "../components/PanelTracer";
 import DiscordRPC from "../components/DiscordRPC";
@@ -27,7 +29,7 @@ import ProjectsPage from "../components/ProjectsPage";
 import ScrollBackdrop from "../components/ScrollBackdrop";
 import SireBackdrop from "../components/SireBackdrop";
 import { buttonClass } from "../components/ui";
-import { normalizeWidgets, defaultLabel, type CardConfig } from "../lib/widgets";
+import { cardWidths, isSocial, normalizeWidgets, defaultLabel, type CardConfig } from "../lib/widgets";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { PlayClickSound } from "../lib/click-sounds";
 import VerificationGate from "../components/VerificationGate";
@@ -134,6 +136,8 @@ type User = {
   bg_effect: string | null;
   song_platform: string | null;
   song_id: string | null;
+  song_color?: string | null;
+  panel_glass?: string | null;
   entry_text: string | null;
   entry_font: string | null;
   entry_color: string | null;
@@ -207,6 +211,7 @@ function CardSlot({ card, discordId }: { card: CardConfig; discordId?: string | 
   if (kind === "twitch") return <TwitchCard config={{ username: value }} instant />;
   if (kind === "roblox") return <RobloxSlot username={value} />;
   if (kind === "server") return <ServerSlot code={value} />;
+  if (isSocial(kind)) return <SocialCard kind={kind} value={value} />;
   return (
     <div className={`empty:hidden ${CARD_FRAME}`}>
       {kind === "rpc" && discordId ? <DiscordRPC discordId={discordId} /> : null}
@@ -875,6 +880,7 @@ export default function Biolink() {
   );
 
   const isPremium = badges.includes("premium");
+  const glass = isPremium && !user.panel_hidden ? parseGlass(user.panel_glass) : null;
   const widgetCfg = normalizeWidgets(user.widgets);
   const pageCount = isPremium ? widgetCfg.pages : Math.min(widgetCfg.pages, 2);
   const hasSongPage = pageCount >= 3 && !!widgetCfg.song;
@@ -903,14 +909,7 @@ export default function Biolink() {
   }).slice(0, user.profile_layout === "cards" ? 0 : 3);
   const IsCards = user.profile_layout === "cards";
   const cards = widgetCfg.cards.filter((x) => x.kind !== "rpc" || !!(user.discord_rpc_enabled && user.discord_id));
-  // Last.fm needs the full width; so does a card that would sit alone on its row
-  const wideCard = cards.map((x) => x.kind === "lastfm");
-  let alone = -1;
-  wideCard.forEach((wide, i) => {
-    if (!wide) alone = alone < 0 ? i : -1;
-    else if (alone >= 0) { wideCard[alone] = true; alone = -1; }
-  });
-  if (alone >= 0) wideCard[alone] = true;
+  const wideCard = cardWidths(cards);
   const hasSide = sideKeys.length > 0;
   const featFm = sideKeys.length === 3 && sideKeys.includes("lastfm");
   const ProfileLayout = user.profile_layout || "classic";
@@ -1281,7 +1280,7 @@ export default function Biolink() {
                 cardRef.current.style.transform = "";
               }
             }}
-            className={`relative ${user?.panel_hidden ? "" : `glass-card ${IsCards ? "!rounded-2xl p-4 sm:p-5" : "rounded-3xl p-8"} ${FlowMeta ? "" : "max-sm:pb-16"} backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]`} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
+            className={`relative ${glass ? "panel-glass" : ""} ${user?.panel_hidden ? "" : `glass-card ${IsCards ? "!rounded-2xl p-4 sm:p-5" : "rounded-3xl p-8"} ${FlowMeta ? "" : "max-sm:pb-16"} backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]`} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
             style={{
               backgroundColor: (() => {
                 if (user?.panel_hidden) return "transparent";
@@ -1298,6 +1297,7 @@ export default function Biolink() {
                 }
                 return base;
               })(),
+              ...(glass ? glassStyle(glass, user?.accent_color) : {}),
               borderColor: user?.panel_hidden ? "transparent" : "var(--primary-color, rgba(255, 255, 255, 0.1))",
               borderWidth: "1px",
               borderStyle: "solid",
@@ -1344,7 +1344,7 @@ export default function Biolink() {
                   </div>
                 </motion.div>
                 {user.description || user.desc_lines?.length ? <motion.div variants={dropItem} className="[&>div]:!transform-none [&_p]:!mb-0">{descEl}</motion.div> : null}
-                {cards.length > 0 && (
+                {!widgetCfg.cardsBelow && cards.length > 0 && (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {cards.map((card, i) => (
                       <motion.div key={`${i}:${card.kind}:${card.value}`} variants={dropItem} className={`min-w-0 ${wideCard[i] ? "sm:col-span-2" : ""}`}>
@@ -1354,9 +1354,18 @@ export default function Biolink() {
                   </div>
                 )}
                 {Object.keys(links).length > 0 ? <motion.div variants={dropItem} className="[&>div]:!mb-0">{linksEl}</motion.div> : null}
+                {widgetCfg.cardsBelow && cards.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {cards.map((card, i) => (
+                      <motion.div key={`${i}:${card.kind}:${card.value}`} variants={dropItem} className={`min-w-0 ${wideCard[i] ? "sm:col-span-2" : ""}`}>
+                        <CardSlot card={card} discordId={user.discord_id} />
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
                 {user.song_platform && user.song_id ? (
                   <motion.div variants={dropItem} className="w-full">
-                    <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} fill />
+                    <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} color={user.song_color} fill />
                   </motion.div>
                 ) : audio && !hasSongPage && !Preview ? (
                   <AudioBar audio={audioRef} volume={Muted ? 0 : Volume} onVolume={ChangeVolume} />
@@ -1422,7 +1431,7 @@ export default function Biolink() {
                   )}
                   {user.song_platform && user.song_id && (
                     <div className={user.song_platform === "spotify" ? "w-full" : "w-full max-w-xs"} style={{ transform: `translate(${user.song_offset_x || 0}px, ${user.song_offset_y || 0}px)` }}>
-                      <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} />
+                      <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} color={user.song_color} />
                     </div>
                   )}
                 </div>

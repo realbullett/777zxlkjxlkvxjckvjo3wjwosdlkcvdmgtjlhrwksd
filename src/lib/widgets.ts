@@ -71,6 +71,20 @@ export const LANGUAGE_TAGS = [
   "HTML",
   "CSS",
   "SQL",
+  "Luau",
+  "React",
+  "Node.js",
+  "Tailwind",
+  "Figma",
+  "Photoshop",
+  "Illustrator",
+  "Premiere Pro",
+  "After Effects",
+  "DaVinci Resolve",
+  "Blender",
+  "Unity",
+  "Unreal Engine",
+  "Roblox Studio",
 ];
 
 export type SongPageConfig = {
@@ -108,6 +122,27 @@ export const projectLink = (raw: unknown): string => {
 };
 
 // the "cards" profile layout: an ordered list, so there can be two of a kind
+// link cards: [name, button text, address the handle is added to]
+export const SOCIALS = {
+  youtube: ["YouTube", "Watch on YouTube", "https://www.youtube.com/@"],
+  instagram: ["Instagram", "Follow", "https://www.instagram.com/"],
+  tiktok: ["TikTok", "Follow", "https://www.tiktok.com/@"],
+  x: ["X", "Follow", "https://x.com/"],
+  snapchat: ["Snapchat", "Add me", "https://www.snapchat.com/add/"],
+  telegram: ["Telegram", "Message", "https://t.me/"],
+  reddit: ["Reddit", "View profile", "https://www.reddit.com/user/"],
+  steam: ["Steam", "View profile", "https://steamcommunity.com/id/"],
+  kick: ["Kick", "Watch on Kick", "https://kick.com/"],
+  spotify: ["Spotify profile", "Listen", "https://open.spotify.com/user/"],
+  chess: ["Chess.com", "View profile", "https://www.chess.com/member/"],
+  lichess: ["Lichess", "View profile", "https://lichess.org/@/"],
+} as const;
+export type SocialKind = keyof typeof SOCIALS;
+export const isSocial = (kind: string): kind is SocialKind => Object.prototype.hasOwnProperty.call(SOCIALS, kind);
+export const socialUrl = (kind: SocialKind, value: string) =>
+  (kind === "steam" && /^\d{17}$/.test(value) ? "https://steamcommunity.com/profiles/" : SOCIALS[kind][2]) + encodeURIComponent(value);
+const HANDLE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$/;
+
 export const CARD_LABELS = {
   server: "Discord server",
   rpc: "Discord status",
@@ -116,9 +151,10 @@ export const CARD_LABELS = {
   twitch: "Twitch",
   lastfm: "Last.fm",
   clock: "Clock",
+  ...(Object.fromEntries(Object.entries(SOCIALS).map(([k, v]) => [k, v[0]])) as Record<SocialKind, string>),
 };
 export type CardKind = keyof typeof CARD_LABELS;
-export type CardConfig = { kind: CardKind; value: string };
+export type CardConfig = { kind: CardKind; value: string; size?: "half" | "full" };
 export const MAX_CARDS = 6;
 
 // api/me.js checks the same patterns on save
@@ -130,6 +166,7 @@ const CARD_VALUES: Record<CardKind, RegExp> = {
   twitch: /^[A-Za-z0-9_]{1,25}$/,
   lastfm: /^[A-Za-z0-9_-]{1,64}$/,
   clock: /^[A-Za-z0-9_+/-]{1,64}$/,
+  ...(Object.fromEntries(Object.keys(SOCIALS).map((k) => [k, HANDLE])) as Record<SocialKind, RegExp>),
 };
 
 // Intl throws on an unknown zone, which would blank the whole profile
@@ -149,7 +186,10 @@ export function cleanCardValue(kind: CardKind, raw: unknown): string {
   if (kind === "rpc") return "";
   let s = String(raw || "").trim();
   if (kind === "server") s = s.replace(/^(https?:\/\/)?(www\.)?(discord\.gg|discord\.com\/invite)\//i, "").split(/[/?#]/)[0];
-  else if (kind !== "clock") {
+  else if (isSocial(kind)) {
+    // a pasted link keeps its last part; a YouTube channel id is not a handle
+    s = /\/channel\//i.test(s) ? "" : (s.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop() || "").replace(/^@/, "");
+  } else if (kind !== "clock") {
     s = s.replace(/^(https?:\/\/)?(www\.)?(github\.com|twitch\.tv|last\.fm\/user)\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
   }
   return validCard(kind, s) ? s : "";
@@ -161,11 +201,25 @@ export function normalizeCards(raw: unknown): CardConfig[] {
     .filter((x): x is CardConfig => !!x && typeof x.value === "string" && Object.prototype.hasOwnProperty.call(CARD_VALUES, x.kind))
     .filter((x) => validCard(x.kind, x.value))
     .slice(0, MAX_CARDS)
-    .map(({ kind, value }) => ({ kind, value }));
+    .map(({ kind, value, size }) => (size === "half" || size === "full" ? { kind, value, size } : { kind, value }));
+}
+
+// which cards take the whole row: chosen size first, then Last.fm, then one left alone on its row
+export function cardWidths(cards: CardConfig[]): boolean[] {
+  const wide = cards.map((c) => c.size === "full" || (!c.size && c.kind === "lastfm"));
+  let alone = -1;
+  const fill = () => { if (alone >= 0 && !cards[alone].size) wide[alone] = true; alone = -1; };
+  wide.forEach((w, i) => {
+    if (w) fill();
+    else alone = alone < 0 ? i : -1;
+  });
+  fill();
+  return wide;
 }
 
 export type WidgetsConfig = {
   cards: CardConfig[];
+  cardsBelow?: boolean;
   pages: number;
   about: AboutPageConfig | null;
   song: SongPageConfig | null;
@@ -254,6 +308,7 @@ export function normalizeWidgets(raw: unknown): WidgetsConfig {
     : [];
   return {
     cards: normalizeCards(w.cards),
+    cardsBelow: !!w.cardsBelow,
     pages,
     about: pages >= 2 ? {
       title: String(a?.title || "About me"),
@@ -420,5 +475,7 @@ export const findMyTimeZone = (): Promise<string> =>
 if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
   console.assert(cleanCardValue("github", "https://github.com/a-b/repo") === "a-b", "card: link");
   console.assert(cleanCardValue("twitch", "<b>") === "", "card: html");
+  console.assert(cleanCardValue("instagram", "https://instagram.com/a.b_c/?x=1") === "a.b_c" && cleanCardValue("x", "..") === "", "card: social");
+  console.assert(cardWidths([{ kind: "x", value: "a" }]).join() === "true" && cardWidths([{ kind: "x", value: "a", size: "half" }]).join() === "false", "card: widths");
   console.assert(normalizeCards([{ kind: "nope", value: "x" }, ...Array(8).fill({ kind: "server", value: "abc" })]).length === MAX_CARDS, "card: unknown and cap");
 }

@@ -19,7 +19,7 @@ function IsNeonHex(Hex) {
 const USER_FIELDS = new Set([
   "username", "alias", "display_name", "description", "accent_color", "text_color", "background_color",
   "icon_color", "bg_effect_color", "primary_color", "secondary_color", "show_username",
-  "display_effect", "sparkle_intensity", "font", "video_audio", "bg_effect", "song_platform", "song_id",
+  "display_effect", "sparkle_intensity", "font", "video_audio", "bg_effect", "song_platform", "song_id", "song_color", "panel_glass",
   "entry_text", "entry_font", "entry_color", "entry_effect", "desc_effect",
   "desc_effect_speed", "desc_lines", "monochrome_icons", "monochrome_badges",
   "banner_enabled", "seo_title", "seo_description", "seo_image", "seo_favicon",
@@ -241,6 +241,8 @@ async function EnsureSchema() {
   if (SchemaReady) return;
   const D = Db();
   await Promise.allSettled([
+    D.execute("ALTER TABLE users ADD COLUMN panel_glass TEXT NOT NULL DEFAULT ''"),
+    D.execute("ALTER TABLE users ADD COLUMN song_color TEXT NOT NULL DEFAULT ''"),
     D.execute("CREATE TABLE IF NOT EXISTS template_installs (user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, template_user_id INTEGER NOT NULL, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (user_id, template_user_id))"),
     D.execute("CREATE TABLE IF NOT EXISTS template_favorites (user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, template_user_id INTEGER NOT NULL, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (user_id, template_user_id))"),
     D.execute("CREATE TABLE IF NOT EXISTS upload_chunks (upload_id TEXT NOT NULL, user_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (upload_id, idx))"),
@@ -912,6 +914,14 @@ export default async function handler(req, res) {
       if (data.font !== undefined) {
         data.font = String(data.font).slice(0, 64);
       }
+      if (data.panel_glass !== undefined) {
+        data.panel_glass = String(data.panel_glass || "");
+        if (data.panel_glass && !/^\d{1,3},\d{1,3},\d{1,3}$/.test(data.panel_glass)) { res.status(400).json({ error: "Invalid glass setting" }); return; }
+      }
+      if (data.song_color !== undefined) {
+        data.song_color = String(data.song_color || "").trim().toLowerCase();
+        if (data.song_color && !/^#[0-9a-f]{6}$/.test(data.song_color)) { res.status(400).json({ error: "player colour has to be a hex colour" }); return; }
+      }
       if (data.badge_color !== undefined) {
         const Hex = String(data.badge_color || "").trim().toLowerCase();
         if (!Hex) data.badge_color = "";
@@ -967,6 +977,9 @@ export default async function handler(req, res) {
           server: /^[A-Za-z0-9-]{1,32}$/, rpc: /^$/, roblox: /^[A-Za-z0-9_]{1,32}$/, github: /^[A-Za-z0-9-]{1,39}$/,
           twitch: /^[A-Za-z0-9_]{1,25}$/, lastfm: /^[A-Za-z0-9_-]{1,64}$/, clock: /^[A-Za-z0-9_+/-]{1,64}$/,
         };
+        for (const k of ["youtube", "instagram", "tiktok", "x", "snapchat", "telegram", "reddit", "steam", "kick", "spotify", "chess", "lichess"]) {
+          CARD_VALUES[k] = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$/;
+        }
         const cards = w.cards ?? [];
         if (!Array.isArray(cards) || cards.length > 6 || !cards.every((x) => x && typeof x.value === "string" && typeof x.kind === "string" && Object.hasOwn(CARD_VALUES, x.kind) && CARD_VALUES[x.kind].test(x.value))) {
           res.status(400).json({ error: "One of your cards isn't valid. Remove it, then save." });
@@ -1000,13 +1013,15 @@ export default async function handler(req, res) {
           res.status(400).json({ error: "A project link isn't a web address. Fix it or clear it, then save." });
           return;
         }
+        // a video already saved stays when premium has lapsed; only a new one is refused
+        const savedVideos = new Set((keptProjects?.projects || []).map((x) => x?.video).filter(Boolean));
         const projectList = Array.isArray(p.projects)
           ? p.projects
               .filter((x) => x && typeof x === "object" && !Array.isArray(x))
               .slice(0, 4)
               .map((x) => ({
                 banner: String(x.banner || "").slice(0, 500),
-                video: canFullWidgets ? String(x.video || "").slice(0, 500) : "",
+                video: canFullWidgets || savedVideos.has(x.video) ? String(x.video || "").slice(0, 500) : "",
                 name: String(x.name || "").slice(0, 80),
                 description: String(x.description || "").slice(0, 200),
                 url: ProjectLink(x.url),
@@ -1020,7 +1035,8 @@ export default async function handler(req, res) {
         // The dashboard sends projects: null while they are hidden (under 4 pages); keep what is stored.
         const storedProjects = w.projects ? null : keptProjects || null;
         data.widgets = {
-          cards: cards.map(({ kind, value }) => ({ kind, value })),
+          cards: cards.map(({ kind, value, size }) => (size === "half" || size === "full" ? { kind, value, size } : { kind, value })),
+          cardsBelow: !!w.cardsBelow,
           pages,
           about: {
             title: String(a.title || "About me").slice(0, 80),
@@ -1052,7 +1068,9 @@ export default async function handler(req, res) {
       // Only a change is checked, so a value saved earlier can be sent again.
       const current = (await One("SELECT * FROM users WHERE id = ?", [uid])) || {};
       const premiumField = Object.keys(data).find((k) => PREMIUM_VALUES[k] && PREMIUM_VALUES[k].has(String(data[k])) && String(data[k]) !== String(current[k]));
-      if (premiumField && !(await isPremiumUser(uid))) {
+      // turning glass off is always allowed
+      const newGlass = !!data.panel_glass && data.panel_glass !== String(current.panel_glass || "");
+      if ((premiumField || newGlass) && !(await isPremiumUser(uid))) {
         res.status(403).json({ error: "This is a premium feature." });
         return;
       }
