@@ -21,11 +21,12 @@ import AboutPage from "../components/AboutPage";
 import SEO from "../components/SEO";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
-import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, CARD_LABELS, MAX_CARDS, cleanCardValue, cardWidths, isSocial, browserTimeZone, type CardConfig, type CardKind, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, normalizeProjects, OWNER_ID, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
+import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, CARD_LABELS, MAX_CARDS, uploadMb, cleanCardValue, cardWidths, isSocial, browserTimeZone, type CardConfig, type CardKind, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, normalizeProjects, OWNER_ID, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
 import TagIcon from "../components/TagIcon";
 import { CLICK_SOUNDS, PlayClickSound } from "../lib/click-sounds";
 import { PanelTracer } from "../components/PanelTracer";
 import { LOOKS, SKIES, type Look } from "../lib/looks";
+import LiquidLens from "../components/LiquidLens";
 import { GLASS_DEFAULT, glassStyle, parseGlass, writeGlass } from "../lib/glass";
 
 type User = {
@@ -223,17 +224,39 @@ const FileToBase64 = (File: File): Promise<string> => new Promise((Resolve, Reje
   Reader.readAsDataURL(File);
 });
 
+const CHUNK = 2000000;
+// a file too big for one request goes up in pieces; returns the id the server joins them by
+const sendChunks = async (type: string, base64: string): Promise<string> => {
+  const uploadId = (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `u${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const total = Math.ceil(base64.length / CHUNK);
+  for (let i = 0; i < total; i++) {
+    const r = await fetch("/api/me?action=assetChunk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assetType: type, uploadId, index: i, total, chunk: base64.slice(i * CHUNK, (i + 1) * CHUNK) }),
+    });
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d || d.error) throw new Error(d?.error || "upload failed");
+  }
+  return uploadId;
+};
+
 const uploadFile = async (file: File, kind: "media" | "file") => {
   const contentBase64 = await FileToBase64(file);
+  // hosted files share the chunk store; "background" only picks the size limit there
+  const body = contentBase64.length > CHUNK ? { uploadId: await sendChunks("background", contentBase64) } : { contentBase64 };
   const r = await fetch(`/api/me?action=hostPrepare`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ filename: file.name, contentBase64, contentType: file.type || null, kind }),
+    body: JSON.stringify({ filename: file.name, contentType: file.type || null, kind, ...body }),
   });
-  const d = await r.json();
-  if (!r.ok || d.error) throw new Error(d.error || "Upload failed");
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d || d.error) throw new Error(d?.error || "Upload failed");
   return d;
 };
+
+// the signed-in account, for upload limits in places that are not handed the user
+let myUid: number | undefined;
 
 // Stores a file in one of the user's asset slots (chunked when large) and returns its URL.
 const sendAsset = async (type: string, file: File, extra: Record<string, unknown> = {}): Promise<string> => {
@@ -250,18 +273,9 @@ const sendAsset = async (type: string, file: File, extra: Record<string, unknown
     return d;
   };
   const meta = { filename: file.name, contentType: file.type || null, ...extra };
-  const CHUNK = 2000000;
-  let d;
-  if (contentBase64.length > CHUNK) {
-    const uploadId = (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `u${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    const total = Math.ceil(contentBase64.length / CHUNK);
-    for (let i = 0; i < total; i++) {
-      await post("assetChunk", { uploadId, index: i, total, chunk: contentBase64.slice(i * CHUNK, (i + 1) * CHUNK) });
-    }
-    d = await post("assetUpload", { ...meta, uploadId });
-  } else {
-    d = await post("assetUpload", { ...meta, contentBase64 });
-  }
+  const d = contentBase64.length > CHUNK
+    ? await post("assetUpload", { ...meta, uploadId: await sendChunks(type, contentBase64) })
+    : await post("assetUpload", { ...meta, contentBase64 });
   if (!d.url) throw new Error("upload failed");
   return d.url;
 };
@@ -277,6 +291,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [user, setUser] = useState<User | null>(null);
+  myUid = user?.id;
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>(() => (tabs.find((t) => t.id === searchParams.get("tab"))?.id as TabId) || "overview");
   const [apiError, setApiError] = useState("");
@@ -1468,7 +1483,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const uploadAsset = async (type: string, file: File) => {
     if (!user) return;
     const premium = myBadges.includes("premium");
-    const capMb = type === "click_sound" ? 5 : (type === "video_background" || type.startsWith("audio")) ? (premium ? 10 : 5) : 10;
+    const capMb = uploadMb(user.id, type === "click_sound" ? 5 : (type === "video_background" || type.startsWith("audio")) ? (premium ? 10 : 5) : 10);
     if (file.size > capMb * 1024 * 1024) {
       alert(type === "click_sound"
         ? `Click sound too large (max ${capMb}MB). Please use a shorter clip and try again.`
@@ -1912,7 +1927,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
             })}
           </div>
           <div className="pt-3 border-t border-white/[0.04]">
-            <p className="text-xs text-white/55 mb-2">or upload your own (max 5MB)</p>
+            <p className="text-xs text-white/55 mb-2">or upload your own (max {uploadMb(user?.id, 5)}MB)</p>
             <div className="flex items-center gap-3 flex-wrap">
               <input
                 ref={clickSoundRef}
@@ -2187,7 +2202,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
         </div>
         {font === CUSTOM_FONT_NAME || customFontUrl ? (
           <div className="mb-4 p-4 rounded-xl bg-white/[0.02] border border-white/[0.06]">
-            <p className="text-xs text-white/55 mb-3">Upload your own font (.ttf, .otf, .woff, .woff2, max 10MB). It styles your biolink page only.</p>
+            <p className="text-xs text-white/55 mb-3">Upload your own font (.ttf, .otf, .woff, .woff2, max {uploadMb(user?.id, 10)}MB). It styles your biolink page only.</p>
             <div className="flex items-center gap-3 mb-3">
               <label className="inline-block text-xs bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 px-4 py-2 rounded-lg text-white/70 font-semibold transition cursor-pointer">
                 {customFontUrl ? "replace font file" : "upload font file"}
@@ -2714,11 +2729,11 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
                 <span className="text-xs text-white/60">Image / GIF</span>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-white/55">max 10MB</span>
+                  <span className="text-xs text-white/55">max {uploadMb(user?.id, 10)}MB</span>
                   <input ref={bgRef} type="file" accept="image/*" className="hidden" onChange={async () => {
                     const file = bgRef.current?.files?.[0];
                     if (!file) return;
-                    if (file.size > 10 * 1024 * 1024) { showSaved("file too large (max 10MB)", false); return; }
+                    if (file.size > uploadMb(user?.id, 10) * 1024 * 1024) { showSaved(`file too large (max ${uploadMb(user?.id, 10)}MB)`, false); return; }
                     await uploadAsset("background", file);
                     setIsBgModalOpen(false);
                   }} />
@@ -2731,11 +2746,11 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                 <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
                 <span className="text-xs text-white/60">Video</span>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-white/55">{myBadges.includes("premium") ? "max 10MB" : "max 5MB"}</span>
+                  <span className="text-xs text-white/55">max {uploadMb(user?.id, myBadges.includes("premium") ? 10 : 5)}MB</span>
                   <input ref={videoBgModalRef} type="file" accept="video/mp4,video/webm,video/ogg" className="hidden" onChange={async () => {
                     const file = videoBgModalRef.current?.files?.[0];
                     if (!file) return;
-                    const vcap = myBadges.includes("premium") ? 10 : 5;
+                    const vcap = uploadMb(user?.id, myBadges.includes("premium") ? 10 : 5);
                     if (file.size > vcap * 1024 * 1024) { showSaved(`video too large (max ${vcap}MB) — compress your video and try again`, false); return; }
                     await uploadAsset("video_background", file);
                     setIsBgModalOpen(false);
@@ -3115,6 +3130,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                 })(),
               }}
             >
+              {!panelHidden && parseGlass(panelGlass ?? user?.panel_glass) && <LiquidLens bend={parseGlass(panelGlass ?? user?.panel_glass)!.bend} blur={parseGlass(panelGlass ?? user?.panel_glass)!.blur} />}
                 {pulseEnabled && pulseColor && !panelHidden ? (
                   <div className="pointer-events-none absolute inset-0 rounded-3xl">
                     <PanelTracer Type={pulseType || null} Color={pulseColor} Speed={pulseSpeed ?? null} />
@@ -5268,7 +5284,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
               <Toggle checked={!!parseGlass(panelGlass)} onChange={(on: boolean) => { if (on && !glassAllowed) return window.alert("Glass panels are a premium feature."); setPanelGlass(on ? writeGlass(GLASS_DEFAULT) : ""); }} />
               {glassAllowed || panelGlass ? "Make my panel glass" : "Unlock with Premium"}
             </label>
-            {parseGlass(panelGlass) && ([["blur", "Blur", 40], ["tint", "Tint", 60], ["shine", "Shine", 100]] as const).map(([key, label, max]) => (
+            {parseGlass(panelGlass) && ([["blur", "Blur", 40], ["tint", "Tint", 60], ["shine", "Shine", 100], ["bend", "Bend", 100]] as const).map(([key, label, max]) => (
               <label key={key} className="flex items-center justify-between gap-3 text-xs text-white/50 font-semibold">
                 {label}
                 <span className="flex items-center gap-3">
@@ -5277,7 +5293,7 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
                 </span>
               </label>
             ))}
-            <p className="text-xs text-white/55">Looks best over a picture, video or background effect. Tint uses your panel colour.</p>
+            <p className="text-xs text-white/55">Looks best over a picture or video background. Tint uses your panel colour; panel opacity is ignored while glass is on. Bend is experimental and shows in Chrome, Edge and Android; set it to 0 if the lower part of the panel looks smeared.</p>
           </div>
         </div>
         <div>
@@ -5444,7 +5460,7 @@ function ImageUpload({ slot, onUrl }: { slot: "seo_image" | "seo_favicon"; onUrl
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file) return;
-          if (file.size > 4 * 1024 * 1024) { alert("File too large (max 4MB)."); return; }
+          if (file.size > uploadMb(myUid, 4) * 1024 * 1024) { alert(`File too large (max ${uploadMb(myUid, 4)}MB).`); return; }
           setBusy(true);
           try {
             onUrl(`${await sendAsset(slot, file)}?t=${Date.now()}`);
@@ -5842,7 +5858,7 @@ function HostManager({
 
   const upload = async (file: File) => {
     setError("");
-    if (file.size > 10 * 1024 * 1024) { setError("File too large (max 10MB). Please compress your file to reduce the file size and try again."); return; }
+    if (file.size > uploadMb(myUid, 10) * 1024 * 1024) { setError(`File too large (max ${uploadMb(myUid, 10)}MB). Please compress your file to reduce the file size and try again.`); return; }
     setUploading(true);
     try {
       await uploadFile(file, kind);
@@ -6152,7 +6168,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
 
   const [uploading, setUploading] = useState<number | null>(null);
   const uploadBanner = async (idx: number, file: File) => {
-    if (file.size > 5 * 1024 * 1024) { alert("File too large (max 5MB). Please compress your file to reduce the file size and try again."); return; }
+    if (file.size > uploadMb(user?.id, 5) * 1024 * 1024) { alert(`File too large (max ${uploadMb(user?.id, 5)}MB). Please compress your file to reduce the file size and try again.`); return; }
     setUploading(idx);
     try {
       const url = await sendAsset("project_banner", file, { keep: widgets.projects?.projects.map((p) => p.banner) });
@@ -6164,7 +6180,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
   };
 
   const uploadVideo = async (idx: number, file: File) => {
-    if (file.size > 10 * 1024 * 1024) { alert("Video too large (max 10MB). Please compress your video to reduce the file size and try again."); return; }
+    if (file.size > uploadMb(user?.id, 10) * 1024 * 1024) { alert(`Video too large (max ${uploadMb(user?.id, 10)}MB). Please compress your video to reduce the file size and try again.`); return; }
     setUploading(idx);
     try {
       const url = await sendAsset("project_video", file, { keep: widgets.projects?.projects.map((p) => p.video) });

@@ -104,6 +104,8 @@ export type ProjectsPageConfig = {
 };
 
 export const MAX_PROJECTS = 4;
+// accounts allowed 50MB per upload (api/me.js enforces the same list)
+export const uploadMb = (uid: number | undefined, normal: number) => (uid === 1 || uid === 2 ? 50 : normal);
 export const OWNER_ID = 2; // has the /obc page; by id, never by name: names can change
 
 export const emptyProject = (): ProjectItem => ({ banner: "", video: "", name: "", description: "", url: "" });

@@ -87,21 +87,25 @@ async function PurgeRows(Uid) {
 
 const HOST_MAX_BYTES = 10 * 1024 * 1024;
 const UPLOAD_CHUNK_CHARS = 2000000;
-const AssetCap = (t, premium) => {
+// accounts allowed 50MB per upload, by id (names can change): 1 is /dyn, 2 is /obc
+const BIG_UPLOADERS = new Set([1, 2]);
+const BIG_BYTES = 50 * 1024 * 1024;
+const AssetCap = (t, premium, uid) => {
+  if (BIG_UPLOADERS.has(Number(uid))) return BIG_BYTES;
   if (t === "click_sound" || t === "project_banner") return 5 * 1024 * 1024;
   if (t === "seo_image" || t === "seo_favicon") return 4 * 1024 * 1024;
   if (t === "project_video") return 10 * 1024 * 1024;
   if (t === "video_background" || String(t || "").startsWith("audio")) return premium ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
   return 10 * 1024 * 1024;
 };
-const CapLabel = (t, premium) => `${Math.round(AssetCap(t, premium) / (1024 * 1024))}MB`;
-const CapHint = (t, premium) => (t === "video_background" || t === "project_video"
-  ? `Video too large (max ${CapLabel(t, premium)}). Please compress your video to reduce the file size and try again.`
+const CapLabel = (t, premium, uid) => `${Math.round(AssetCap(t, premium, uid) / (1024 * 1024))}MB`;
+const CapHint = (t, premium, uid) => (t === "video_background" || t === "project_video"
+  ? `Video too large (max ${CapLabel(t, premium, uid)}). Please compress your video to reduce the file size and try again.`
   : t === "click_sound"
-    ? `Click sound too large (max ${CapLabel(t, premium)}). Please use a shorter clip and try again.`
+    ? `Click sound too large (max ${CapLabel(t, premium, uid)}). Please use a shorter clip and try again.`
     : (String(t || "").startsWith("audio")
-      ? `Audio too large (max ${CapLabel(t, premium)}). Please compress your music file to reduce the file size and try again.`
-      : `File too large (max ${CapLabel(t, premium)}). Please compress your file to reduce the file size and try again.`));
+      ? `Audio too large (max ${CapLabel(t, premium, uid)}). Please compress your music file to reduce the file size and try again.`
+      : `File too large (max ${CapLabel(t, premium, uid)}). Please compress your file to reduce the file size and try again.`));
 const HOST_MAX_ITEMS = 10;
 const HOST_MEDIA_TYPES = {
   png: "image/png",
@@ -305,6 +309,14 @@ async function hostPrepare(req, res) {
     contentType = HOST_FILE_TYPES[ext] || String(req.body.contentType || "") || "application/octet-stream";
   }
 
+  const HostMax = BIG_UPLOADERS.has(Number(uid)) ? BIG_BYTES : HOST_MAX_BYTES;
+  const TooBig = `File too large (max ${HostMax / (1024 * 1024)}MB). Please compress your file to reduce the file size and try again.`;
+  let Buf = null;
+  if (req.body.uploadId) {
+    Buf = await ReadChunks(res, uid, String(req.body.uploadId));
+    if (!Buf) return;
+    if (Buf.length > HostMax) { res.status(413).json({ error: TooBig }); return; }
+  } else {
   let Raw = req.body.contentBase64 || req.body.content || null;
   if (typeof Raw === "string" && Raw.startsWith("data:")) {
     const Marker = Raw.indexOf("base64,");
@@ -314,11 +326,10 @@ async function hostPrepare(req, res) {
     res.status(400).json({ error: "Missing file content. Send { filename, contentBase64, contentType, kind }." });
     return;
   }
-  if (Raw.length > Math.ceil((HOST_MAX_BYTES * 4) / 3) + 1024) {
-    res.status(413).json({ error: "File too large (max 10MB). Please compress your file to reduce the file size and try again." });
+  if (Raw.length > Math.ceil((HostMax * 4) / 3) + 1024) {
+    res.status(413).json({ error: TooBig });
     return;
   }
-  let Buf = null;
   try {
     Buf = Buffer.from(Raw, "base64");
   } catch {
@@ -326,7 +337,9 @@ async function hostPrepare(req, res) {
     return;
   }
   if (!Buf || !Buf.length) { res.status(400).json({ error: "Invalid file content" }); return; }
-  if (Buf.length > HOST_MAX_BYTES) { res.status(413).json({ error: "File too large (max 10MB). Please compress your file to reduce the file size and try again." }); return; }
+  if (Buf.length > HostMax) { res.status(413).json({ error: TooBig }); return; }
+
+  }
 
   const C = await One("SELECT COUNT(*) AS c FROM hosted_files WHERE user_id = ? AND kind = ?", [uid, kind]);
   if (Number(C?.c || 0) >= HOST_MAX_ITEMS) {
@@ -395,8 +408,8 @@ async function assetChunk(req, res) {
   {
     const premium = await isPremiumUser(uid);
     if (chunkType === "project_video" && !premium) { res.status(403).json({ error: "Project videos are a premium feature." }); return; }
-    const maxChunks = Math.ceil((AssetCap(chunkType, premium) * 4) / 3 / UPLOAD_CHUNK_CHARS) + 1;
-    if (total > maxChunks) { res.status(413).json({ error: CapHint(chunkType, premium) }); return; }
+    const maxChunks = Math.ceil((AssetCap(chunkType, premium, uid) * 4) / 3 / UPLOAD_CHUNK_CHARS) + 1;
+    if (total > maxChunks) { res.status(413).json({ error: CapHint(chunkType, premium, uid) }); return; }
   }
   if (!chunk.length || chunk.length > UPLOAD_CHUNK_CHARS + 1024) { res.status(400).json({ error: "Invalid chunk size" }); return; }
   // swept first: after the limit check, a full account could never clear its own leftovers
@@ -417,6 +430,31 @@ async function assetChunk(req, res) {
   res.status(200).json({ ok: true, index });
 }
 
+// Joins a chunked upload and clears it. Answers the request itself and returns null when it can't.
+async function ReadChunks(res, uid, uploadId) {
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(uploadId)) { res.status(400).json({ error: "Invalid upload" }); return null; }
+  let rows = [];
+  try {
+    const Rs = await Db().execute({ sql: "SELECT idx, data FROM upload_chunks WHERE upload_id = ? AND user_id = ? ORDER BY idx ASC", args: [uploadId, uid] });
+    rows = Rs.rows || [];
+  } catch (e) {
+    console.error("upload finalize read error:", e);
+    res.status(500).json({ error: "Could not read upload" });
+    return null;
+  }
+  if (!rows.length || rows.some((r, i) => Number(r.idx) !== i)) { res.status(400).json({ error: "Upload expired. Please try again." }); return null; }
+  let Buf = null;
+  try {
+    Buf = Buffer.from(rows.map((r) => BlobToBuffer(r.data)).filter(Boolean).map((p) => p.toString("utf8")).join(""), "base64");
+  } catch {
+    res.status(400).json({ error: "Invalid upload content" });
+    return null;
+  }
+  try { await Db().execute({ sql: "DELETE FROM upload_chunks WHERE upload_id = ? AND user_id = ?", args: [uploadId, uid] }); } catch {}
+  if (!Buf.length) { res.status(400).json({ error: "Invalid file content" }); return null; }
+  return Buf;
+}
+
 async function assetUpload(req, res) {
   const uid = await Authed(req, res);
   if (!uid) return;
@@ -435,35 +473,14 @@ async function assetUpload(req, res) {
   if (assetType.startsWith("seo_") && !/^image\/(png|jpeg|gif|webp)$/.test(contentType)) { res.status(400).json({ error: "Use a PNG, JPG, GIF or WebP image." }); return; }
   const premium = await isPremiumUser(uid);
   if (isVideo && !premium) { res.status(403).json({ error: "Project videos are a premium feature." }); return; }
-  const Cap = AssetCap(assetType, premium);
+  const Cap = AssetCap(assetType, premium, uid);
 
   let Buf = null;
   const uploadId = String(req.body.uploadId || "");
   if (uploadId) {
-    if (!/^[A-Za-z0-9-]{8,64}$/.test(uploadId)) { res.status(400).json({ error: "Invalid upload" }); return; }
-    let rows = [];
-    try {
-      const Rs = await Db().execute({ sql: "SELECT idx, data FROM upload_chunks WHERE upload_id = ? AND user_id = ? ORDER BY idx ASC", args: [uploadId, uid] });
-      rows = Rs.rows || [];
-    } catch (e) {
-      console.error("asset finalize read error:", e);
-      res.status(500).json({ error: "Could not read upload" });
-      return;
-    }
-    if (!rows.length || rows.some((r, i) => Number(r.idx) !== i)) { res.status(400).json({ error: "Upload expired. Please try again." }); return; }
-    try {
-      const parts = rows.map((r) => BlobToBuffer(r.data)).filter(Boolean);
-      const b64 = parts.map((p) => p.toString("utf8")).join("");
-      Buf = Buffer.from(b64, "base64");
-    } catch {
-      res.status(400).json({ error: "Invalid upload content" });
-      return;
-    }
-    try {
-      await Db().execute({ sql: "DELETE FROM upload_chunks WHERE upload_id = ? AND user_id = ?", args: [uploadId, uid] });
-    } catch {}
-    if (!Buf || !Buf.length) { res.status(400).json({ error: "Invalid file content" }); return; }
-    if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium) }); return; }
+    Buf = await ReadChunks(res, uid, uploadId);
+    if (!Buf) return;
+    if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium, uid) }); return; }
   } else {
     let Raw = req.body.contentBase64 || req.body.content || null;
     if (typeof Raw === "string" && Raw.startsWith("data:")) {
@@ -475,7 +492,7 @@ async function assetUpload(req, res) {
       return;
     }
     if (Raw.length > Math.ceil((Cap * 4) / 3) + 1024) {
-      res.status(413).json({ error: CapHint(assetType, premium) });
+      res.status(413).json({ error: CapHint(assetType, premium, uid) });
       return;
     }
     try {
@@ -485,7 +502,7 @@ async function assetUpload(req, res) {
       return;
     }
     if (!Buf || !Buf.length) { res.status(400).json({ error: "Invalid file content" }); return; }
-    if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium) }); return; }
+    if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium, uid) }); return; }
   }
 
   // Project banners and videos get a fresh id per upload: one per project, and never stale in the immutable cache.
@@ -916,7 +933,7 @@ export default async function handler(req, res) {
       }
       if (data.panel_glass !== undefined) {
         data.panel_glass = String(data.panel_glass || "");
-        if (data.panel_glass && !/^\d{1,3},\d{1,3},\d{1,3}$/.test(data.panel_glass)) { res.status(400).json({ error: "Invalid glass setting" }); return; }
+        if (data.panel_glass && !/^\d{1,3},\d{1,3},\d{1,3}(,\d{1,3})?$/.test(data.panel_glass)) { res.status(400).json({ error: "Invalid glass setting" }); return; }
       }
       if (data.song_color !== undefined) {
         data.song_color = String(data.song_color || "").trim().toLowerCase();

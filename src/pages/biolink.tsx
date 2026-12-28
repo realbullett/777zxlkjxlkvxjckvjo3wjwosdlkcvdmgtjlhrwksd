@@ -10,6 +10,7 @@ import { ConstellationEffect, FirefliesEffect, WarpEffect, RipplesEffect } from 
 import NameFx from "../components/NameFx";
 import SongPlayer from "../components/SongPlayer";
 import SocialCard from "../components/SocialCard";
+import LiquidLens from "../components/LiquidLens";
 import { glassStyle, parseGlass } from "../lib/glass";
 import VolumeControl from "../components/VolumeControl";
 import { PanelTracer } from "../components/PanelTracer";
@@ -1280,7 +1281,7 @@ export default function Biolink() {
                 cardRef.current.style.transform = "";
               }
             }}
-            className={`relative ${glass ? "panel-glass" : ""} ${user?.panel_hidden ? "" : `glass-card ${IsCards ? "!rounded-2xl p-4 sm:p-5" : "rounded-3xl p-8"} ${FlowMeta ? "" : "max-sm:pb-16"} backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]`} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
+            className={`relative ${glass ? "panel-glass" : ""} ${user?.panel_hidden && !FlowMeta ? "pb-16" : ""} ${user?.panel_hidden ? "" : `glass-card ${IsCards ? "!rounded-2xl p-4 sm:p-5" : "rounded-3xl p-8"} ${FlowMeta ? "" : "max-sm:pb-16"} backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]`} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
             style={{
               backgroundColor: (() => {
                 if (user?.panel_hidden) return "transparent";
@@ -1314,6 +1315,7 @@ export default function Biolink() {
                 return `0 0 ${B}px ${T}px ${Col}`;
               })(),
             }}>
+            {glass && <LiquidLens bend={glass.bend} blur={glass.blur} />}
             {!user?.panel_hidden && user?.panel_pulse_enabled && (user?.panel_pulse_color || user?.panel_pulse_type) ? (
               <div className={`pointer-events-none absolute inset-0 ${IsCards ? "rounded-2xl" : "rounded-3xl"}`}>
                 <PanelTracer Type={user?.panel_pulse_type || null} Color={user?.panel_pulse_color || null} Speed={user?.panel_pulse_speed ?? null} />
