@@ -1,3 +1,4 @@
+import { SIGNUPS_OPEN } from "../../lib/names.js";
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import SEO from "../components/SEO";
@@ -6,14 +7,12 @@ import SireBackdrop from "../components/SireBackdrop";
 import { Button, Field } from "../components/ui";
 import { useTurnstileKey } from "../lib/turnstile";
 
-const EMAIL_REGISTRATIONS_DISABLED_UNTIL = new Date("2027-01-01T00:00:00Z");
-const emailRegistrationsDisabled = Date.now() < EMAIL_REGISTRATIONS_DISABLED_UNTIL.getTime();
 
 export default function AuthPage() {
   const navigate = useNavigate();
   const params = new URLSearchParams(window.location.search);
   const urlUsername = params.get("username") || "";
-  const [isSignUp, setIsSignUp] = useState(true);
+  const [isSignUp, setIsSignUp] = useState(SIGNUPS_OPEN);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -141,7 +140,6 @@ export default function AuthPage() {
   };
 
   const heading = isSignUp ? "Create your page" : "Sign in";
-  const emailOff = isSignUp && emailRegistrationsDisabled;
   const badEmail = emailTouched && !!email && !isValidEmail(email);
   const errorLine = error ? <p role="alert" className="text-center text-[13px] text-red-300">{error}</p> : null;
 
@@ -192,12 +190,6 @@ export default function AuthPage() {
           <p className="text-center text-[13px] text-[var(--sl-text-2)] mt-3">{captchaBlocked ? "the captcha was blocked. turn off your ad blocker and reload" : "solve the captcha above to continue"}</p>
         )}
 
-        {step === "form" && emailOff ? (
-          <div className="mt-5 space-y-3">
-            <p className="text-center text-[13px] leading-relaxed text-[var(--sl-text-2)]">New user registrations using emails have been disabled. Use Gmail or Discord to sign up.</p>
-            {errorLine}
-          </div>
-        ) : (
           <>
             <div className="my-5 flex items-center gap-3 text-[13px] text-[var(--sl-text-2)]">
               <span className="h-px flex-1 bg-[var(--sl-line)]" />or<span className="h-px flex-1 bg-[var(--sl-line)]" />
@@ -347,14 +339,17 @@ export default function AuthPage() {
               )}
             </form>
           </>
-        )}
 
+        {!SIGNUPS_OPEN ? (
+          <p className="mt-6 text-center text-[13px] text-[var(--sl-text-2)]">New signups are closed for now.</p>
+        ) : (
         <p className="mt-6 text-center text-[13px] text-[var(--sl-text-2)]">
           {isSignUp ? "Already have an account? " : "Don't have an account? "}
           <button type="button" onClick={() => setIsSignUp(!isSignUp)} className="min-h-9 cursor-pointer font-medium text-[var(--sl-accent-text)]">
             {isSignUp ? "Sign in" : "Sign up"}
           </button>
         </p>
+        )}
       </main>
     </div>
   );
