@@ -175,7 +175,7 @@ export default function LeaderboardPage() {
 
   return (
     <div className="relative isolate min-h-screen overflow-hidden">
-      <SEO title="sire.lol — leaderboard" description="top profiles on sire.lol ranked by views." path="/leaderboard" />
+      <SEO title="Leaderboard — sire.lol" description="top profiles on sire.lol ranked by views." path="/leaderboard" />
       <Navbar />
       <SireBackdrop quiet />
 

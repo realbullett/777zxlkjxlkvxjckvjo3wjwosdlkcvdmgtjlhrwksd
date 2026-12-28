@@ -18,9 +18,10 @@ import DiscordRPC from "../components/DiscordRPC";
 import { avatarFallback } from "../lib/img";
 import { CursorEffect } from "../components/CursorEffect";
 import AboutPage from "../components/AboutPage";
+import SEO from "../components/SEO";
 import SongPage from "../components/SongPage";
 import ProjectsPage from "../components/ProjectsPage";
-import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, normalizeProjects, OWNER_ID, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
+import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KEYS, SIDE_WIDGET_LABELS, MAX_SIDE_WIDGETS, CARD_LABELS, MAX_CARDS, cleanCardValue, browserTimeZone, type CardConfig, type CardKind, defaultLabel, defaultAboutPage, defaultProjectsPage, defaultSongPage, emptyProject, projectLink, emptyWidgets, findMyTimeZone, normalizeWidgets, parseInviteCode, tzOffsetHours, normalizeProjects, OWNER_ID, type AboutPageConfig, type ClockWidgetConfig, type ProjectItem, type SideWidgetKey, type SongPageConfig, type WidgetsConfig } from "../lib/widgets";
 import TagIcon from "../components/TagIcon";
 import { CLICK_SOUNDS, PlayClickSound } from "../lib/click-sounds";
 import { PanelTracer } from "../components/PanelTracer";
@@ -174,7 +175,7 @@ const TAB_SUBS: Record<string, string[]> = {
   admin: ["users", "admin log"],
 };
 
-const TITLE = "font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-white mb-6";
+const TITLE = "font-display text-[32px] font-normal leading-[1.15] tracking-[-0.025em] text-white mb-6 border-b border-white/10 pb-4";
 let apiFailed = false;
 const apiCall = async (action: string, payload: Record<string, unknown> = {}) => {
   let d: any;
@@ -360,6 +361,7 @@ export default function Dashboard() {
 
 return (
     <div className="relative isolate min-h-screen">
+      <SEO title="Dashboard — sire.lol" path="/dashboard" noindex />
       {activeNotices.length > 0 && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="sl-surface rounded-[20px] p-6 max-w-md w-full space-y-4 border-red-500/30">
@@ -753,58 +755,41 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className={TITLE.replace(" mb-6", "")}>Overview</h1>
-        <Link to={`/${user?.username}`} className="flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm text-white/85 hover:bg-white/5">View profile</Link>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          {profileAvatar || user?.avatar_url ? <img src={profileAvatar || user!.avatar_url} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full border border-white/15 object-cover" onError={avatarFallback} /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded-full border border-white/15 grid place-items-center bg-blue-600 font-semibold text-white">{(user?.display_name || user?.username || "S")[0].toUpperCase()}</span>}
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-1.5 truncate text-base font-semibold text-white">
+              {user?.display_name || user?.username || "Overview"}
+              {isVerified && <svg aria-label="verified" className="h-4 w-4 shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3b82f6" /><path d="M8 12.5l2.7 2.7L16.5 9" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+            </h1>
+            <p className="truncate font-mono text-xs text-white/55">sire.lol/{user?.username}</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={copyProfileLink} className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-4 text-sm text-white/85 hover:bg-white/5">{copied ? "Copied" : "Copy link"}</button>
+          <Link to={`/${user?.username}`} className="flex min-h-11 items-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-500">View profile</Link>
+        </div>
       </div>
 
-      {/* profile header */}
-      <div className="flex flex-col md:flex-row items-center justify-center gap-6 mb-6">
-        <div className="relative shrink-0 flex flex-col items-center text-center">
-          <div className="relative">
-            <div className="relative h-40 w-40 rounded-full p-[2px] bg-cyan-200/70">
-              {(profileAvatar || user?.avatar_url) ? (
-                <img src={profileAvatar || user!.avatar_url} alt="profile picture" className="h-full w-full rounded-full object-cover bg-[#131316] border-4 border-black" onError={avatarFallback} />
-              ) : (
-                <div className="h-full w-full rounded-full bg-white/[0.06] border-4 border-black flex items-center justify-center text-5xl font-semibold text-white/70">
-                  {(user?.display_name || user?.username || "S")[0].toUpperCase()}
-                </div>
-              )}
-            </div>
+      <dl className="mb-8 grid grid-cols-3 border-b border-white/10">
+        {([["Views", totalViews.toLocaleString("en-US")], ["Likes", likes.toLocaleString("en-US")], ["UID", `#${user?.id ?? ""}`]] as const).map(([label, value]) => (
+          <div key={label} className="border-l border-white/10 py-4 pl-4 first:border-l-0 first:pl-0">
+            <dt className="font-mono text-xs text-white/55">{label}</dt>
+            <dd className="mt-1 truncate font-display text-3xl font-normal tabular-nums text-white sm:text-5xl">{value}</dd>
           </div>
-          <p className="relative mt-3 text-4xl font-semibold tracking-tight text-white flex items-center gap-2">
-            {user?.display_name || user?.username || "—"}
-            {isVerified && <svg className="w-6 h-6 shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3b82f6" /><path d="M8 12.5l2.7 2.7L16.5 9" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-          </p>
-          <p className="relative text-xs text-white/55 font-mono mt-0.5">sire.lol/{user?.username}</p>
-          <div className="relative mt-3 flex items-center justify-center gap-2">
-            <Link to="/leaderboard" className="text-xs font-medium text-white/55 px-3 py-1.5 rounded-lg transition border border-white/10 hover:text-white hover:bg-white/[0.07] flex items-center gap-1.5">
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2z" /></svg>
-              leaderboard
-            </Link>
-            <Link to="/terms" className="text-xs font-medium text-white/55 px-3 py-1.5 rounded-lg transition border border-white/10 hover:text-white hover:bg-white/[0.07] flex items-center gap-1.5">
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8M16 13H8M16 17H8" /></svg>
-              terms
-            </Link>
-          </div>
-        </div>
-        <div className="min-w-0 md:justify-self-start text-center md:text-left">
-          <div className="flex items-center justify-center md:justify-start gap-5 text-[13px]">
-            <span className="text-white/60"><strong className="text-white font-semibold">{totalViews}</strong> views</span>
-            <span className="text-white/60"><strong className="text-white font-semibold">#{user?.id}</strong> uid</span>
-            <span className="text-white/60"><strong className="text-white font-semibold">{likes.toLocaleString("en-US")}</strong> likes</span>
-          </div>
-          <div className="flex items-center justify-center md:justify-start gap-2 mt-4">
-            <button onClick={() => onTab("customize")} className="text-xs font-semibold text-white bg-white/[0.12] px-3 py-1.5 rounded-lg transition-colors hover:bg-white/[0.2] cursor-pointer">✎ customize</button>
-            <button onClick={copyProfileLink} className="text-xs font-medium text-white/55 px-3 py-1.5 rounded-lg transition border border-white/10 hover:text-white hover:bg-white/[0.07] cursor-pointer">{copied ? "copied!" : "⧉ copy link"}</button>
-          </div>
-        </div>
+        ))}
+      </dl>
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={() => onTab("customize")} className="min-h-11 cursor-pointer text-sm font-medium text-blue-400 hover:text-blue-300">Customize your page →</button>
+        <Link to="/leaderboard" className="flex min-h-11 items-center text-sm text-white/55 hover:text-white">Leaderboard</Link>
       </div>
 
       <p id="sub-profile-info" className="text-xs font-semibold text-white/55 mb-3">Essentials</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
+      <div className="mb-8 grid grid-cols-1 gap-x-6 border-t border-white/10 sm:grid-cols-3 xl:gap-0 xl:border-b">
         {/* Username Card */}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-4 transition-colors hover:border-white/[0.14]">
+        <div className="border-b border-white/10 py-4 xl:border-b-0 xl:border-l xl:px-4 xl:first:border-l-0 xl:first:pl-0">
           <div className="relative">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-semibold text-white/55">Username</p>
@@ -855,7 +840,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
         </div>
 
         {/* Alias Card */}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-4 transition-colors hover:border-white/[0.14]">
+        <div className="border-b border-white/10 py-4 xl:border-b-0 xl:border-l xl:px-4 xl:first:border-l-0 xl:first:pl-0">
           <div className="relative">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-semibold text-white/55">Alias</p>
@@ -903,7 +888,7 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
         </div>
 
         {/* Display Name Card */}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-4 transition-colors hover:border-white/[0.14]">
+        <div className="border-b border-white/10 py-4 xl:border-b-0 xl:border-l xl:px-4 xl:first:border-l-0 xl:first:pl-0">
           <div className="relative">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-semibold text-white/55">Display name</p>
@@ -950,12 +935,6 @@ function AccountOverview({ user, onTab, onUpdateUser }: { user: User | null; onT
           </div>
         </div>
 
-        {/* Profile Link Card */}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-4 transition-colors hover:border-white/[0.14]">
-          <p className="text-xs font-semibold text-white/55 mb-3">Profile link</p>
-          <p className="text-sm font-mono font-semibold text-white truncate">sire.lol/{user?.username}</p>
-          <button onClick={copyProfileLink} className="text-xs font-medium text-white/55 px-3 py-1.5 rounded-lg transition border border-white/10 hover:text-white hover:bg-white/[0.07] w-full mt-2 cursor-pointer">{copied ? "copied!" : "⧉ copy link"}</button>
-        </div>
       </div>
 
       <div className="sl-surface rounded-[20px] p-6">
@@ -4802,6 +4781,7 @@ function ProfileLayouts({ user, onUpdateUser }: { user: User | null; onUpdateUse
     { id: "split", label: "split", desc: "avatar on the left, name, username and badges beside it", tag: "wide" },
     { id: "compact", label: "compact", desc: "small inline avatar beside your identity, tighter spacing", tag: "minimal" },
     { id: "badges", label: "badges first", desc: "badge row above the avatar, name and bio below", tag: "flex" },
+    { id: "cards", label: "cards", desc: "glass panel with a header and your cards, set up under widgets", tag: "widgets" },
   ];
 
   const Pick = async (Id: string) => {
@@ -4849,6 +4829,26 @@ function ProfileLayouts({ user, onUpdateUser }: { user: User | null; onUpdateUse
   );
 
   const LivePreview = ({ layout }: { layout: string }) => {
+    if (layout === "cards") {
+      return (
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.05] p-5">
+          <div className="flex items-center gap-3">
+            <AvatarEl size={56} />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xl font-semibold truncate" style={{ color: Tc }}>{Name}</span>
+                <BadgeDots />
+              </div>
+              <span className="text-sm opacity-40" style={{ color: Tc }}>@{Handle}</span>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {[0, 1, 2, 3].map((i) => <span key={i} className="h-16 rounded-lg bg-black/40" />)}
+          </div>
+          <span className="mt-2 block h-10 rounded-lg bg-black/40" />
+        </div>
+      );
+    }
     if (layout === "split") {
       return (
         <div className="flex items-start gap-5 w-full max-w-md">
@@ -4898,6 +4898,20 @@ function ProfileLayouts({ user, onUpdateUser }: { user: User | null; onUpdateUse
   };
 
   const ThumbPreview = ({ id }: { id: string }) => {
+    if (id === "cards") {
+      return (
+        <div className="flex w-24 flex-col gap-1">
+          <div className="flex items-center gap-1.5">
+            <span className="h-5 w-5 shrink-0 rounded-full bg-blue-500/40 border border-white/20" />
+            <Bar w="w-12" h="h-1.5" c="bg-white/40" />
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            {[0, 1, 2, 3].map((i) => <span key={i} className="h-5 rounded bg-white/15" />)}
+          </div>
+          <span className="h-3 rounded bg-blue-400/30" />
+        </div>
+      );
+    }
     if (id === "split") {
       return (
         <div className="flex items-center gap-2">
@@ -5984,6 +5998,19 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
       return next;
     });
 
+  const [cardKind, setCardKind] = useState<CardKind>("server");
+  const [cardInput, setCardInput] = useState("");
+  const [cardHint, setCardHint] = useState("");
+  const cards = widgets.cards || []; // an older unsaved draft has none
+  const setCards = (next: CardConfig[]) => setWidgets((prev) => ({ ...prev, cards: next }));
+  const addCard = () => {
+    const value = cleanCardValue(cardKind, cardKind === "clock" ? cardInput || browserTimeZone() : cardInput);
+    if (cardKind !== "rpc" && !value) { setCardHint(`that isn't a valid ${CARD_LABELS[cardKind]} value`); return; }
+    setCards([...cards, { kind: cardKind, value }]);
+    setCardInput("");
+    setCardHint("");
+  };
+
   const patchAbout = (patch: Partial<AboutPageConfig>) =>
     setWidgets((prev) => {
       if (!prev.about) return prev;
@@ -6127,6 +6154,62 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
               ? "page 1 · glasscard"
               : `pages 1–${widgets.pages} · glasscard, about, ${widgets.pages >= 3 ? "song, " : ""}${widgets.pages >= 4 ? "projects" : ""}`}
           </p>
+        </div>
+
+        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 mb-6">
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-xs font-semibold text-white/60">Your cards</p>
+            <span className="text-xs font-mono text-white/55">{cards.length}/{MAX_CARDS}</span>
+          </div>
+          <p className="text-xs text-white/55 mb-3">shown in this order by the cards layout. hit save when done.</p>
+          <ol className="mb-3 space-y-1.5">
+            {cards.map((card, i) => (
+              <li key={`${i}:${card.kind}:${card.value}`} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/75">
+                <span className="min-w-0 flex-1 truncate">{CARD_LABELS[card.kind]}{card.value ? ` · ${card.value}` : ""}</span>
+                {([[-1, "up", "↑"], [1, "down", "↓"]] as const).map(([step, word, arrow]) => (
+                  <button
+                    key={word}
+                    type="button"
+                    aria-label={`move ${CARD_LABELS[card.kind]} ${word}`}
+                    disabled={!cards[i + step]}
+                    onClick={() => {
+                      const next = [...cards];
+                      [next[i], next[i + step]] = [next[i + step], next[i]];
+                      setCards(next);
+                    }}
+                    className="rounded-lg border border-white/10 px-2.5 py-1 cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                  >
+                    {arrow}
+                  </button>
+                ))}
+                <button type="button" aria-label={`remove ${CARD_LABELS[card.kind]}`} onClick={() => setCards(cards.filter((_, j) => j !== i))} className="rounded-lg border border-white/10 px-2.5 py-1 cursor-pointer disabled:opacity-30 disabled:cursor-default">{"✕"}</button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <select aria-label="card type" value={cardKind} onChange={(e) => { setCardKind(e.target.value as CardKind); setCardInput(""); setCardHint(""); }} className="bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500/50 [&>option]:bg-neutral-900">
+              {(Object.keys(CARD_LABELS) as CardKind[]).map((k) => <option key={k} value={k}>{CARD_LABELS[k]}</option>)}
+            </select>
+            {cardKind === "rpc" ? null : cardKind === "clock" ? (
+              <select aria-label="time zone" value={cardInput} onChange={(e) => setCardInput(e.target.value)} className="min-w-0 flex-1 bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500/50 [&>option]:bg-neutral-900">
+                <option value="">my time zone</option>
+                {TIMEZONE_PRESETS.map((t) => <option key={t.tz} value={t.tz}>{t.label}</option>)}
+              </select>
+            ) : (
+              <input
+                type="text"
+                aria-label={cardKind === "server" ? "invite link" : "username"}
+                value={cardInput}
+                onChange={(e) => setCardInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && cards.length < MAX_CARDS) addCard(); }}
+                placeholder={cardKind === "server" ? "discord.gg/invite" : "username"}
+                className="min-w-0 flex-1 bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500/50"
+              />
+            )}
+            <button type="button" onClick={addCard} disabled={cards.length >= MAX_CARDS} className="rounded-lg border border-white/10 px-2.5 py-1 cursor-pointer disabled:opacity-30 disabled:cursor-default text-xs text-white/75">add</button>
+          </div>
+          {cardKind === "rpc" && !(user?.discord_id && user?.discord_rpc_enabled) ? <p className="text-xs text-amber-300/80 mt-2">shows once discord status is connected and on</p> : null}
+          {cardHint ? <p className="text-xs text-amber-300/80 mt-2">{cardHint}</p> : null}
         </div>
 
         {widgets.pages >= 2 && widgets.about && (

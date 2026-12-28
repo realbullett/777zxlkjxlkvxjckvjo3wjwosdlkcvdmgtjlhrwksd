@@ -956,6 +956,22 @@ export default async function handler(req, res) {
           res.status(400).json({ error: "Invalid widgets" });
           return;
         }
+        // A save that leaves a part out keeps what is stored, so cards and pages can't wipe each other.
+        let stored = {};
+        try { stored = JSON.parse((await One("SELECT widgets FROM users WHERE id = ?", [uid]))?.widgets) || {}; } catch {}
+        if (Array.isArray(stored)) stored = {};
+        const { projects: keptProjects, ...kept } = stored;
+        w = { ...kept, ...Object.fromEntries(Object.entries(w).filter(([, v]) => v !== null)) };
+        // same patterns as src/lib/widgets.ts
+        const CARD_VALUES = {
+          server: /^[A-Za-z0-9-]{1,32}$/, rpc: /^$/, roblox: /^[A-Za-z0-9_]{1,32}$/, github: /^[A-Za-z0-9-]{1,39}$/,
+          twitch: /^[A-Za-z0-9_]{1,25}$/, lastfm: /^[A-Za-z0-9_-]{1,64}$/, clock: /^[A-Za-z0-9_+/-]{1,64}$/,
+        };
+        const cards = w.cards ?? [];
+        if (!Array.isArray(cards) || cards.length > 6 || !cards.every((x) => x && typeof x.value === "string" && typeof x.kind === "string" && Object.hasOwn(CARD_VALUES, x.kind) && CARD_VALUES[x.kind].test(x.value))) {
+          res.status(400).json({ error: "One of your cards isn't valid. Remove it, then save." });
+          return;
+        }
         const pages = Math.max(1, Math.min(maxPages, Math.round(Number(w.pages) || 1)));
         const a = w.about && typeof w.about === "object" && !Array.isArray(w.about) ? w.about : {};
         const clock = a.clock && typeof a.clock === "object" && !Array.isArray(a.clock) ? a.clock : null;
@@ -1002,12 +1018,9 @@ export default async function handler(req, res) {
               url: ProjectLink(p.url),
             }];
         // The dashboard sends projects: null while they are hidden (under 4 pages); keep what is stored.
-        let storedProjects = null;
-        if (!w.projects) {
-          const row = await One("SELECT widgets FROM users WHERE id = ?", [uid]);
-          try { storedProjects = JSON.parse(row?.widgets)?.projects || null; } catch {}
-        }
+        const storedProjects = w.projects ? null : keptProjects || null;
         data.widgets = {
+          cards: cards.map(({ kind, value }) => ({ kind, value })),
           pages,
           about: {
             title: String(a.title || "About me").slice(0, 80),
@@ -1699,11 +1712,16 @@ async function robloxInfo(req, res) {
     const match = resolved?.data?.[0];
     if (!match?.id) { res.status(404).json({ error: "Roblox user not found" }); return; }
     const uid = Number(match.id);
-    const [detail, friends, followers, thumb] = await Promise.all([
+    // Rolimons is undocumented: its own short limit, and the card shows a dash on failure
+    const rolimons = (path) => fetch(`https://api.rolimons.com/players/v1/${path}/${uid}`, { signal: AbortSignal.timeout(4000) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const [detail, friends, followers, thumb, player, assets] = await Promise.all([
       rj(`https://users.roblox.com/v1/users/${uid}`),
       rj(`https://friends.roblox.com/v1/users/${uid}/friends/count`),
       rj(`https://friends.roblox.com/v1/users/${uid}/followers/count`),
       rj(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${uid}&size=180x180&format=Png&isCircular=false`),
+      rolimons("playerinfo"),
+      rolimons("playerassets"),
     ]);
     if (!detail?.name) { res.status(404).json({ error: "Roblox user not found" }); return; }
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
@@ -1715,6 +1733,8 @@ async function robloxInfo(req, res) {
       avatar: String(thumb?.data?.[0]?.imageUrl || ""),
       friends: friends?.count === undefined || friends?.count === null ? null : Number(friends.count),
       followers: followers?.count === undefined || followers?.count === null ? null : Number(followers.count),
+      rap: typeof player?.rap === "number" ? player.rap : null,
+      limiteds: assets?.playerAssets ? Object.values(assets.playerAssets).reduce((n, ids) => n + (Array.isArray(ids) ? ids.length : 0), 0) : null,
     });
   } catch (e) {
     console.error("roblox error:", e);

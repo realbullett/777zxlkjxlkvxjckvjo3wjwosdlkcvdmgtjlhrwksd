@@ -111,7 +111,7 @@ function Nav({ rail, group, onDone, ...p }: Props & { rail: boolean; group: stri
 }
 
 // Straight left edge, right edge bowed inward by d px at the middle.
-function curve(w: number, h: number, d: number) {
+export function curve(w: number, h: number, d: number) {
   const r = 24, c = w - (d * 4) / 3;
   return `M${r} 0H${w - r}Q${w} 0 ${w} ${r}C${c} ${h * 0.3} ${c} ${h * 0.7} ${w} ${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z`;
 }

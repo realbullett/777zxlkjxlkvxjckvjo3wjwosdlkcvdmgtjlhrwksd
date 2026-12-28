@@ -146,7 +146,7 @@ export default function AuthPage() {
 
   return (
     <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-10">
-      <SEO title="sire.lol — sign in" description="sign in or create your sire.lol account." path="/auth" />
+      <SEO title="Sign in — sire.lol" description="sign in or create your sire.lol account." path="/auth" />
       <SireBackdrop />
       <main className="sl-glass w-full max-w-[420px] rounded-[28px] p-6 sm:p-8">
         <div className="mb-6 text-center">

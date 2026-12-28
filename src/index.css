@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -429,6 +429,7 @@
 
 /* ---- sire design tokens and materials ---- */
 :root {
+  color-scheme: dark;
   --sl-bg: #05070c;
   --sl-surface: rgba(13, 19, 34, .72);
   --sl-surface-2: rgba(255, 255, 255, .05);
@@ -460,7 +461,7 @@
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
-  .sl-surface { background: var(--sl-surface); border: 1px solid var(--sl-line); }
+  .sl-surface { background: #090e1a; border: 1px solid rgba(147, 197, 253, .09); }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .sl-glass { background: #0d1322; } }
   @media (prefers-reduced-transparency: reduce) { .sl-glass { background: #0d1322; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
@@ -472,7 +473,10 @@
     background: linear-gradient(180deg, rgba(5,7,12,0), rgba(5,7,12,.5)), linear-gradient(90deg, rgba(5,7,12,.6), rgba(5,7,12,0) 50%); }
   .sl-scene-s { transform: translate(400px, -262px) scale(64); }
   @media (max-width: 640px) { .sl-scene-s { transform: translate(560px, 150px) scale(44); } }
-  .sl-scene-quiet svg { opacity: .35; }
+  .sl-scene-quiet svg { opacity: .55; }
+  .sl-scene-light { stroke-dasharray: .07 .93; stroke-linecap: round; animation: sl-run 9s linear infinite; }
+  @media (prefers-reduced-motion: reduce), (hover: none) { .sl-scene-light { display: none; } }
+  @keyframes sl-run { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
   /* own page: project boxes */
 }

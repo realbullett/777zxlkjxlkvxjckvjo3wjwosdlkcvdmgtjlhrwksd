@@ -40,8 +40,8 @@ export const Navbar = () => {
 
   return (
     <header className="pointer-events-none fixed left-0 top-0 z-50 w-full px-4 py-3">
-      <nav aria-label="Main" className="sl-glass pointer-events-auto mx-auto flex h-14 max-w-5xl items-center justify-between rounded-full px-3 sm:px-5">
-        <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full bg-[#05070c]/60 transition-opacity duration-200 ${scrolled ? "opacity-100" : "opacity-0"}`} />
+      <nav aria-label="Main" className="pointer-events-auto relative flex h-14 items-center justify-between sm:px-4">
+        <span aria-hidden="true" className={`pointer-events-none absolute -inset-x-4 -inset-y-3 border-b border-white/10 bg-[#05070c]/85 backdrop-blur-md transition-opacity duration-200 ${scrolled ? "opacity-100" : "opacity-0"}`} />
         <div className="relative flex items-center gap-6">
           <Link to="/" aria-label="sire.lol home" className="grid h-11 w-11 shrink-0 place-items-center rounded-full">
             <Logo ClassName="h-7 w-7" />
@@ -57,7 +57,7 @@ export const Navbar = () => {
         </div>
       </nav>
       {open ? (
-        <div id="nav-menu" className="sl-surface pointer-events-auto mx-auto mt-2 flex max-w-5xl flex-col rounded-[20px] !bg-[#0d1322] px-5 py-3 md:hidden">
+        <div id="nav-menu" className="sl-surface pointer-events-auto mx-auto mt-2 flex flex-col rounded-xl !bg-[#0d1322] px-5 py-3 md:hidden">
           {links}
           <Link to="/auth" className={item}>Sign in</Link>
         </div>

@@ -13,6 +13,7 @@ import { Showcase } from "./components/Showcase";
 import { Comparison } from "./components/Comparison";
 import { FAQ } from "./components/FAQ";
 import SireBackdrop from "./components/SireBackdrop";
+import HeroS from "./components/HeroS";
 import Reveal from "./components/Reveal";
 import SEO from "./components/SEO";
 import Logo from "./components/Logo";
@@ -35,7 +36,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen font-sans selection:bg-blue-500/30">
-      <SEO title="sire.lol — free link in bio and biolink pages" description="sire.lol is a free link-in-bio page. Add your links, host your files and make the page yours, all behind one link." path="/" />
+      <SEO title="sire.lol — free link in bio and biolink pages" description="sire.lol is a free link-in-bio page. Live Discord, Roblox, GitHub and Twitch cards, music and file hosting." path="/" />
       <SireBackdrop quiet />
       <Navbar />
       
@@ -62,8 +63,8 @@ export default function App() {
 
         <section ref={marqueeRef} className="px-6 py-16 sm:py-24">
           <div className="sl-glass mx-auto max-w-5xl overflow-hidden rounded-[28px] px-6 py-12 text-center sm:px-12">
-            <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl">one biolink.</h2>
-            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-[var(--sl-text-2)]">drop your links, host your files, tell your story. no templates, no bullshit.</p>
+            <HeroS />
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl">sire.lol/you</h2>
             {avatars.length > 0 && (
               <div className="mt-6 overflow-hidden" aria-hidden="true">
                 <div className="marquee-track flex w-max py-2">

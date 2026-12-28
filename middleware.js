@@ -4,70 +4,6 @@ export default async function middleware(req) {
   const url = new URL(req.url);
   const pathname = url.pathname;
 
-  // Dynamic sitemap for bots
-  if (pathname === "/sitemap.xml") {
-    const ua = (req.headers.get("user-agent") || "").toLowerCase();
-    const isBot = BOT_AGENTS.some((b) => ua.includes(b));
-    if (!isBot) return;
-    try {
-      const base = new URL(req.url).origin;
-      const res = await fetch(`${base}/api/leaderboard?period=all`, { headers: { "user-agent": ua } });
-      const j = await res.json().catch(() => null);
-      const rows = Array.isArray(j?.entries) ? j.entries : [];
-      const now = new Date().toISOString().split("T")[0];
-      const urls = rows
-        .map((r) => {
-          const lastmod = r.updated_at ? r.updated_at.split("T")[0] : now;
-          return `  <url>
-    <loc>https://www.sire.lol/${esc(r.username)}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>`;
-        })
-        .join("\n");
-
-      return new Response(
-        `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://www.sire.lol/</loc>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>https://www.sire.lol/auth</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://www.sire.lol/leaderboard</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://www.sire.lol/privacy</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
-  </url>
-  <url>
-    <loc>https://www.sire.lol/terms</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
-  </url>
-${urls}
-</urlset>`,
-        {
-          status: 200,
-          headers: {
-            "content-type": "application/xml; charset=utf-8",
-            "cache-control": "public, max-age=0, s-maxage=86400",
-          },
-        }
-      );
-    } catch {}
-  }
-
   const segments = pathname.slice(1).split("/");
   if (segments.length !== 1 || !segments[0]) return;
 
@@ -77,7 +13,7 @@ ${urls}
 
   const username = segments[0];
   let title = "sire.lol — free link in bio and biolink pages";
-  let description = "sire.lol is a free link-in-bio page. Add your links, host your files and make the page yours, all behind one link.";
+  let description = "sire.lol is a free link-in-bio page. Live Discord, Roblox, GitHub and Twitch cards, music and file hosting.";
   let image = "https://www.sire.lol/og.jpg";
   let canonical = `https://www.sire.lol/${username}`;
   let embedUser = "";

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 const SITE = "https://www.sire.lol";
 const DEFAULT_TITLE = "sire.lol — free link in bio and biolink pages";
-const DEFAULT_DESCRIPTION = "sire.lol is a free link-in-bio page. Add your links, host your files and make the page yours, all behind one link.";
+const DEFAULT_DESCRIPTION = "sire.lol is a free link-in-bio page. Live Discord, Roblox, GitHub and Twitch cards, music and file hosting.";
 
 export default function SEO({
   title,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { avatarFallback } from "../lib/img";
 
 interface Entry {
@@ -9,91 +9,113 @@ interface Entry {
   bg?: string | null;
 }
 
-const Fill = (Arr: Entry[], N: number): Entry[] => {
-  const Out: Entry[] = [];
-  while (Out.length < N && Arr.length) Out.push(...Arr);
-  return Out.slice(0, N);
+// A ring of real pages: it turns slowly, you can throw it, and the front one is yours to open.
+const Ring = ({ rows }: { rows: Entry[] }) => {
+  const stage = useRef<HTMLDivElement>(null);
+  const turn = useRef({ angle: 0, speed: 0, x: 0, moved: 0, held: false, over: false });
+  // small member lists are repeated so the ring stays closed
+  const cards = Array.from({ length: Math.max(rows.length, 12) }, (_, i) => ({ E: rows[i % rows.length], copy: i >= rows.length }));
+  const step = 360 / cards.length;
+
+  useEffect(() => {
+    const el = stage.current!;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0;
+    const draw = () => {
+      const t = turn.current;
+      if (!t.held) {
+        t.angle += t.speed;
+        t.speed += ((still || t.over ? 0 : 0.06) - t.speed) * 0.04;
+      }
+      const items = el.children as unknown as HTMLElement[];
+      const w = items[0].offsetWidth;
+      const r = (w / 2 + 14) / Math.tan(Math.PI / cards.length);
+      for (let i = 0; i < items.length; i++) {
+        const a = i * step + t.angle;
+        const front = Math.cos((a * Math.PI) / 180);
+        items[i].style.transform = `translateZ(${-r}px) rotateY(${a}deg) translateZ(${r}px)`;
+        items[i].style.opacity = String(Math.max(0, front) ** 1.4);
+        items[i].style.pointerEvents = front > 0.6 ? "" : "none";
+        items[i].style.zIndex = String(Math.round(front * 100) + 100);
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    const seen = new IntersectionObserver(([e]) => {
+      cancelAnimationFrame(raf);
+      if (e.isIntersecting) raf = requestAnimationFrame(draw);
+    });
+    seen.observe(el);
+    return () => { seen.disconnect(); cancelAnimationFrame(raf); };
+  }, [cards.length, step]);
+
+  const end = () => { turn.current.held = false; };
+  return (
+    <div
+      ref={stage}
+      className="relative mx-auto h-[380px] w-full cursor-grab touch-pan-y select-none [perspective:1500px] active:cursor-grabbing sm:h-[460px]"
+      onPointerDown={(e) => Object.assign(turn.current, { held: true, x: e.clientX, moved: 0, speed: 0 })}
+      onPointerMove={(e) => {
+        const t = turn.current;
+        if (!t.held) return;
+        const dx = e.clientX - t.x;
+        t.x = e.clientX;
+        t.moved += Math.abs(dx);
+        t.angle += dx * 0.22;
+        t.speed = dx * 0.22;
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onPointerEnter={() => { turn.current.over = true; }}
+      onPointerLeave={() => { turn.current.over = false; end(); }}
+      onClickCapture={(e) => { if (turn.current.moved > 6) e.preventDefault(); }}
+    >
+      {cards.map(({ E, copy }, i) => (
+        <a
+          key={i}
+          href={`/${E.username}`}
+          target="_blank"
+          rel="noreferrer"
+          draggable={false}
+          tabIndex={copy ? -1 : undefined}
+          aria-hidden={copy || undefined}
+          onFocus={() => Object.assign(turn.current, { angle: -i * step, speed: 0, over: true })}
+          onBlur={() => { turn.current.over = false; }}
+          className="absolute left-1/2 top-0 -ml-[105px] flex h-[320px] w-[210px] flex-col justify-end overflow-hidden rounded-[28px] border border-white/20 bg-[linear-gradient(160deg,#16213d,#080c17)] p-5 text-left sm:-ml-[135px] sm:h-[400px] sm:w-[270px] [-webkit-box-reflect:below_6px_linear-gradient(transparent_72%,rgba(255,255,255,.18))]"
+        >
+          {E.bg && <img src={String(E.bg)} alt="" loading="lazy" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" />}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+          <span className="relative">
+            <span className="mb-3 grid h-14 w-14 place-items-center overflow-hidden rounded-full border border-white/40 bg-blue-600 text-lg font-semibold">
+              {E.avatar_url ? <img src={String(E.avatar_url)} alt="" loading="lazy" draggable={false} onError={avatarFallback} className="h-full w-full object-cover" /> : (E.alias || E.username)[0].toUpperCase()}
+            </span>
+            <span className="block truncate font-display text-2xl text-white">{E.alias || E.username}</span>
+            <span className="block truncate font-mono text-xs text-white/70">sire.lol/{E.username}</span>
+          </span>
+        </a>
+      ))}
+    </div>
+  );
 };
 
-const Card = ({ E, copy }: { key?: any; E: Entry; copy?: boolean }) => (
-  <a
-    href={`/${E.username}`}
-    target="_blank"
-    rel="noreferrer"
-    tabIndex={copy ? -1 : undefined}
-    className="relative block w-[260px] shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d1322] transition-[transform,border-color] duration-300 hover:-translate-y-2 hover:scale-[1.04] hover:border-blue-300/70 motion-reduce:transform-none motion-reduce:transition-none"
-  >
-    <div className="flex items-center gap-1.5 border-b border-white/[0.06] bg-black/40 px-2.5 py-2">
-      <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
-      <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
-      <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
-      <span className="ml-1.5 flex-1 truncate rounded-md bg-white/[0.05] px-2 py-0.5 font-mono text-xs text-white/70">sire.lol/{E.username}</span>
-    </div>
-    <div className="relative h-[150px]">
-      {E.bg && (
-        <img
-          src={String(E.bg)}
-          alt=""
-          loading="lazy"
-          onError={(e) => { e.currentTarget.style.display = "none"; }}
-          className="absolute inset-0 h-full w-full object-cover opacity-70"
-        />
-      )}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/20 to-black/50" />
-      <div className="relative flex h-full flex-col items-center px-4 pt-4 text-center">
-        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/25 bg-white/10">
-          {E.avatar_url ? (
-            <img src={String(E.avatar_url)} alt="" loading="lazy" className="h-full w-full object-cover" onError={avatarFallback} />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-white/50">
-              {(E.alias || E.username)[0].toUpperCase()}
-            </div>
-          )}
-        </div>
-        <p className="mt-2 max-w-full truncate text-sm font-semibold">{E.alias || E.username}</p>
-        {E.description && (
-          <p className="mt-1.5 max-w-full truncate text-xs text-white/70">
-            {E.description.split("\n")[0].trim()}
-          </p>
-        )}
-      </div>
-    </div>
-  </a>
-);
-
 export const Showcase = () => {
-  const [rows, setRows] = useState<Entry[][]>([]);
+  const [rows, setRows] = useState<Entry[]>([]);
   useEffect(() => {
     fetch(`/api/leaderboard?period=all`)
       .then(async (R) => {
         const J = await R.json().catch(() => null);
-        const Top = (((J?.entries || []) as Entry[]) || []).slice(0, 30);
-        const Ordered = [...Top.filter((E) => E.bg), ...Top.filter((E) => !E.bg)];
-        const Seq1 = Fill(Ordered.slice(0, 15), 15);
-        const Seq2 = Fill(Ordered.slice(15, 30).length ? Ordered.slice(15, 30) : Ordered.slice(0, 15), 15);
-        setRows([Seq1, Seq2]);
+        const Top = ((J?.entries || []) as Entry[]).slice(0, 30);
+        setRows([...Top.filter((E) => E.bg), ...Top.filter((E) => !E.bg)].slice(0, 16));
       })
       .catch(() => {});
   }, []);
 
-  if (rows.every((r) => r.length === 0)) return null;
+  if (!rows.length) return null;
 
   return (
     <section className="relative overflow-hidden py-16 sm:py-24">
-      <div className="mx-auto mb-8 max-w-6xl px-6">
-        <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl">Pages people made</h2>
-      </div>
-      {rows.map((row, r) => (
-        <div key={r} className="sl-show">
-          <div className="sl-track flex w-max py-4" style={{ animation: r ? "mq-right 65s linear infinite" : "mq-left 55s linear infinite" }}>
-            {[0, 1].map((Copy) => (
-              <div key={Copy} className="flex gap-4 pr-4" aria-hidden={Copy === 1 || undefined}>
-                {row.map((E, i) => <Card key={i} E={E} copy={Copy === 1} />)}
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
+      <h2 className="px-6 text-center font-display text-3xl font-normal tracking-[-0.025em] text-white sm:text-5xl">Spin through real pages</h2>
+      <p className="mb-12 mt-3 px-6 text-center text-sm text-[var(--sl-text-2)]">Drag to turn. Open the one in front.</p>
+      <Ring rows={rows} />
     </section>
   );
 };

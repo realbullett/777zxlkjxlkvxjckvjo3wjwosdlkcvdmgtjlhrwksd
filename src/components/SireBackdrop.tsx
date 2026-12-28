@@ -12,7 +12,7 @@ export default function SireBackdrop({ quiet = false }: { quiet?: boolean }) {
             <stop offset="0" stopColor="#bfdbfe" stopOpacity=".85" /><stop offset=".45" stopColor="#60a5fa" stopOpacity=".15" />
             <stop offset=".75" stopColor="#bfdbfe" stopOpacity=".7" /><stop offset="1" stopColor="#60a5fa" stopOpacity=".1" />
           </linearGradient>
-          <path id="sl-s" d="M40 6H8l-2 2v3l2 2h8l2 2v3l-2 2H-20" />
+          <path id="sl-s" pathLength={1} d="M40 6H8l-2 2v3l2 2h8l2 2v3l-2 2H-20" />
         </defs>
         <g className="sl-scene-s" strokeLinejoin="round">
           <use href="#sl-s" stroke="#0a1838" strokeWidth="4.6" opacity=".55" />
@@ -21,6 +21,7 @@ export default function SireBackdrop({ quiet = false }: { quiet?: boolean }) {
           <use href="#sl-s" stroke="#050b1c" strokeWidth="1.9" opacity=".24" />
           <use href="#sl-s" stroke="url(#sl-rim)" strokeWidth="1.33" opacity=".8" />
           <use href="#sl-s" stroke="url(#sl-fold)" strokeWidth="1.3" />
+          <use href="#sl-s" className="sl-scene-light" stroke="#bfdbfe" strokeWidth=".09" />
         </g>
       </svg>
     </div>

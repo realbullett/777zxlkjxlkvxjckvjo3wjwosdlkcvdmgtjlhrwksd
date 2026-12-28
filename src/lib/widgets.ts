@@ -107,7 +107,65 @@ export const projectLink = (raw: unknown): string => {
   }
 };
 
+// the "cards" profile layout: an ordered list, so there can be two of a kind
+export const CARD_LABELS = {
+  server: "Discord server",
+  rpc: "Discord status",
+  roblox: "Roblox",
+  github: "GitHub",
+  twitch: "Twitch",
+  lastfm: "Last.fm",
+  clock: "Clock",
+};
+export type CardKind = keyof typeof CARD_LABELS;
+export type CardConfig = { kind: CardKind; value: string };
+export const MAX_CARDS = 6;
+
+// api/me.js checks the same patterns on save
+const CARD_VALUES: Record<CardKind, RegExp> = {
+  server: /^[A-Za-z0-9-]{1,32}$/,
+  rpc: /^$/,
+  roblox: /^[A-Za-z0-9_]{1,32}$/,
+  github: /^[A-Za-z0-9-]{1,39}$/,
+  twitch: /^[A-Za-z0-9_]{1,25}$/,
+  lastfm: /^[A-Za-z0-9_-]{1,64}$/,
+  clock: /^[A-Za-z0-9_+/-]{1,64}$/,
+};
+
+// Intl throws on an unknown zone, which would blank the whole profile
+function validCard(kind: CardKind, value: string): boolean {
+  if (!CARD_VALUES[kind].test(value)) return false;
+  if (kind !== "clock") return true;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// takes "name", "@name" or a pasted link; "" when it can't be used
+export function cleanCardValue(kind: CardKind, raw: unknown): string {
+  if (kind === "rpc") return "";
+  let s = String(raw || "").trim();
+  if (kind === "server") s = s.replace(/^(https?:\/\/)?(www\.)?(discord\.gg|discord\.com\/invite)\//i, "").split(/[/?#]/)[0];
+  else if (kind !== "clock") {
+    s = s.replace(/^(https?:\/\/)?(www\.)?(github\.com|twitch\.tv|last\.fm\/user)\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
+  }
+  return validCard(kind, s) ? s : "";
+}
+
+export function normalizeCards(raw: unknown): CardConfig[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is CardConfig => !!x && typeof x.value === "string" && Object.prototype.hasOwnProperty.call(CARD_VALUES, x.kind))
+    .filter((x) => validCard(x.kind, x.value))
+    .slice(0, MAX_CARDS)
+    .map(({ kind, value }) => ({ kind, value }));
+}
+
 export type WidgetsConfig = {
+  cards: CardConfig[];
   pages: number;
   about: AboutPageConfig | null;
   song: SongPageConfig | null;
@@ -115,6 +173,7 @@ export type WidgetsConfig = {
 };
 
 export const emptyWidgets = (): WidgetsConfig => ({
+  cards: [],
   pages: 1,
   about: null,
   song: null,
@@ -165,6 +224,7 @@ export function normalizeWidgets(raw: unknown): WidgetsConfig {
     const clock = (raw as ClockWidgetConfig[]).find((w) => w && w.type === "clock");
     if (!clock) return emptyWidgets();
     return {
+      cards: [],
       pages: 2,
       about: { title: "About me", description: "", clock: safeClock(clock), tags: [], discordServer: null, lastfm: null, roblox: null, side: [] },
       song: null,
@@ -193,6 +253,7 @@ export function normalizeWidgets(raw: unknown): WidgetsConfig {
         .slice(0, MAX_SIDE_WIDGETS)
     : [];
   return {
+    cards: normalizeCards(w.cards),
     pages,
     about: pages >= 2 ? {
       title: String(a?.title || "About me"),
@@ -355,3 +416,9 @@ export const findMyTimeZone = (): Promise<string> =>
       { timeout: 8000, maximumAge: 60000 }
     );
   });
+
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+  console.assert(cleanCardValue("github", "https://github.com/a-b/repo") === "a-b", "card: link");
+  console.assert(cleanCardValue("twitch", "<b>") === "", "card: html");
+  console.assert(normalizeCards([{ kind: "nope", value: "x" }, ...Array(8).fill({ kind: "server", value: "abc" })]).length === MAX_CARDS, "card: unknown and cap");
+}

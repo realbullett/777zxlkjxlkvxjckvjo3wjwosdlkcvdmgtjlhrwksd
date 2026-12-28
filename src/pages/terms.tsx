@@ -7,7 +7,7 @@ export default function TermsPage() {
   const navigate = useNavigate();
   return (
     <div className="relative isolate min-h-screen">
-      <SEO title="sire.lol — terms of service" description="terms of service for sire.lol — rules and guidelines." path="/terms" />
+      <SEO title="Terms of service — sire.lol" description="terms of service for sire.lol — rules and guidelines." path="/terms" />
       <SireBackdrop quiet />
       <div className="relative px-6 py-12 max-w-[calc(68ch+6rem)] mx-auto">
         <div className="flex items-center justify-between mb-10">

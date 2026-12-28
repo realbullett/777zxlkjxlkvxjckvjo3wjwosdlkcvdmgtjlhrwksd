@@ -24,7 +24,7 @@ export const Comparison = () => (
   <section className="px-6 py-16 sm:py-24">
     <div className="mx-auto max-w-3xl">
       <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl">Free vs premium</h2>
-      <p className="mt-3 text-base text-[var(--sl-text-2)]">Everything you need is free. Premium just makes it prettier.</p>
+      <p className="mt-3 text-base text-[var(--sl-text-2)]">Free covers the page. Premium adds the extras.</p>
       <div className="sl-surface mt-8 overflow-hidden rounded-[20px]">
         <table className="w-full border-collapse text-left text-sm">
           <thead>

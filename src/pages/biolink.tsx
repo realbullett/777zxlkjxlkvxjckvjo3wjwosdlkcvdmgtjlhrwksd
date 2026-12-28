@@ -15,6 +15,8 @@ import DiscordRPC from "../components/DiscordRPC";
 import { avatarFallback } from "../lib/img";
 import DiscordServerCard from "../components/DiscordServerCard";
 import RobloxCard from "../components/RobloxCard";
+import GithubCard, { ProfileCard } from "../components/GithubCard";
+import TwitchCard from "../components/TwitchCard";
 import LastfmCard from "../components/LastfmCard";
 import ClockWidget from "../components/ClockWidget";
 import SEO from "../components/SEO";
@@ -25,7 +27,7 @@ import ProjectsPage from "../components/ProjectsPage";
 import ScrollBackdrop from "../components/ScrollBackdrop";
 import SireBackdrop from "../components/SireBackdrop";
 import { buttonClass } from "../components/ui";
-import { normalizeWidgets } from "../lib/widgets";
+import { normalizeWidgets, defaultLabel, type CardConfig } from "../lib/widgets";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { PlayClickSound } from "../lib/click-sounds";
 import VerificationGate from "../components/VerificationGate";
@@ -194,6 +196,104 @@ function IsAdultLink(Url: string) {
   const Host = HostOf(Url);
   const Raw = Url.toLowerCase();
   return AdultDomains.some((D) => Host === D || Host.endsWith("." + D)) || /onlyfans|fansly|porn|xxx|nsfw|hentai|nhentai/.test(Raw);
+}
+
+// existing widgets get the card look from outside; no backdrop blur, it lags over video
+const CARD_FRAME = "h-full min-w-0 overflow-hidden rounded-xl [&>*]:!h-full [&>*]:!rounded-xl [&>*]:!border [&>*]:!border-white/[.08] [&>*]:!bg-black/[.28] [&>*]:!p-3 [&>*]:![backdrop-filter:none] [&_*]:![backdrop-filter:none]";
+
+function CardSlot({ card, discordId }: { card: CardConfig; discordId?: string | null }) {
+  const { kind, value } = card;
+  if (kind === "github") return <GithubCard config={{ username: value }} instant />;
+  if (kind === "twitch") return <TwitchCard config={{ username: value }} instant />;
+  if (kind === "roblox") return <RobloxSlot username={value} />;
+  if (kind === "server") return <ServerSlot code={value} />;
+  return (
+    <div className={`empty:hidden ${CARD_FRAME}`}>
+      {kind === "rpc" && discordId ? <DiscordRPC discordId={discordId} /> : null}
+      {kind === "lastfm" ? <LastfmCard config={{ username: value }} instant /> : null}
+      {kind === "clock" ? <ClockWidget widget={{ id: value, type: "clock", timeZone: value, label: defaultLabel(value) }} /> : null}
+    </div>
+  );
+}
+
+// undefined while loading, null when it failed
+function useJson(url: string) {
+  const [data, setData] = useState<any>(undefined);
+  useEffect(() => {
+    let alive = true;
+    setData(undefined);
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (alive) setData(j); })
+      .catch(() => { if (alive) setData(null); });
+    return () => { alive = false; };
+  }, [url]);
+  return data;
+}
+
+function RobloxSlot({ username }: { username: string }) {
+  const user = useJson(`/api/me?action=roblox&user=${encodeURIComponent(username)}`);
+  const ok = !!user?.name;
+  return (
+    <ProfileCard
+      instant
+      loading={user === undefined}
+      error={user !== undefined && !ok ? "Couldn't load this Roblox user." : undefined}
+      image={user?.avatar}
+      name={user?.displayName}
+      sub={ok ? `@${user.name}` : undefined}
+      stats={ok ? [["RAP", user.rap], ["Limiteds", user.limiteds], ["Friends", user.friends]] : []}
+      href={ok ? `https://www.rolimons.com/player/${user.id}` : undefined}
+      action="View on Rolimons"
+    />
+  );
+}
+
+function ServerSlot({ code }: { code: string }) {
+  const invite = useJson(`https://discord.com/api/v10/invites/${encodeURIComponent(code)}?with_counts=true`);
+  const guild = invite?.guild;
+  return (
+    <ProfileCard
+      instant
+      loading={invite === undefined}
+      error={invite !== undefined && !guild ? "Couldn't load this Discord server." : undefined}
+      image={guild?.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=128` : undefined}
+      name={guild?.name}
+      sub="Discord server"
+      stats={guild ? [["Online", invite.approximate_presence_count], ["Members", invite.approximate_member_count]] : []}
+      href={guild ? `https://discord.gg/${encodeURIComponent(code)}` : undefined}
+      action="Join"
+    />
+  );
+}
+
+// uploaded audio: a single track with no file name
+function AudioBar({ audio, volume, onVolume }: { audio: { current: HTMLAudioElement | null }; volume: number; onVolume: (v: number) => void }) {
+  const [now, setNow] = useState({ at: 0, length: 0, playing: false });
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const a = audio.current;
+      if (a) setNow({ at: a.currentTime, length: a.duration || 0, playing: !a.paused });
+    }, 500);
+    return () => clearInterval(timer);
+  }, [audio]);
+  return (
+    <div className="flex h-[60px] w-full items-center gap-3 rounded-xl border border-white/[.08] bg-black/[.28] px-3 text-white">
+      <button
+        type="button"
+        aria-label={now.playing ? "pause" : "play"}
+        onClick={() => { const a = audio.current; if (!a) return; if (a.paused) a.play().catch(() => {}); else a.pause(); }}
+        className="h-11 w-8 shrink-0 cursor-pointer"
+      >
+        {now.playing ? "\u275a\u275a" : "\u25b6"}
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-semibold">Profile song</p>
+        <input type="range" aria-label="seek" min={0} max={now.length || 1} step={0.1} value={now.at} onChange={(e) => { if (audio.current) audio.current.currentTime = Number(e.target.value); }} className="h-1 w-full accent-white" />
+      </div>
+      <input type="range" aria-label="volume" min={0} max={100} value={volume} onChange={(e) => onVolume(Number(e.target.value))} className="h-1 w-16 shrink-0 accent-white" />
+    </div>
+  );
 }
 
 export default function Biolink() {
@@ -800,16 +900,264 @@ export default function Biolink() {
     if (k === "lastfm") return !!widgetCfg.about?.lastfm;
     if (k === "roblox") return !!widgetCfg.about?.roblox;
     return false;
-  }).slice(0, 3);
+  }).slice(0, user.profile_layout === "cards" ? 0 : 3);
+  const IsCards = user.profile_layout === "cards";
+  const cards = widgetCfg.cards.filter((x) => x.kind !== "rpc" || !!(user.discord_rpc_enabled && user.discord_id));
+  // Last.fm needs the full width; so does a card that would sit alone on its row
+  const wideCard = cards.map((x) => x.kind === "lastfm");
+  let alone = -1;
+  wideCard.forEach((wide, i) => {
+    if (!wide) alone = alone < 0 ? i : -1;
+    else if (alone >= 0) { wideCard[alone] = true; alone = -1; }
+  });
+  if (alone >= 0) wideCard[alone] = true;
   const hasSide = sideKeys.length > 0;
   const featFm = sideKeys.length === 3 && sideKeys.includes("lastfm");
   const ProfileLayout = user.profile_layout || "classic";
   const IsSplit = ProfileLayout === "split";
   const IsCompact = ProfileLayout === "compact";
   const IsGrid = IsSplit || IsCompact;
-  const IsLeft = ProfileLayout === "left" || IsGrid;
+  const IsLeft = ProfileLayout === "left" || IsGrid || IsCards;
   const IsBadgesFirst = ProfileLayout === "badges";
   const FlowMeta = ProfileLayout !== "classic";
+  const nameEl = (
+    <>
+                <motion.div variants={dropItem}>
+                <h1
+                  onMouseEnter={() => setHoveredUid(true)}
+                  onMouseLeave={() => setHoveredUid(false)}
+                  className={`inline-block text-2xl font-black tracking-tight mb-1 ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}
+                  style={{ color: "var(--text-color, #ffffff)", fontFamily: ResolveFontFamily(user.font, hasCustomFont) }}
+                >
+                  <NameFx effect={displayEffect} text={user.display_name || user.username} count={user.sparkle_intensity ?? 14} />
+                  {showVerifiedByName && (
+                    <VerifiedIcon className={`inline-block h-[1em] w-[1em] ml-2 -mt-1 ${user?.monochrome_icons ? "" : "text-[#1d9bf0]"}`} />
+                  )}
+                </h1>
+                </motion.div>
+                <AnimatePresence>
+                  {hoveredUid && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 4 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                      className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#131316]/95 backdrop-blur-md border border-white/10 px-3 py-1.5 text-xs shadow-xl shadow-black/40 pointer-events-none"
+                    >
+                      <span className="text-white/40 font-semibold">uid</span>{" "}
+                      <span className="text-blue-400 font-bold">#{user.id}</span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+</>
+  );
+  const badgePill = (
+    <LayoutGroup>
+                      <motion.div
+                        layout
+                        onMouseLeave={() => setHoveredBadge(null)}
+                        className="flex w-fit max-w-full flex-wrap items-center justify-center gap-2 min-h-12 py-1.5 rounded-xl bg-white/[0.06] px-3"
+                      >
+                        {visibleBadges.map((b) => {
+                          if (b === "verified") {
+                            return (
+                              <motion.div
+                                key={b}
+                                layout
+                                variants={dropItem}
+                                onMouseEnter={() => setHoveredBadge(b)}
+                                className="relative flex items-center justify-center"
+                              >
+                                <motion.span
+                                  className={`flex h-7 w-7 items-center justify-center ${BadgeTint ? "" : "text-white"} ${user?.monochrome_badges ? "opacity-70" : ""}`}
+                                  style={BadgeTint ? { color: BadgeTint, filter: `drop-shadow(0 0 4px ${BadgeTint}) drop-shadow(0 0 9px ${BadgeTint})` } : undefined}
+                                  whileHover={{ scale: 1.15 }}
+                                  transition={{ type: "spring", stiffness: 300, damping: 15 }}
+                                >
+                                  <VerifiedIcon className="h-7 w-7" />
+                                </motion.span>
+                                {hoveredBadge === b && (
+                                  <motion.div
+                                    layoutId="tooltip"
+                                    initial={{ opacity: 0, y: 4 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: 4 }}
+                                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                                    className="absolute -top-12 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#222] px-2.5 py-1.5 shadow-lg pointer-events-none z-20"
+                                  >
+                                    <span className="block text-xs font-semibold text-white/90 capitalize">{BADGE_LABELS[b] || b}</span>
+                                    {BADGE_DESCS[b] ? <span className="block text-[10px] font-normal text-white/50 mt-0.5">{BADGE_DESCS[b]}</span> : null}
+                                  </motion.div>
+                                )}
+                              </motion.div>
+                            );
+                          }
+                          const src = BADGE_FILES[b] ? `/emojis/${BADGE_FILES[b]}` : null;
+                          if (!src) return null;
+                          return (
+                            <motion.div
+                              key={b}
+                              layout
+                              variants={dropItem}
+                              onMouseEnter={() => setHoveredBadge(b)}
+                              className="relative flex items-center justify-center"
+                            >
+                              {BadgeTint ? (
+                                <motion.div
+                                  className="h-9 w-9"
+                                  style={{
+                                    backgroundColor: BadgeTint,
+                                    WebkitMaskImage: `url(${src})`,
+                                    maskImage: `url(${src})`,
+                                    WebkitMaskSize: "contain",
+                                    maskSize: "contain",
+                                    WebkitMaskRepeat: "no-repeat",
+                                    maskRepeat: "no-repeat",
+                                    WebkitMaskPosition: "center",
+                                    maskPosition: "center",
+                                    filter: `drop-shadow(0 0 4px ${BadgeTint}) drop-shadow(0 0 9px ${BadgeTint})`,
+                                  }}
+                                  whileHover={{ scale: 1.15 }}
+                                  transition={{ type: "spring", stiffness: 300, damping: 15 }}
+                                />
+                              ) : (
+                              <motion.img
+                                src={src}
+                                alt={b}
+                                className={`${b === "halloween" ? "h-8 w-8" : "h-9 w-9"} object-contain ${b !== "booster" && b !== "halloween" ? "brightness-150" : ""} ${user?.monochrome_badges ? "grayscale brightness-150" : ""}`}
+                                whileHover={{ scale: 1.15 }}
+                                transition={{ type: "spring", stiffness: 300, damping: 15 }}
+                              />
+                              )}
+                              {hoveredBadge === b && (
+                          <motion.div
+                            layoutId="tooltip"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: 4 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                            className="absolute -top-12 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#222] px-2.5 py-1.5 shadow-lg pointer-events-none z-20"
+                          >
+                            <span className="block text-xs font-semibold text-white/90 capitalize">{BADGE_LABELS[b] || b}</span>
+                            {BADGE_DESCS[b] ? <span className="block text-[10px] font-normal text-white/50 mt-0.5">{BADGE_DESCS[b]}</span> : null}
+                          </motion.div>
+                        )}
+                      </motion.div>
+                    );
+                  })}
+                  </motion.div>
+                </LayoutGroup>
+  );
+  const handleEl = (
+    <>
+              {user.show_username !== false && (
+                <p className="text-xs mb-3" style={{ color: "var(--text-color, #ffffff)", opacity: 0.4 }}>@{user.username}</p>
+              )}
+              {user.country ? (
+                <div className={`flex items-center gap-1.5 ${user.show_username !== false ? "" : "mb-3"} ${IsLeft || IsGrid ? "justify-start" : "justify-center"}`}>
+                  <MapPin size={13} className="shrink-0" style={{ color: "var(--text-color, #ffffff)", opacity: 0.55 }} />
+                  <span className="text-xs font-semibold lowercase" style={{ color: "var(--text-color, #ffffff)", opacity: 0.65 }}>{user.country}</span>
+                </div>
+              ) : null}
+</>
+  );
+  const descEl = (
+    <>
+              <div style={{ transform: `translate(${user.desc_offset_x || 0}px, ${user.desc_offset_y || 0}px)` }}>
+              {user.desc_effect === "typewriter" ? (
+                user.desc_lines?.length || user.description ? (
+                  <TypewriterDesc lines={user.desc_lines?.length ? user.desc_lines : [user.description || ""]} speed={user.desc_effect_speed ?? 50} Left={IsLeft} />
+                ) : null
+              ) : user.description && (
+                <p className={`text-sm ${IsLeft ? "max-w-md" : "max-w-xs mx-auto"} mb-6`} style={{ color: "var(--text-color, #ffffff)" }}>{user.description}</p>
+              )}
+              </div>
+</>
+  );
+  const linksEl = (
+    <>
+              {Object.keys(links).length > 0 && (
+                <div className={`flex items-center ${IsLeft ? "justify-start" : "justify-center"} flex-wrap mb-6 ${Object.keys(links).length > 1 ? "gap-2" : "gap-3"}`}>
+                  {Object.keys(links).map((key) => {
+                    const p = PLATFORMS.find((x) => x.id === key);
+                    const Url = links[key] || "";
+                    const Adult = IsAdultLink(Url);
+                    const Host = HostOf(Url);
+                    return (
+                      <a
+                        key={key}
+                        href={Url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group relative transition-all hover:scale-110"
+                        onClick={(E) => clickLink(key, Url, E)}
+                      >
+                        <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-[240px] -translate-x-1/2 whitespace-normal rounded-lg border border-white/10 bg-black/90 px-2.5 py-1.5 text-center text-[10px] font-medium leading-tight text-white/75 opacity-0 shadow-xl backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100">
+                          {Adult ? (
+                            <>
+                              <span className="block font-bold text-red-400">18+ only</span>
+                              <span className="block text-white/40">age-restricted · {Host || "external"}</span>
+                            </>
+                          ) : p ? (
+                            <>
+                              <span className="block">opens {p.name}</span>
+                              <span className="block text-white/35">{Host}</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="block font-bold text-amber-300/90">custom link</span>
+                              <span className="block max-w-[220px] truncate text-white/40">{Host || Url}</span>
+                              <span className="block text-amber-300/70">continue at your own risk</span>
+                            </>
+                          )}
+                        </span>
+                        {p ? (
+                          <img src={p.logoUrl} alt={p.name} className={`h-8 w-8 ${user.monochrome_icons ? "grayscale brightness-150" : ""}`} />
+                        ) : (
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white">
+                            <LinkIcon size={16} />
+                          </span>
+                        )}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+</>
+  );
+  const footerEl = (
+    <motion.div initial={{ opacity: 0 }} animate={entered ? { opacity: 1 } : {}} transition={{ duration: 0.4, delay: 0.5 }} className={`${IsGrid ? "col-start-1 col-span-2" : ""} ${IsBadgesFirst && FlowMeta ? "order-8" : ""} ${FlowMeta ? "flex w-full items-center justify-between mt-2" : ""}`}>
+              {user.show_views !== false ? (
+              <div className={FlowMeta ? "group relative flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 backdrop-blur-sm" : "group absolute bottom-4 left-4 flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 backdrop-blur-sm cursor-default"}>
+                <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white/80 opacity-0 transition-opacity group-hover:opacity-100">views</span>
+                <Eye size={16} className="text-white shrink-0" />
+                <span className="text-sm font-bold text-white tabular-nums min-w-[2ch] text-center">
+                  {user.views_blacklisted ? "NULL" : viewCount ?? "–"}
+                </span>
+                  {!user.views_blacklisted && user.created_at && user.show_joindate !== false ? (
+                    <>
+                      <span className="h-4 w-px bg-white/20" />
+                      <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white/80 opacity-0 transition-opacity group-hover:opacity-100">joined {relJoin(user.created_at)}</span>
+                      <Calendar size={14} className="text-white/70" />
+                      <span className="text-sm text-white/70">{relJoin(user.created_at)}</span>
+                    </>
+                  ) : null}
+              </div>
+              ) : null}
+              {!user.views_blacklisted && user.show_votes !== false && (
+                <div className={FlowMeta ? `relative flex items-center gap-1 rounded-xl bg-white/10 px-2 py-1.5 backdrop-blur-sm ${IsCards ? "ml-auto" : ""}` : "absolute bottom-4 right-4 flex items-center gap-1 rounded-xl bg-white/10 px-2 py-1.5 backdrop-blur-sm"}>
+                  <button onClick={() => castVote(1)} aria-label="like profile" className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 transition-all hover:scale-110">
+                    <ThumbsUp size={16} className={myVote === 1 ? "text-green-400" : "text-white"} fill={myVote === 1 ? "currentColor" : "none"} />
+                    <span className="text-sm font-bold text-white tabular-nums min-w-[2ch] text-center">{likes}</span>
+                  </button>
+                  <button onClick={() => castVote(-1)} aria-label="dislike profile" className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 transition-all hover:scale-110">
+                    <ThumbsDown size={16} className={myVote === -1 ? "text-red-400" : "text-white"} fill={myVote === -1 ? "currentColor" : "none"} />
+                    <span className="text-sm font-bold text-white tabular-nums min-w-[2ch] text-center">{dislikes}</span>
+                  </button>
+                </div>
+              )}
+            </motion.div>
+  );
 
   return (
     <>
@@ -910,7 +1258,7 @@ export default function Biolink() {
         transition={{ duration: 0.5 }}
         className="relative z-0 flex min-h-screen snap-page"
       >
-        <div className={`m-auto text-center w-full px-8 ${hasSide ? (featFm ? "max-w-5xl" : "max-w-4xl") : "max-w-2xl"}`}>
+        <div className={`m-auto text-center w-full ${IsCards ? "max-w-[502px] px-4 max-sm:pt-20" : hasSide ? (featFm ? "px-8 max-w-5xl" : "px-8 max-w-4xl") : "px-8 max-w-2xl"}`}>
           <div
             ref={cardRef}
             onMouseMove={(e) => {
@@ -933,7 +1281,7 @@ export default function Biolink() {
                 cardRef.current.style.transform = "";
               }
             }}
-            className={`relative ${user?.panel_hidden ? "" : `glass-card rounded-3xl p-8 ${FlowMeta ? "" : "max-sm:pb-16"} backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]`} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
+            className={`relative ${user?.panel_hidden ? "" : `glass-card ${IsCards ? "!rounded-2xl p-4 sm:p-5" : "rounded-3xl p-8"} ${FlowMeta ? "" : "max-sm:pb-16"} backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]`} ${IsLeft ? "text-left" : ""} ${hasSide ? (featFm ? "xl:grid xl:grid-cols-[minmax(0,1fr)_460px] xl:gap-8 xl:text-left items-start" : "xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8 xl:text-left items-start") : ""}`}
             style={{
               backgroundColor: (() => {
                 if (user?.panel_hidden) return "transparent";
@@ -967,10 +1315,55 @@ export default function Biolink() {
               })(),
             }}>
             {!user?.panel_hidden && user?.panel_pulse_enabled && (user?.panel_pulse_color || user?.panel_pulse_type) ? (
-              <div className="pointer-events-none absolute inset-0 rounded-3xl">
+              <div className={`pointer-events-none absolute inset-0 ${IsCards ? "rounded-2xl" : "rounded-3xl"}`}>
                 <PanelTracer Type={user?.panel_pulse_type || null} Color={user?.panel_pulse_color || null} Speed={user?.panel_pulse_speed ?? null} />
               </div>
             ) : null}
+            {IsCards ? (
+              <motion.div variants={dropContainer} initial="hidden" animate={entered ? "show" : "hidden"} className="flex min-w-0 flex-col gap-4">
+                {user.banner_enabled && banner ? <img src={banner} className="h-28 w-full rounded-xl object-cover" /> : null}
+                <motion.div variants={dropItem} className="flex items-start gap-3">
+                  {pa || user.avatar_url ? (
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full">
+                      <img src={pa || user.avatar_url || ""} className="h-full w-full object-cover" onError={avatarFallback} />
+                      {decoUrl ? <img src={decoUrl} className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
+                    </div>
+                  ) : (
+                    <div className="h-16 w-16 shrink-0 rounded-full border border-white/[0.06] bg-white/[0.04]" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <div className="relative min-w-0 max-w-full [&_h1]:!mb-0 [&_h1]:max-w-full [&_h1]:truncate [&_h1]:!text-[22px] [&_h1]:!font-semibold">{nameEl}</div>
+                      {visibleBadges.length > 0 && (
+                        <motion.div variants={dropContainer} className="max-w-full [&>div]:!min-h-[30px] [&>div]:!gap-1.5 [&>div]:!bg-white/[.08] [&>div]:!px-2 [&>div]:!py-[5px] [&_.h-7]:!h-5 [&_.h-7]:!w-5 [&_.h-8]:!h-5 [&_.h-8]:!w-5 [&_.h-9]:!h-5 [&_.h-9]:!w-5">
+                          {badgePill}
+                        </motion.div>
+                      )}
+                    </div>
+                    {handleEl}
+                  </div>
+                </motion.div>
+                {user.description || user.desc_lines?.length ? <motion.div variants={dropItem} className="[&>div]:!transform-none [&_p]:!mb-0">{descEl}</motion.div> : null}
+                {cards.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {cards.map((card, i) => (
+                      <motion.div key={`${i}:${card.kind}:${card.value}`} variants={dropItem} className={`min-w-0 ${wideCard[i] ? "sm:col-span-2" : ""}`}>
+                        <CardSlot card={card} discordId={user.discord_id} />
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
+                {Object.keys(links).length > 0 ? <motion.div variants={dropItem} className="[&>div]:!mb-0">{linksEl}</motion.div> : null}
+                {user.song_platform && user.song_id ? (
+                  <motion.div variants={dropItem} className="w-full">
+                    <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} fill />
+                  </motion.div>
+                ) : audio && !hasSongPage && !Preview ? (
+                  <AudioBar audio={audioRef} volume={Muted ? 0 : Volume} onVolume={ChangeVolume} />
+                ) : null}
+                {footerEl}
+              </motion.div>
+            ) : (
             <motion.div variants={dropContainer} initial="hidden" animate={entered ? "show" : "hidden"} className={`min-w-0 ${IsGrid ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 items-start" : `flex flex-col ${IsLeft ? "items-start" : "items-center"}`}`}>
             {user.banner_enabled && banner ? (
               <div
@@ -1004,156 +1397,20 @@ export default function Biolink() {
                 })()}
               </motion.div>
               <div className={`relative w-fit ${IsGrid ? "col-start-2 row-start-1" : IsLeft ? "" : hasSide ? "mx-auto xl:mx-0" : "mx-auto"} ${IsBadgesFirst ? "order-3" : ""}`} style={{ transform: `translate(${user.name_offset_x || 0}px, ${user.name_offset_y || 0}px)` }}>
-                <motion.div variants={dropItem}>
-                <h1
-                  onMouseEnter={() => setHoveredUid(true)}
-                  onMouseLeave={() => setHoveredUid(false)}
-                  className={`inline-block text-2xl font-black tracking-tight mb-1 ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}
-                  style={{ color: "var(--text-color, #ffffff)", fontFamily: ResolveFontFamily(user.font, hasCustomFont) }}
-                >
-                  <NameFx effect={displayEffect} text={user.display_name || user.username} count={user.sparkle_intensity ?? 14} />
-                  {showVerifiedByName && (
-                    <VerifiedIcon className={`inline-block h-[1em] w-[1em] ml-2 -mt-1 ${user?.monochrome_icons ? "" : "text-[#1d9bf0]"}`} />
-                  )}
-                </h1>
-                </motion.div>
-                <AnimatePresence>
-                  {hoveredUid && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 4 }}
-                      transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                      className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#131316]/95 backdrop-blur-md border border-white/10 px-3 py-1.5 text-xs shadow-xl shadow-black/40 pointer-events-none"
-                    >
-                      <span className="text-white/40 font-semibold">uid</span>{" "}
-                      <span className="text-blue-400 font-bold">#{user.id}</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {nameEl}
               </div>
               {visibleBadges.length > 0 && (
                 <motion.div variants={dropContainer} className={`max-w-full ${IsGrid ? "col-start-2 row-start-2" : IsBadgesFirst ? "order-first" : ""}`} style={{ transform: `translate(${user.badge_offset_x || 0}px, ${user.badge_offset_y || 0}px)` }}>
                   <div className={`flex items-center ${IsLeft ? "justify-start" : "justify-center"} ${IsGrid ? "mb-0" : "mb-4"}`}>
-                    <LayoutGroup>
-                      <motion.div
-                        layout
-                        onMouseLeave={() => setHoveredBadge(null)}
-                        className="flex w-fit max-w-full flex-wrap items-center justify-center gap-2 min-h-12 py-1.5 rounded-xl bg-white/[0.06] px-3"
-                      >
-                        {visibleBadges.map((b) => {
-                          if (b === "verified") {
-                            return (
-                              <motion.div
-                                key={b}
-                                layout
-                                variants={dropItem}
-                                onMouseEnter={() => setHoveredBadge(b)}
-                                className="relative flex items-center justify-center"
-                              >
-                                <motion.span
-                                  className={`flex h-7 w-7 items-center justify-center ${BadgeTint ? "" : "text-white"} ${user?.monochrome_badges ? "opacity-70" : ""}`}
-                                  style={BadgeTint ? { color: BadgeTint, filter: `drop-shadow(0 0 4px ${BadgeTint}) drop-shadow(0 0 9px ${BadgeTint})` } : undefined}
-                                  whileHover={{ scale: 1.15 }}
-                                  transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                                >
-                                  <VerifiedIcon className="h-7 w-7" />
-                                </motion.span>
-                                {hoveredBadge === b && (
-                                  <motion.div
-                                    layoutId="tooltip"
-                                    initial={{ opacity: 0, y: 4 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: 4 }}
-                                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                                    className="absolute -top-12 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#222] px-2.5 py-1.5 shadow-lg pointer-events-none z-20"
-                                  >
-                                    <span className="block text-xs font-semibold text-white/90 capitalize">{BADGE_LABELS[b] || b}</span>
-                                    {BADGE_DESCS[b] ? <span className="block text-[10px] font-normal text-white/50 mt-0.5">{BADGE_DESCS[b]}</span> : null}
-                                  </motion.div>
-                                )}
-                              </motion.div>
-                            );
-                          }
-                          const src = BADGE_FILES[b] ? `/emojis/${BADGE_FILES[b]}` : null;
-                          if (!src) return null;
-                          return (
-                            <motion.div
-                              key={b}
-                              layout
-                              variants={dropItem}
-                              onMouseEnter={() => setHoveredBadge(b)}
-                              className="relative flex items-center justify-center"
-                            >
-                              {BadgeTint ? (
-                                <motion.div
-                                  className="h-9 w-9"
-                                  style={{
-                                    backgroundColor: BadgeTint,
-                                    WebkitMaskImage: `url(${src})`,
-                                    maskImage: `url(${src})`,
-                                    WebkitMaskSize: "contain",
-                                    maskSize: "contain",
-                                    WebkitMaskRepeat: "no-repeat",
-                                    maskRepeat: "no-repeat",
-                                    WebkitMaskPosition: "center",
-                                    maskPosition: "center",
-                                    filter: `drop-shadow(0 0 4px ${BadgeTint}) drop-shadow(0 0 9px ${BadgeTint})`,
-                                  }}
-                                  whileHover={{ scale: 1.15 }}
-                                  transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                                />
-                              ) : (
-                              <motion.img
-                                src={src}
-                                alt={b}
-                                className={`${b === "halloween" ? "h-8 w-8" : "h-9 w-9"} object-contain ${b !== "booster" && b !== "halloween" ? "brightness-150" : ""} ${user?.monochrome_badges ? "grayscale brightness-150" : ""}`}
-                                whileHover={{ scale: 1.15 }}
-                                transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                              />
-                              )}
-                              {hoveredBadge === b && (
-                          <motion.div
-                            layoutId="tooltip"
-                            initial={{ opacity: 0, y: 4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 4 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                            className="absolute -top-12 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#222] px-2.5 py-1.5 shadow-lg pointer-events-none z-20"
-                          >
-                            <span className="block text-xs font-semibold text-white/90 capitalize">{BADGE_LABELS[b] || b}</span>
-                            {BADGE_DESCS[b] ? <span className="block text-[10px] font-normal text-white/50 mt-0.5">{BADGE_DESCS[b]}</span> : null}
-                          </motion.div>
-                        )}
-                      </motion.div>
-                    );
-                  })}
-                  </motion.div>
-                </LayoutGroup>
+                    {badgePill}
               </div>
               </motion.div>
             )}
             <motion.div variants={dropItem} className={`${IsGrid ? "col-start-2 row-start-3" : ""} ${IsBadgesFirst ? "order-4" : ""}`}>
-              {user.show_username !== false && (
-                <p className="text-xs mb-3" style={{ color: "var(--text-color, #ffffff)", opacity: 0.4 }}>@{user.username}</p>
-              )}
-              {user.country ? (
-                <div className={`flex items-center gap-1.5 ${user.show_username !== false ? "" : "mb-3"} ${IsLeft || IsGrid ? "justify-start" : "justify-center"}`}>
-                  <MapPin size={13} className="shrink-0" style={{ color: "var(--text-color, #ffffff)", opacity: 0.55 }} />
-                  <span className="text-xs font-semibold lowercase" style={{ color: "var(--text-color, #ffffff)", opacity: 0.65 }}>{user.country}</span>
-                </div>
-              ) : null}
+              {handleEl}
             </motion.div>
             <motion.div variants={dropItem} className={`${IsGrid ? "col-start-1 col-span-2 row-start-4 w-full" : ""} ${IsBadgesFirst ? "order-5" : ""}`}>
-              <div style={{ transform: `translate(${user.desc_offset_x || 0}px, ${user.desc_offset_y || 0}px)` }}>
-              {user.desc_effect === "typewriter" ? (
-                user.desc_lines?.length || user.description ? (
-                  <TypewriterDesc lines={user.desc_lines?.length ? user.desc_lines : [user.description || ""]} speed={user.desc_effect_speed ?? 50} Left={IsLeft} />
-                ) : null
-              ) : user.description && (
-                <p className={`text-sm ${IsLeft ? "max-w-md" : "max-w-xs mx-auto"} mb-6`} style={{ color: "var(--text-color, #ffffff)" }}>{user.description}</p>
-              )}
-              </div>
+              {descEl}
             </motion.div>
             <motion.div variants={dropItem} className={`${IsGrid ? "col-start-1 col-span-2 row-start-5 w-full" : ""} ${IsBadgesFirst ? "order-6" : ""}`}>
               {(user.discord_rpc_enabled && user.discord_id) || (user.song_platform && user.song_id) ? (
@@ -1172,86 +1429,11 @@ export default function Biolink() {
               ) : null}
             </motion.div>
             <motion.div variants={dropItem} className={`${IsGrid ? "col-start-1 col-span-2 row-start-6 w-full" : ""} ${IsBadgesFirst ? "order-7" : ""}`}>
-              {Object.keys(links).length > 0 && (
-                <div className={`flex items-center ${IsLeft ? "justify-start" : "justify-center"} flex-wrap mb-6 ${Object.keys(links).length > 1 ? "gap-2" : "gap-3"}`}>
-                  {Object.keys(links).map((key) => {
-                    const p = PLATFORMS.find((x) => x.id === key);
-                    const Url = links[key] || "";
-                    const Adult = IsAdultLink(Url);
-                    const Host = HostOf(Url);
-                    return (
-                      <a
-                        key={key}
-                        href={Url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group relative transition-all hover:scale-110"
-                        onClick={(E) => clickLink(key, Url, E)}
-                      >
-                        <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-[240px] -translate-x-1/2 whitespace-normal rounded-lg border border-white/10 bg-black/90 px-2.5 py-1.5 text-center text-[10px] font-medium leading-tight text-white/75 opacity-0 shadow-xl backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100">
-                          {Adult ? (
-                            <>
-                              <span className="block font-bold text-red-400">18+ only</span>
-                              <span className="block text-white/40">age-restricted · {Host || "external"}</span>
-                            </>
-                          ) : p ? (
-                            <>
-                              <span className="block">opens {p.name}</span>
-                              <span className="block text-white/35">{Host}</span>
-                            </>
-                          ) : (
-                            <>
-                              <span className="block font-bold text-amber-300/90">custom link</span>
-                              <span className="block max-w-[220px] truncate text-white/40">{Host || Url}</span>
-                              <span className="block text-amber-300/70">continue at your own risk</span>
-                            </>
-                          )}
-                        </span>
-                        {p ? (
-                          <img src={p.logoUrl} alt={p.name} className={`h-8 w-8 ${user.monochrome_icons ? "grayscale brightness-150" : ""}`} />
-                        ) : (
-                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white">
-                            <LinkIcon size={16} />
-                          </span>
-                        )}
-                      </a>
-                    );
-                  })}
-                </div>
-              )}
+              {linksEl}
             </motion.div>
-            <motion.div initial={{ opacity: 0 }} animate={entered ? { opacity: 1 } : {}} transition={{ duration: 0.4, delay: 0.5 }} className={`${IsGrid ? "col-start-1 col-span-2" : ""} ${IsBadgesFirst && FlowMeta ? "order-8" : ""} ${FlowMeta ? "flex w-full items-center justify-between mt-2" : ""}`}>
-              {user.show_views !== false ? (
-              <div className={FlowMeta ? "group relative flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 backdrop-blur-sm" : "group absolute bottom-4 left-4 flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 backdrop-blur-sm cursor-default"}>
-                <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white/80 opacity-0 transition-opacity group-hover:opacity-100">views</span>
-                <Eye size={16} className="text-white shrink-0" />
-                <span className="text-sm font-bold text-white tabular-nums min-w-[2ch] text-center">
-                  {user.views_blacklisted ? "NULL" : viewCount ?? "–"}
-                </span>
-                  {!user.views_blacklisted && user.created_at && user.show_joindate !== false ? (
-                    <>
-                      <span className="h-4 w-px bg-white/20" />
-                      <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white/80 opacity-0 transition-opacity group-hover:opacity-100">joined {relJoin(user.created_at)}</span>
-                      <Calendar size={14} className="text-white/70" />
-                      <span className="text-sm text-white/70">{relJoin(user.created_at)}</span>
-                    </>
-                  ) : null}
-              </div>
-              ) : null}
-              {!user.views_blacklisted && user.show_votes !== false && (
-                <div className={FlowMeta ? "relative flex items-center gap-1 rounded-xl bg-white/10 px-2 py-1.5 backdrop-blur-sm" : "absolute bottom-4 right-4 flex items-center gap-1 rounded-xl bg-white/10 px-2 py-1.5 backdrop-blur-sm"}>
-                  <button onClick={() => castVote(1)} aria-label="like profile" className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 transition-all hover:scale-110">
-                    <ThumbsUp size={16} className={myVote === 1 ? "text-green-400" : "text-white"} fill={myVote === 1 ? "currentColor" : "none"} />
-                    <span className="text-sm font-bold text-white tabular-nums min-w-[2ch] text-center">{likes}</span>
-                  </button>
-                  <button onClick={() => castVote(-1)} aria-label="dislike profile" className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 transition-all hover:scale-110">
-                    <ThumbsDown size={16} className={myVote === -1 ? "text-red-400" : "text-white"} fill={myVote === -1 ? "currentColor" : "none"} />
-                    <span className="text-sm font-bold text-white tabular-nums min-w-[2ch] text-center">{dislikes}</span>
-                  </button>
-                </div>
-              )}
+            {footerEl}
             </motion.div>
-            </motion.div>
+            )}
           {hasSide ? (
             <div className="min-w-0 text-left w-full">
               {featFm ? (

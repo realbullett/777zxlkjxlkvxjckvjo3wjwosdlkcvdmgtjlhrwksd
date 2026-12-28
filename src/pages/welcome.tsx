@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { avatarFallback } from "../lib/img";
 import SireBackdrop from "../components/SireBackdrop";
+import SEO from "../components/SEO";
 
 type MeUser = {
   id: number;
@@ -238,6 +239,7 @@ export default function Welcome() {
 
   return (
     <div className="relative isolate flex min-h-screen items-center justify-center px-4 py-6 text-white">
+      <SEO title="Welcome — sire.lol" path="/welcome" noindex />
       <SireBackdrop />
       <main className="sl-glass flex w-full max-w-[640px] flex-col rounded-[28px] p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4">
