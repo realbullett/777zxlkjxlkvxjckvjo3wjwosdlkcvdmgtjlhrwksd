@@ -1,4 +1,4 @@
-﻿import { Fragment, useEffect, useState, useRef } from "react";
+import { Fragment, useEffect, useState, useRef, type CSSProperties } from "react";
 import { Toggle, buttonClass, Loading } from "../components/ui";
 import SireBackdrop from "../components/SireBackdrop";
 import DashSidebar from "../components/DashSidebar";
@@ -25,6 +25,7 @@ import { TIMEZONE_PRESETS, MAX_PROJECTS, MAX_TAGS, LANGUAGE_TAGS, SIDE_WIDGET_KE
 import TagIcon from "../components/TagIcon";
 import { CLICK_SOUNDS, PlayClickSound } from "../lib/click-sounds";
 import { PanelTracer } from "../components/PanelTracer";
+import { LOOKS, SKIES, type Look } from "../lib/looks";
 
 type User = {
   id: number;
@@ -4305,19 +4306,67 @@ type Template = {
   tags?: string[];
 };
 
+function ReadyLooks({ name, premium, onUse }: { name: string; premium: boolean; onUse: (l: Look) => void }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {Object.entries(LOOKS).map(([title, l]) => {
+        const Sky = SKIES[l.sky];
+        const locked = !premium && (l.sky === "Matrix" || l.sky === "Hearts");
+        return (
+          <div key={title} className="sl-surface rounded-[20px] overflow-hidden">
+            <div aria-hidden="true" className="relative grid h-40 place-items-center overflow-hidden bg-[#05070d]" style={{ "--bg-effect-color": l.color } as CSSProperties}>
+              <div className="absolute inset-0" style={{ background: `radial-gradient(70% 70% at 50% 110%, ${l.color}40, transparent 70%)` }} />
+              <Sky />
+              <span className="relative z-10 max-w-full truncate px-4 text-3xl text-white" style={{ fontFamily: FONTS.find((f) => f.name === l.face)?.family }}>
+                <span className={`inline-block ${l.fx === "sparkle" ? "" : `display-effect-${l.fx}`}`}><NameFx effect={l.fx} text={name} count={8} /></span>
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 p-4">
+              <div>
+                <h2 className="text-sm font-semibold text-white">{title}</h2>
+                <p className="text-xs text-white/55">{l.sky} · {l.fx} · {l.face}{locked ? " · Premium" : ""}</p>
+              </div>
+              <button type="button" disabled={locked} onClick={() => onUse(l)} className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:bg-white/10 disabled:text-white/45">
+                {locked ? "locked" : "use this look"}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (tab: TabId) => void; onUpdateUser?: (u: User) => void }) {
   const [enabled, setEnabled] = useState(false);
   const [templates, setTemplates] = useState<(Template & { views?: number })[]>([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<Record<number, { installs: number; stars: number; recent_installs: number }>>({});
   const [favorites, setFavorites] = useState<Set<number>>(new Set());
-  const [tab, setTab] = useState<"community" | "favorites" | "mine">("community");
+  const [tab, setTab] = useState<"ready" | "community" | "favorites" | "mine">("ready");
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [tagInput, setTagInput] = useState("");
   const [shareError, setShareError] = useState<string | null>(null);
+  const [premium, setPremium] = useState(false);
+
+  useEffect(() => {
+    if (user) FetchProfile(user.username).then((J) => setPremium(Array.isArray(J?.badges) && J.badges.includes("premium"))).catch(() => {});
+  }, [user?.username]);
+
+  // a ready-made look only changes these four settings
+  const applyLook = (l: Look) => {
+    if (!user) return;
+    const prev = { ...user };
+    const data = { bg_effect: l.sky.toLowerCase(), bg_effect_color: l.color, display_effect: l.fx, font: l.face };
+    onUpdateUser?.({ ...user, ...data });
+    onTab("customize");
+    apiCall("update", { data }).then((res) => {
+      if (res.error) { onUpdateUser?.(prev); window.alert(res.error); }
+    });
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -4599,8 +4648,8 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
         )}
       </div>
 
-      <div className="flex gap-2 mb-4">
-        {(["community", "favorites", "mine"] as const).map((t) => (
+      <div className="flex flex-wrap gap-2 mb-4">
+        {(["ready", "community", "favorites", "mine"] as const).map((t) => (
           <button
             key={t}
             id={t === "community" ? "sub-gallery" : `sub-${t}`}
@@ -4611,11 +4660,14 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
                 : "bg-white/[0.03] border-white/10 text-white/55 hover:text-white/60"
             }`}
           >
-            {t === "community" ? "community templates" : t === "favorites" ? `favorite templates${favorites.size ? ` (${favorites.size})` : ""}` : "my template"}
+            {t === "ready" ? "ready-made" : t === "community" ? "community templates" : t === "favorites" ? `favorite templates${favorites.size ? ` (${favorites.size})` : ""}` : "my template"}
           </button>
         ))}
       </div>
 
+      {tab === "ready" ? (
+        <ReadyLooks name={user?.display_name || user?.username || "you"} premium={premium} onUse={applyLook} />
+      ) : (<>
       <div className="relative mb-4">
         <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/55 pointer-events-none" />
         <input
@@ -4765,6 +4817,7 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
           })}
         </div>
       )}
+      </>)}
     </div>
   );
 }
