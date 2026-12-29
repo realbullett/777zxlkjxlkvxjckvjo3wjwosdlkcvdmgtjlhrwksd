@@ -6459,7 +6459,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                 value={cardInput}
                 onChange={(e) => setCardInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && cards.length < MAX_CARDS) addCard(); }}
-                placeholder={cardKind === "server" ? "discord.gg/invite" : isSocial(cardKind) ? "username or profile link" : "username"}
+                placeholder={cardKind === "server" ? "discord.gg/invite" : cardKind === "valorant" ? "name#tag" : cardKind === "fortnite" ? "Epic display name" : cardKind === "xbox" ? "gamertag" : isSocial(cardKind) ? "username or profile link" : "username"}
                 className="min-w-0 flex-1 bg-white/[0.03] border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500/50"
               />
             )}

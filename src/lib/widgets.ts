@@ -140,12 +140,28 @@ export const SOCIALS = {
   spotify: ["Spotify profile", "Listen", "https://open.spotify.com/user/"],
   chess: ["Chess.com", "View profile", "https://www.chess.com/member/"],
   lichess: ["Lichess", "View profile", "https://lichess.org/@/"],
+  fortnite: ["Fortnite", "View stats", "https://fortnitetracker.com/profile/all/"],
+  valorant: ["Valorant", "View on Tracker", "https://tracker.gg/valorant/profile/riot/"],
+  minecraft: ["Minecraft", "View skin", "https://namemc.com/profile/"],
+  playstation: ["PlayStation", "View trophies", "https://psnprofiles.com/"],
+  xbox: ["Xbox", "View gamertag", "https://www.xboxgamertag.com/search/"],
+  osu: ["osu!", "View profile", "https://osu.ppy.sh/users/"],
+  soundcloud: ["SoundCloud", "Listen", "https://soundcloud.com/"],
+  bluesky: ["Bluesky", "Follow", "https://bsky.app/profile/"],
+  threads: ["Threads", "Follow", "https://www.threads.net/@"],
+  pinterest: ["Pinterest", "Follow", "https://www.pinterest.com/"],
+  letterboxd: ["Letterboxd", "View films", "https://letterboxd.com/"],
+  patreon: ["Patreon", "Support", "https://www.patreon.com/"],
+  kofi: ["Ko-fi", "Support", "https://ko-fi.com/"],
 } as const;
 export type SocialKind = keyof typeof SOCIALS;
 export const isSocial = (kind: string): kind is SocialKind => Object.prototype.hasOwnProperty.call(SOCIALS, kind);
 export const socialUrl = (kind: SocialKind, value: string) =>
   (kind === "steam" && /^\d{17}$/.test(value) ? "https://steamcommunity.com/profiles/" : SOCIALS[kind][2]) + encodeURIComponent(value);
 const HANDLE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$/;
+// gamer names may hold spaces, other alphabets and a #tag
+const GAMER = /^[\p{L}\p{N}_][^/\\?<>]{0,31}$/u;
+const GAMER_KINDS = ["fortnite", "valorant", "xbox"];
 
 export const CARD_LABELS = {
   server: "Discord server",
@@ -159,7 +175,7 @@ export const CARD_LABELS = {
 };
 export type CardKind = keyof typeof CARD_LABELS;
 export type CardConfig = { kind: CardKind; value: string; size?: "half" | "full" };
-export const MAX_CARDS = 6;
+export const MAX_CARDS = 12;
 
 // api/me.js checks the same patterns on save
 const CARD_VALUES: Record<CardKind, RegExp> = {
@@ -170,7 +186,7 @@ const CARD_VALUES: Record<CardKind, RegExp> = {
   twitch: /^[A-Za-z0-9_]{1,25}$/,
   lastfm: /^[A-Za-z0-9_-]{1,64}$/,
   clock: /^[A-Za-z0-9_+/-]{1,64}$/,
-  ...(Object.fromEntries(Object.keys(SOCIALS).map((k) => [k, HANDLE])) as Record<SocialKind, RegExp>),
+  ...(Object.fromEntries(Object.keys(SOCIALS).map((k) => [k, GAMER_KINDS.includes(k) ? GAMER : HANDLE])) as Record<SocialKind, RegExp>),
 };
 
 // Intl throws on an unknown zone, which would blank the whole profile
@@ -190,12 +206,17 @@ export function cleanCardValue(kind: CardKind, raw: unknown): string {
   if (kind === "rpc") return "";
   let s = String(raw || "").trim();
   if (kind === "server") s = s.replace(/^(https?:\/\/)?(www\.)?(discord\.gg|discord\.com\/invite)\//i, "").split(/[/?#]/)[0];
-  else if (isSocial(kind)) {
+  else if (GAMER_KINDS.includes(kind)) {
+    if (/^https?:\/\//i.test(s)) {
+      try { s = decodeURIComponent(s.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop() || ""); } catch { s = ""; }
+    }
+  } else if (isSocial(kind)) {
     // a pasted link keeps its last part; a YouTube channel id is not a handle
     s = /\/channel\//i.test(s) ? "" : (s.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop() || "").replace(/^@/, "");
   } else if (kind !== "clock") {
     s = s.replace(/^(https?:\/\/)?(www\.)?(github\.com|twitch\.tv|last\.fm\/user)\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
   }
+  if (kind === "bluesky" && s && !s.includes(".")) s += ".bsky.social";
   return validCard(kind, s) ? s : "";
 }
 
@@ -492,5 +513,5 @@ if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
   console.assert(cleanCardValue("twitch", "<b>") === "", "card: html");
   console.assert(cleanCardValue("instagram", "https://instagram.com/a.b_c/?x=1") === "a.b_c" && cleanCardValue("x", "..") === "", "card: social");
   console.assert(cardWidths([{ kind: "x", value: "a" }]).join() === "true" && cardWidths([{ kind: "x", value: "a", size: "half" }]).join() === "false", "card: widths");
-  console.assert(normalizeCards([{ kind: "nope", value: "x" }, ...Array(8).fill({ kind: "server", value: "abc" })]).length === MAX_CARDS, "card: unknown and cap");
+  console.assert(normalizeCards([{ kind: "nope", value: "x" }, ...Array(20).fill({ kind: "server", value: "abc" })]).length === MAX_CARDS, "card: unknown and cap");
 }

@@ -250,6 +250,7 @@ function RobloxSlot({ username }: { username: string }) {
       image={user?.avatar}
       name={user?.displayName}
       sub={ok ? `@${user.name}` : undefined}
+      color="#e2231a"
       stats={ok ? [["RAP", user.rap], ["Limiteds", user.limiteds], ["Friends", user.friends]] : []}
       href={ok ? `https://www.rolimons.com/player/${user.id}` : undefined}
       action="View on Rolimons"

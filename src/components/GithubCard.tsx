@@ -17,7 +17,9 @@ type ShellProps = {
 };
 
 /** Card frame shared with TwitchCard. */
-export function ProfileCard({ instant, loading, error, image, icon, name = "", sub, stats = [], href, action }: ShellProps & { icon?: import("react").ReactNode }) {
+export function ProfileCard({ instant, loading, error, image, icon, name = "", sub, stats = [], href, action, color }: ShellProps & { icon?: import("react").ReactNode; color?: string }) {
+  // black or white, whichever reads on the brand colour
+  const ink = color && parseInt(color.slice(1, 3), 16) * 0.299 + parseInt(color.slice(3, 5), 16) * 0.587 + parseInt(color.slice(5), 16) * 0.114 > 150 ? "#000" : "#fff";
   const [deadImage, setDeadImage] = useState("");
   return (
     <motion.div
@@ -25,6 +27,7 @@ export function ProfileCard({ instant, loading, error, image, icon, name = "", s
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 300, damping: 22 }}
       className="flex h-full w-full min-w-0 flex-col gap-2 rounded-xl border border-white/[.08] bg-black/[.28] p-3"
+      style={color ? { background: `linear-gradient(140deg, ${color}38, rgba(0,0,0,.34) 62%)`, borderColor: `${color}59` } : undefined}
     >
       {loading ? (
         <div className="flex animate-pulse items-center gap-3">
@@ -41,7 +44,7 @@ export function ProfileCard({ instant, loading, error, image, icon, name = "", s
           {image && image !== deadImage ? (
             <img src={image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" onError={() => setDeadImage(image)} />
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 font-semibold" style={text}>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 font-semibold" style={color ? { background: color, color: ink } : text}>
               {icon ?? name.charAt(0).toUpperCase()}
             </div>
           )}

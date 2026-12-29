@@ -906,13 +906,14 @@ export default async function handler(req, res) {
     if (action === "serveMedia" || action === "serveFile" || req.params?.code) return hostServe(req, res);
     if (action === "asset") return assetServe(req, res);
     // These call outside services for anyone, so each address gets a budget.
-    if (["track", "lastfm", "roblox"].includes(action) && (await Hit(Db(), `look:${ClientIp(req)}`, 1)) > 120) {
+    if (["track", "lastfm", "roblox", "fortnite"].includes(action) && (await Hit(Db(), `look:${ClientIp(req)}`, 1)) > 120) {
       res.status(429).json({ error: "Slow down" });
       return;
     }
     if (action === "track") return trackInfo(req, res);
     if (action === "lastfm") return lastfmInfo(req, res);
     if (action === "roblox") return robloxInfo(req, res);
+    if (action === "fortnite") return fortniteInfo(req, res);
     const uid = await Authed(req, res);
     if (!uid) return;
     const Row = await One("SELECT * FROM users WHERE id = ?", [uid]);
@@ -1043,11 +1044,12 @@ export default async function handler(req, res) {
           server: /^[A-Za-z0-9-]{1,32}$/, rpc: /^$/, roblox: /^[A-Za-z0-9_]{1,32}$/, github: /^[A-Za-z0-9-]{1,39}$/,
           twitch: /^[A-Za-z0-9_]{1,25}$/, lastfm: /^[A-Za-z0-9_-]{1,64}$/, clock: /^[A-Za-z0-9_+/-]{1,64}$/,
         };
-        for (const k of ["youtube", "instagram", "tiktok", "x", "snapchat", "telegram", "reddit", "steam", "kick", "spotify", "chess", "lichess"]) {
+        for (const k of ["youtube", "instagram", "tiktok", "x", "snapchat", "telegram", "reddit", "steam", "kick", "spotify", "chess", "lichess", "minecraft", "playstation", "osu", "soundcloud", "bluesky", "threads", "pinterest", "letterboxd", "patreon", "kofi"]) {
           CARD_VALUES[k] = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,39}$/;
         }
+        for (const k of ["fortnite", "valorant", "xbox"]) CARD_VALUES[k] = /^[\p{L}\p{N}_][^/\\?<>]{0,31}$/u;
         const cards = w.cards ?? [];
-        if (!Array.isArray(cards) || cards.length > 6 || !cards.every((x) => x && typeof x.value === "string" && typeof x.kind === "string" && Object.hasOwn(CARD_VALUES, x.kind) && CARD_VALUES[x.kind].test(x.value))) {
+        if (!Array.isArray(cards) || cards.length > 12 || !cards.every((x) => x && typeof x.value === "string" && typeof x.kind === "string" && Object.hasOwn(CARD_VALUES, x.kind) && CARD_VALUES[x.kind].test(x.value))) {
           res.status(400).json({ error: "One of your cards isn't valid. Remove it, then save." });
           return;
         }
@@ -1830,6 +1832,23 @@ async function robloxInfo(req, res) {
     res.status(502).json({ error: "Roblox fetch failed" });
   } finally {
     clearTimeout(Timer);
+  }
+}
+
+// stats need a key from fortnite-api.com; without one the card is just a link
+async function fortniteInfo(req, res) {
+  const name = String(req.query.user || "").trim().slice(0, 32);
+  const key = process.env.FORTNITE_API_KEY;
+  if (!name || !key) { res.status(404).json({ error: "No stats" }); return; }
+  try {
+    const r = await fetch(`https://fortnite-api.com/v2/stats/br/v2?name=${encodeURIComponent(name)}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(8000) });
+    const o = r.ok ? (await r.json())?.data?.stats?.all?.overall : null;
+    if (!o) { res.status(404).json({ error: "No stats" }); return; }
+    res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600, stale-while-revalidate=600");
+    res.status(200).json({ wins: Number(o.wins), kills: Number(o.kills), kd: Number(o.kd) });
+  } catch (e) {
+    console.error("fortnite error:", e);
+    res.status(502).json({ error: "Fortnite fetch failed" });
   }
 }
 
