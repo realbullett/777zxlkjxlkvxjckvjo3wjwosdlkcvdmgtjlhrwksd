@@ -88,11 +88,10 @@ async function PurgeRows(Uid) {
 
 const HOST_MAX_BYTES = 10 * 1024 * 1024;
 const UPLOAD_CHUNK_CHARS = 2000000;
-// accounts allowed 50MB per upload, by id (names can change): 1 is /dyn, 2 is /obc
-const BIG_UPLOADERS = new Set([1, 2]);
-const BIG_BYTES = 50 * 1024 * 1024;
+// bigger uploads for two accounts, by id (names can change): 1 is /dyn, 2 is /obc
+const BIG_UPLOADERS = new Map([[1, 50 * 1024 * 1024], [2, 100 * 1024 * 1024]]);
 const AssetCap = (t, premium, uid) => {
-  if (BIG_UPLOADERS.has(Number(uid))) return BIG_BYTES;
+  if (BIG_UPLOADERS.has(Number(uid))) return BIG_UPLOADERS.get(Number(uid));
   if (t === "click_sound" || t === "project_banner") return 5 * 1024 * 1024;
   if (t === "seo_image" || t === "seo_favicon") return 4 * 1024 * 1024;
   if (t === "project_video") return 10 * 1024 * 1024;
@@ -245,6 +244,8 @@ let SchemaReady = false;
 async function EnsureSchema() {
   if (SchemaReady) return;
   const D = Db();
+  await D.execute("CREATE TABLE IF NOT EXISTS file_parts (file_id TEXT NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (file_id, idx))").catch((e) => console.error("parts table:", e));
+  await D.execute("CREATE TRIGGER IF NOT EXISTS drop_file_parts AFTER DELETE ON hosted_files BEGIN DELETE FROM file_parts WHERE file_id = old.id; END").catch((e) => console.error("parts trigger:", e));
   await Promise.allSettled([
     D.execute("ALTER TABLE templates ADD COLUMN song_color TEXT"),
     D.execute("ALTER TABLE templates ADD COLUMN profile_layout TEXT"),
@@ -312,13 +313,14 @@ async function hostPrepare(req, res) {
     contentType = HOST_FILE_TYPES[ext] || String(req.body.contentType || "") || "application/octet-stream";
   }
 
-  const HostMax = BIG_UPLOADERS.has(Number(uid)) ? BIG_BYTES : HOST_MAX_BYTES;
+  const HostMax = BIG_UPLOADERS.get(Number(uid)) || HOST_MAX_BYTES;
   const TooBig = `File too large (max ${HostMax / (1024 * 1024)}MB). Please compress your file to reduce the file size and try again.`;
-  let Buf = null;
-  if (req.body.uploadId) {
-    Buf = await ReadChunks(res, uid, String(req.body.uploadId));
-    if (!Buf) return;
-    if (Buf.length > HostMax) { res.status(413).json({ error: TooBig }); return; }
+  let Buf = Buffer.alloc(0);
+  let Size = 0;
+  const uploadId = String(req.body.uploadId || "");
+  if (uploadId) {
+    Size = await ChunkedSize(res, uid, uploadId, HostMax, TooBig);
+    if (Size === null) return;
   } else {
   let Raw = req.body.contentBase64 || req.body.content || null;
   if (typeof Raw === "string" && Raw.startsWith("data:")) {
@@ -341,7 +343,7 @@ async function hostPrepare(req, res) {
   }
   if (!Buf || !Buf.length) { res.status(400).json({ error: "Invalid file content" }); return; }
   if (Buf.length > HostMax) { res.status(413).json({ error: TooBig }); return; }
-
+  Size = Buf.length;
   }
 
   const C = await One("SELECT COUNT(*) AS c FROM hosted_files WHERE user_id = ? AND kind = ?", [uid, kind]);
@@ -360,10 +362,10 @@ async function hostPrepare(req, res) {
 
   const path = `${kind}/${uid}/${id}.${ext}`;
   try {
-    await Db().execute({
+    await SaveFile({
       sql: "INSERT INTO hosted_files (id, user_id, kind, filename, content_type, size, path, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      args: [id, uid, kind, name, contentType, Buf.length, path, Buf],
-    });
+      args: [id, uid, kind, name, contentType, Size, path, Buf],
+    }, id, uid, uploadId);
   } catch (e) {
     console.error("host prepare insert error:", e);
     res.status(500).json({ error: "Could not store upload" });
@@ -372,7 +374,7 @@ async function hostPrepare(req, res) {
 
   const appUrl = process.env.APP_URL || "https://sire.lol";
   const slug = kind === "media" ? "i" : "f";
-  res.status(200).json({ id, url: `${appUrl}/${slug}/${id}`, size: Buf.length, contentType });
+  res.status(200).json({ id, url: `${appUrl}/${slug}/${id}`, size: Size, contentType });
 }
 
 async function IsAdmin(uid) {
@@ -403,7 +405,7 @@ async function assetChunk(req, res) {
   const total = Number(req.body.total);
   const chunk = String(req.body.chunk || "");
   const chunkType = String(req.body.assetType || "");
-  if (!/^[A-Za-z0-9-]{8,64}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Number.isInteger(total) || total < 1 || total > 40 || index >= total) {
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Number.isInteger(total) || total < 1 || total > 80 || index >= total) {
     res.status(400).json({ error: "Invalid chunk" });
     return;
   }
@@ -417,13 +419,13 @@ async function assetChunk(req, res) {
   if (!chunk.length || chunk.length > UPLOAD_CHUNK_CHARS + 1024) { res.status(400).json({ error: "Invalid chunk size" }); return; }
   // swept first: after the limit check, a full account could never clear its own leftovers
   await Db().execute({ sql: "DELETE FROM upload_chunks WHERE user_id = ? AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 hours')", args: [uid] }).catch(() => {});
-  // shortcut: 60 parked chunks per account covers a few uploads at once, raise it if uploads get bigger
+  // shortcut: 160 parked chunks per account covers two 100MB uploads at once, raise it if uploads get bigger
   const Parked = await One("SELECT COUNT(*) AS c FROM upload_chunks WHERE user_id = ? AND upload_id != ?", [uid, uploadId]);
-  if (Number(Parked?.c || 0) >= 60) { res.status(429).json({ error: "Too many unfinished uploads. Try again later." }); return; }
+  if (Number(Parked?.c || 0) >= 160) { res.status(429).json({ error: "Too many unfinished uploads. Try again later." }); return; }
   try {
     await Db().execute({
       sql: "INSERT INTO upload_chunks (upload_id, user_id, idx, data) VALUES (?, ?, ?, ?) ON CONFLICT(upload_id, idx) DO UPDATE SET data = excluded.data WHERE upload_chunks.user_id = excluded.user_id",
-      args: [uploadId, uid, index, Buffer.from(chunk, "utf8")],
+      args: [uploadId, uid, index, Buffer.from(chunk, "base64")],
     });
   } catch (e) {
     console.error("asset chunk error:", e);
@@ -433,29 +435,29 @@ async function assetChunk(req, res) {
   res.status(200).json({ ok: true, index });
 }
 
-// Joins a chunked upload and clears it. Answers the request itself and returns null when it can't.
-async function ReadChunks(res, uid, uploadId) {
+// Checks a chunked upload and gives its size. Answers the request itself and returns null when it can't.
+// The pieces are never joined: 100MB is too much for one row or for the server's memory.
+async function ChunkedSize(res, uid, uploadId, max, tooBig) {
   if (!/^[A-Za-z0-9-]{8,64}$/.test(uploadId)) { res.status(400).json({ error: "Invalid upload" }); return null; }
-  let rows = [];
-  try {
-    const Rs = await Db().execute({ sql: "SELECT idx, data FROM upload_chunks WHERE upload_id = ? AND user_id = ? ORDER BY idx ASC", args: [uploadId, uid] });
-    rows = Rs.rows || [];
-  } catch (e) {
-    console.error("upload finalize read error:", e);
-    res.status(500).json({ error: "Could not read upload" });
+  const R = await One("SELECT COUNT(*) AS c, MIN(idx) AS a, MAX(idx) AS b, COALESCE(SUM(LENGTH(data)), 0) AS size FROM upload_chunks WHERE upload_id = ? AND user_id = ?", [uploadId, uid]);
+  if (!Number(R?.c) || Number(R.a) !== 0 || Number(R.b) !== Number(R.c) - 1) { res.status(400).json({ error: "Upload expired. Please try again." }); return null; }
+  if (!Number(R.size)) { res.status(400).json({ error: "Invalid file content" }); return null; }
+  if (Number(R.size) > max) {
+    await Db().execute({ sql: "DELETE FROM upload_chunks WHERE upload_id = ? AND user_id = ?", args: [uploadId, uid] }).catch(() => {});
+    res.status(413).json({ error: tooBig });
     return null;
   }
-  if (!rows.length || rows.some((r, i) => Number(r.idx) !== i)) { res.status(400).json({ error: "Upload expired. Please try again." }); return null; }
-  let Buf = null;
-  try {
-    Buf = Buffer.from(rows.map((r) => BlobToBuffer(r.data)).filter(Boolean).map((p) => p.toString("utf8")).join(""), "base64");
-  } catch {
-    res.status(400).json({ error: "Invalid upload content" });
-    return null;
+  return Number(R.size);
+}
+
+// saves the file row, and moves a chunked upload's pieces under it, all or nothing
+async function SaveFile(insert, id, uid, uploadId) {
+  const Steps = [insert, { sql: "DELETE FROM file_parts WHERE file_id = ?", args: [id] }];
+  if (uploadId) {
+    Steps.push({ sql: "INSERT INTO file_parts (file_id, idx, data) SELECT ?, idx, data FROM upload_chunks WHERE upload_id = ? AND user_id = ?", args: [id, uploadId, uid] });
+    Steps.push({ sql: "DELETE FROM upload_chunks WHERE upload_id = ? AND user_id = ?", args: [uploadId, uid] });
   }
-  try { await Db().execute({ sql: "DELETE FROM upload_chunks WHERE upload_id = ? AND user_id = ?", args: [uploadId, uid] }); } catch {}
-  if (!Buf.length) { res.status(400).json({ error: "Invalid file content" }); return null; }
-  return Buf;
+  await Db().batch(Steps, "write");
 }
 
 async function assetUpload(req, res) {
@@ -478,12 +480,12 @@ async function assetUpload(req, res) {
   if (isVideo && !premium) { res.status(403).json({ error: "Project videos are a premium feature." }); return; }
   const Cap = AssetCap(assetType, premium, uid);
 
-  let Buf = null;
+  let Buf = Buffer.alloc(0);
+  let Size = 0;
   const uploadId = String(req.body.uploadId || "");
   if (uploadId) {
-    Buf = await ReadChunks(res, uid, uploadId);
-    if (!Buf) return;
-    if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium, uid) }); return; }
+    Size = await ChunkedSize(res, uid, uploadId, Cap, CapHint(assetType, premium, uid));
+    if (Size === null) return;
   } else {
     let Raw = req.body.contentBase64 || req.body.content || null;
     if (typeof Raw === "string" && Raw.startsWith("data:")) {
@@ -506,6 +508,7 @@ async function assetUpload(req, res) {
     }
     if (!Buf || !Buf.length) { res.status(400).json({ error: "Invalid file content" }); return; }
     if (Buf.length > Cap) { res.status(413).json({ error: CapHint(assetType, premium, uid) }); return; }
+    Size = Buf.length;
   }
 
   // Project banners and videos get a fresh id per upload: one per project, and never stale in the immutable cache.
@@ -513,10 +516,10 @@ async function assetUpload(req, res) {
   const id = `u${uid}-${slot}`;
   const path = `asset/${uid}/${slot}.${ext}`;
   try {
-    await Db().execute({
+    await SaveFile({
       sql: "INSERT INTO hosted_files (id, user_id, kind, filename, content_type, size, path, content) VALUES (?, ?, 'asset', ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET filename = excluded.filename, content_type = excluded.content_type, size = excluded.size, path = excluded.path, content = excluded.content",
-      args: [id, uid, name, contentType, Buf.length, path, Buf],
-    });
+      args: [id, uid, name, contentType, Size, path, Buf],
+    }, id, uid, uploadId);
   } catch (e) {
     console.error("asset upload insert error:", e);
     res.status(500).json({ error: "Could not store upload" });
@@ -538,7 +541,7 @@ async function assetUpload(req, res) {
   }
 
   const appUrl = process.env.APP_URL || "https://sire.lol";
-  res.status(200).json({ id, url: `${appUrl}/i/${id}`, size: Buf.length, contentType });
+  res.status(200).json({ id, url: `${appUrl}/i/${id}`, size: Size, contentType });
 }
 
 async function hostList(req, res) {
@@ -596,6 +599,44 @@ function SendBytes(req, res, buffer) {
   res.send(buffer.subarray(Start, End + 1));
 }
 
+// one answer to a player stays this small; it asks again for what comes next
+const PART_WINDOW = 4 * 1024 * 1024;
+
+// serves a file kept in pieces, reading only the pieces the answer needs
+async function SendParts(req, res, row) {
+  const Parts = (await Db().execute({ sql: "SELECT idx, LENGTH(data) AS n FROM file_parts WHERE file_id = ? ORDER BY idx", args: [row.id] })).rows || [];
+  const Size = Parts.reduce((t, p) => t + Number(p.n), 0);
+  // the caller has already asked for a year of caching, which a miss must not get
+  if (!Size) { res.setHeader("Cache-Control", "no-store"); res.status(404).json({ error: "Not found" }); return; }
+  res.setHeader("Accept-Ranges", "bytes");
+  let Start = 0, End = Size - 1;
+  const M = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers?.range || ""));
+  if (M && (M[1] || M[2])) {
+    Start = M[1] ? Number(M[1]) : Math.max(0, Size - Number(M[2]));
+    End = M[1] && M[2] ? Math.min(Number(M[2]), Size - 1) : Size - 1;
+    if (Start > End || Start >= Size) { res.status(416).setHeader("Content-Range", `bytes */${Size}`); res.end(); return; }
+    if (/^(video|audio)\//.test(String(row.content_type))) End = Math.min(End, Start + PART_WINDOW - 1);
+    res.status(206).setHeader("Content-Range", `bytes ${Start}-${End}/${Size}`);
+  }
+  res.setHeader("Content-Length", End - Start + 1);
+  try {
+    let At = 0;
+    for (const p of Parts) {
+      const N = Number(p.n);
+      if (At + N > Start && At <= End) {
+        const Piece = BlobToBuffer((await One("SELECT data FROM file_parts WHERE file_id = ? AND idx = ?", [row.id, p.idx]))?.data);
+        const Bytes = Piece.subarray(Math.max(0, Start - At), Math.min(N, End - At + 1));
+        await new Promise((done) => res.write(Bytes, done));
+      }
+      At += N;
+    }
+    res.end();
+  } catch (e) {
+    console.error("send parts error:", e);
+    res.destroy();
+  }
+}
+
 // a suspended or hidden page takes its uploads with it
 async function OwnerBlocked(row) {
   return !!(row.user_id && await One("SELECT 1 FROM users WHERE id = ? AND (COALESCE(suspended, 0) = 1 OR COALESCE(hidden, 0) = 1)", [row.user_id]));
@@ -612,14 +653,14 @@ async function hostServe(req, res) {
   if (!row || await OwnerBlocked(row)) { res.status(404).json({ error: "Not found" }); return; }
 
   const buffer = BlobToBuffer(row.content);
-  if (!buffer || !buffer.length) { res.status(404).json({ error: "Not found" }); return; }
 
   res.status(200)
     .setHeader("Content-Type", row.content_type || "application/octet-stream")
     .setHeader("Cache-Control", "public, max-age=31536000, immutable")
     .setHeader("Access-Control-Allow-Origin", "*");
   SetFileSafety(res, row);
-  SendBytes(req, res, buffer);
+  if (buffer?.length) SendBytes(req, res, buffer);
+  else await SendParts(req, res, row);
 
   // a player asks for one file in many pieces: count the first piece only
   if (req.headers?.range && !/^bytes=0-/.test(req.headers.range)) return;
@@ -648,14 +689,13 @@ async function assetServe(req, res) {
   }
   if (!row || await OwnerBlocked(row)) { res.status(404).json({ error: "Not found" }); return; }
   const buffer = BlobToBuffer(row.content);
-  if (!buffer || !buffer.length) { res.status(404).json({ error: "Not found" }); return; }
   res.status(200)
     .setHeader("Content-Type", row.content_type || "application/octet-stream")
-    .setHeader("Content-Length", buffer.byteLength)
     .setHeader("Cache-Control", "public, max-age=31536000, immutable")
     .setHeader("Access-Control-Allow-Origin", "*");
   SetFileSafety(res, row);
-  res.send(buffer);
+  if (buffer?.length) SendBytes(req, res, buffer);
+  else await SendParts(req, res, row);
   try {
     await Db().execute({ sql: "UPDATE hosted_files SET views = ? WHERE id = ?", args: [Number(row.views || 0) + 1, row.id] });
   } catch {}
@@ -1526,7 +1566,7 @@ export default async function handler(req, res) {
         D.execute("SELECT COUNT(*) AS c FROM page_views"),
         D.execute("SELECT COUNT(*) AS c FROM page_views WHERE viewed_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')"),
         D.execute("SELECT substr(created_at, 1, 10) AS d, COUNT(*) AS c FROM users WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days') GROUP BY d ORDER BY d"),
-        D.execute("SELECT COUNT(*) AS files, COALESCE(SUM(LENGTH(content)), 0) AS bytes FROM hosted_files"),
+        D.execute("SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes FROM hosted_files"),
       ]);
       res.status(200).json({
         ok: true,
@@ -1543,7 +1583,7 @@ export default async function handler(req, res) {
     case "admin_storage": {
       if (!(await IsAdmin(uid))) { res.status(403).json({ error: "Forbidden" }); return; }
       const Rs = await Db().execute({
-        sql: `SELECT h.user_id, u.username, COUNT(*) AS files, COALESCE(SUM(LENGTH(h.content)), 0) AS bytes
+        sql: `SELECT h.user_id, u.username, COUNT(*) AS files, COALESCE(SUM(h.size), 0) AS bytes
           FROM hosted_files h LEFT JOIN users u ON u.id = h.user_id
           GROUP BY h.user_id ORDER BY bytes DESC LIMIT 50`,
         args: []
@@ -1557,7 +1597,7 @@ export default async function handler(req, res) {
       const targetUid = Number(req.body.targetUid);
       if (!targetUid) { res.status(400).json({ error: "Missing targetUid" }); return; }
       const Rs = await Db().execute({
-        sql: "SELECT id, kind, filename, content_type, size, LENGTH(content) AS bytes, created_at FROM hosted_files WHERE user_id = ? ORDER BY created_at DESC",
+        sql: "SELECT id, kind, filename, content_type, size, size AS bytes, created_at FROM hosted_files WHERE user_id = ? ORDER BY created_at DESC",
         args: [targetUid]
       });
       res.status(200).json({ ok: true, files: Rs.rows || [] });
