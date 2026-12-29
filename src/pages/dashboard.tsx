@@ -1213,6 +1213,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [audio1Duration, setAudio1Duration] = useState<string | null>(null);
   const [audio2Duration, setAudio2Duration] = useState<string | null>(null);
   const [videoBg, setVideoBg] = useState<string | null>(null);
+  const [phoneBg, setPhoneBg] = useState<Record<string, string | null>>({});
   const [videoAudio, setVideoAudio] = useState(user?.video_audio || false);
   const [banner, setBanner] = useState<string | null>(null);
   const [bannerEnabled, setBannerEnabled] = useState(user?.banner_enabled || false);
@@ -1463,6 +1464,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
         if (a.type === "profile_avatar") setProfileAvatar(a.url);
         if (a.type === "custom_cursor") setCustomCursor(a.url);
         if (a.type === "video_background") setVideoBg(a.url);
+        if (a.type.endsWith("_mobile")) setPhoneBg((p) => ({ ...p, [a.type]: a.url }));
         if (a.type === "banner") setBanner(a.url);
         if (a.type === "custom_font") { setCustomFontUrl(String(a.url || "")); if ((a as any).filename) setCustomFontName(String((a as any).filename)); }
       }
@@ -1492,11 +1494,11 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const uploadAsset = async (type: string, file: File) => {
     if (!user) return;
     const premium = myBadges.includes("premium");
-    const capMb = uploadMb(user.id, type === "click_sound" ? 5 : (type === "video_background" || type.startsWith("audio")) ? (premium ? 10 : 5) : 10);
+    const capMb = uploadMb(user.id, type === "click_sound" ? 5 : (type.startsWith("video_background") || type.startsWith("audio")) ? (premium ? 10 : 5) : 10);
     if (file.size > capMb * 1024 * 1024) {
       alert(type === "click_sound"
         ? `Click sound too large (max ${capMb}MB). Please use a shorter clip and try again.`
-        : type === "video_background"
+        : type.startsWith("video_background")
           ? `Video too large (max ${capMb}MB). Please compress your video to reduce the file size and try again.`
         : type.startsWith("audio")
           ? `Audio too large (max ${capMb}MB). Please compress your music file to reduce the file size and try again.`
@@ -1530,6 +1532,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     if (type === "profile_avatar") setProfileAvatar(busted);
     if (type === "custom_cursor") setCustomCursor(busted);
     if (type === "video_background") setVideoBg(busted);
+    if (type.endsWith("_mobile")) setPhoneBg((p) => ({ ...p, [type]: busted }));
     if (type === "banner") setBanner(busted);
     if (type === "custom_font") {
       setCustomFontUrl(busted); setCustomFontName(file.name); setFont("Custom");
@@ -2725,7 +2728,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="w-full max-w-sm rounded-2xl bg-[#09090b] border border-white/10 p-5 shadow-2xl space-y-4"
+            className="allow-scroll max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-[#09090b] border border-white/10 p-5 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-white/50 lowercase ">background</span>
@@ -2769,6 +2772,37 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.06] space-y-2">
+              <p className="text-xs font-semibold text-white/80">Phone background (optional)</p>
+              <p className="text-xs text-white/55">Shown on phones instead of the one above. Tall files fit best, like 1080×1920. Leave empty to use the same one everywhere.</p>
+              {([["background_mobile", "Image / GIF", "image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp"], ["video_background_mobile", "Video", "video/mp4,video/webm,video/ogg"]] as const).map(([type, label, accept]) => (
+                <div key={type} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                  <span className="text-xs text-white/60">{label}</span>
+                  <div className="flex items-center gap-3">
+                    {phoneBg[type] ? (
+                      <>
+                        {type === "background_mobile" ? <img src={phoneBg[type]!} alt="" className="h-12 w-7 rounded object-cover" /> : <video src={phoneBg[type]!} muted className="h-12 w-7 rounded object-cover" />}
+                        <button type="button" className="min-h-9 cursor-pointer text-xs text-red-400 hover:text-red-300" onClick={async () => {
+                          const { error } = await apiCall("asset_delete", { type });
+                          if (error) { showSaved(error, false); return; }
+                          setPhoneBg((p) => ({ ...p, [type]: null }));
+                          showSaved("phone background removed");
+                        }}>remove</button>
+                      </>
+                    ) : null}
+                    <label className={`flex min-h-9 items-center text-xs text-blue-400 hover:text-blue-300 focus-within:underline ${saving === type ? "opacity-40" : "cursor-pointer"}`}>
+                      {saving === type ? "uploading..." : phoneBg[type] ? "change" : "upload"}
+                      <input type="file" accept={accept} disabled={saving !== null} className="sr-only" onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) uploadAsset(type, file);
+                      }} />
+                    </label>
+                  </div>
+                </div>
+              ))}
             </div>
 
             {(background || videoBg) && (

@@ -65,7 +65,7 @@ const TEMPLATE_FIELDS = new Set([
   "tags",
 ]);
 
-const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "banner", "custom_font", "click_sound", "project_banner", "project_video", "seo_image", "seo_favicon"]);
+const ASSET_TYPES = new Set(["background", "audio", "audio_1", "audio_2", "profile_avatar", "custom_cursor", "video_background", "background_mobile", "video_background_mobile", "banner", "custom_font", "click_sound", "project_banner", "project_video", "seo_image", "seo_favicon"]);
 const BADGES = new Set(["og", "premium", "verified", "booster", "staff", "bug", "corrupt", "owner", "halloween", "gold", "silver", "bronze", "mostliked"]);
 const HALLOWEEN_END_MS = Date.parse("2026-11-02T00:00:00Z");
 const OG_MAX = 100;
@@ -95,11 +95,11 @@ const AssetCap = (t, premium, uid) => {
   if (t === "click_sound" || t === "project_banner") return 5 * 1024 * 1024;
   if (t === "seo_image" || t === "seo_favicon") return 4 * 1024 * 1024;
   if (t === "project_video") return 10 * 1024 * 1024;
-  if (t === "video_background" || String(t || "").startsWith("audio")) return premium ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
+  if (String(t || "").startsWith("video_background") || String(t || "").startsWith("audio")) return premium ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
   return 10 * 1024 * 1024;
 };
 const CapLabel = (t, premium, uid) => `${Math.round(AssetCap(t, premium, uid) / (1024 * 1024))}MB`;
-const CapHint = (t, premium, uid) => (t === "video_background" || t === "project_video"
+const CapHint = (t, premium, uid) => (String(t || "").startsWith("video_background") || t === "project_video"
   ? `Video too large (max ${CapLabel(t, premium, uid)}). Please compress your video to reduce the file size and try again.`
   : t === "click_sound"
     ? `Click sound too large (max ${CapLabel(t, premium, uid)}). Please use a shorter clip and try again.`
@@ -1365,6 +1365,8 @@ export default async function handler(req, res) {
       await Db().execute({ sql: "INSERT OR IGNORE INTO template_installs (user_id, template_user_id) VALUES (?, ?)", args: [uid, targetUserId] });
       // a template is a look: the maker's avatar, search preview and project files stay theirs
       const Assets = (await All("SELECT type, url FROM assets WHERE user_id = ?", [targetUserId])).filter((a) => !/^(profile_avatar|seo_|project_)/.test(a.type));
+      // a phone background left from before would hide the template's background on phones
+      if (Assets.some((a) => /^(video_)?background$/.test(a.type))) await Db().execute({ sql: "DELETE FROM assets WHERE user_id = ? AND type IN ('background_mobile', 'video_background_mobile')", args: [uid] });
       for (const A of Assets) {
         await Db().execute({ sql: "INSERT INTO assets (user_id, type, url) VALUES (?, ?, ?) ON CONFLICT(user_id, type) DO UPDATE SET url = excluded.url", args: [uid, A.type, A.url] });
       }

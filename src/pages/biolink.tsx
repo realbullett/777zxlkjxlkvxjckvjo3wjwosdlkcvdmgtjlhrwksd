@@ -307,6 +307,13 @@ export default function Biolink() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [decoUrl, setDecoUrl] = useState<string>("");
+  const [isPhone, setIsPhone] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsPhone(narrow.matches);
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
+  }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -470,8 +477,10 @@ export default function Biolink() {
 
   const getAsset = (type: string) => assets.find((a) => a.type === type)?.url;
 
-  const bg = getAsset("background");
-  const videoBg = getAsset("video_background");
+  // phones use their own background when one is set, so only one of the two is ever downloaded
+  const phoneBg = isPhone && !!(getAsset("background_mobile") || getAsset("video_background_mobile"));
+  const bg = getAsset(phoneBg ? "background_mobile" : "background");
+  const videoBg = getAsset(phoneBg ? "video_background_mobile" : "video_background");
   const videoAudio = user?.video_audio || false;
   const banner = getAsset("banner");
   const pa = getAsset("profile_avatar");
