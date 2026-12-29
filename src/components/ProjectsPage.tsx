@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { motion, type Variants } from "motion/react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, type Variants } from "motion/react";
 import { projectLink, type ProjectsPageConfig } from "../lib/widgets";
 
 const dropContainer: Variants = {
@@ -33,6 +34,21 @@ function LoopVideo({ src, poster, label, full }: { src: string; poster?: string;
 export default function ProjectsPage({ config, instant = false, pop = false, onLink }: { config: ProjectsPageConfig; instant?: boolean; pop?: boolean; onLink?: (url: string, e: MouseEvent) => void }) {
   const projects = (config.projects || []).filter((p) => p.banner || p.video || p.name || p.description || projectLink(p.url));
   const [dead, setDead] = useState<string[]>([]);
+  // resting the mouse on a tile shows its whole video or picture, large and uncropped
+  const [zoom, setZoom] = useState<{ src: string; video: boolean; at: number } | null>(null);
+  const wait = useRef(0);
+  const closeZoom = () => { clearTimeout(wait.current); setZoom(null); };
+  const openZoom = (tile: Element | null, src: string, video: boolean) => {
+    clearTimeout(wait.current);
+    if (!src) return;
+    wait.current = window.setTimeout(() => setZoom({ src, video, at: tile?.querySelector("video")?.currentTime || 0 }), 250);
+  };
+  useEffect(() => () => clearTimeout(wait.current), []);
+  useEffect(() => {
+    if (!zoom) return;
+    window.addEventListener("scroll", closeZoom, { once: true, capture: true });
+    return () => window.removeEventListener("scroll", closeZoom, { capture: true });
+  }, [zoom]);
   const scrollAnim = instant ? {} : { whileInView: "show" as const, viewport: dropInView };
   return (
     <motion.div
@@ -57,14 +73,15 @@ export default function ProjectsPage({ config, instant = false, pop = false, onL
           initial={instant ? "show" : "hidden"}
           animate={instant ? "show" : undefined}
           {...(instant ? {} : { whileInView: "show" as const, viewport: { once: true, amount: 0.05 } as const })}
-          className={`allow-scroll hide-scrollbar grid w-full max-h-[calc(100vh-10rem)] gap-4 overflow-y-auto ${pop ? "grid-cols-2 gap-3 p-2 pr-7 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:p-6" : "grid-cols-1 pr-1 sm:grid-cols-2"}`}
+          className={`allow-scroll hide-scrollbar grid w-full max-h-[calc(100vh-10rem)] gap-4 overflow-y-auto ${pop ? "grid-cols-2 gap-3 p-2 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:p-6" : "grid-cols-1 pr-1 sm:grid-cols-2"}`}
         >
           {projects.map((pr, i) => (
             <motion.div
               key={i}
               variants={dropItem}
               // a full card is already wide, so it grows less or it would leave the screen
-              {...(pop ? { whileHover: { scale: pr.full ? 1.05 : 1.12, zIndex: 20, transition: { type: "spring" as const, stiffness: 210, damping: 24 } }, whileTap: { scale: 0.98 } } : {})}
+              {...(pop ? { whileHover: { scale: pr.full ? 1.05 : 1.12, zIndex: 20, transition: { type: "spring" as const, stiffness: 210, damping: 24 } }, whileTap: { scale: 0.98 }, onHoverStart: (e: globalThis.MouseEvent) => openZoom(e.target instanceof Element ? e.target.closest("[data-tile]") : null, pr.video || (dead.includes(pr.banner) ? "" : pr.banner), !!pr.video), onHoverEnd: closeZoom, onTapStart: closeZoom } : {})}
+              data-tile
               className={`relative w-full overflow-hidden rounded-[28px] border border-white/15 bg-[#0d1322] ${pr.full ? "col-span-full self-start" : pop ? "min-h-44 sm:min-h-56" : "min-h-56"}`}
             >
               {pr.video ? (
@@ -86,6 +103,22 @@ export default function ProjectsPage({ config, instant = false, pop = false, onL
             </motion.div>
           ))}
         </motion.div>
+      )}
+      {createPortal(
+        <AnimatePresence>
+          {zoom && (
+            <motion.div key={zoom.src} aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-black/70">
+              <motion.div initial={{ scale: 0.85 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 210, damping: 24 }}>
+                {zoom.video ? (
+                  <video src={zoom.src} autoPlay muted loop playsInline onLoadedMetadata={(e) => { e.currentTarget.currentTime = zoom.at; }} className="max-h-[85vh] max-w-[90vw] rounded-2xl border border-white/15 bg-black shadow-2xl" />
+                ) : (
+                  <img src={zoom.src} alt="" className="max-h-[85vh] max-w-[90vw] rounded-2xl border border-white/15 bg-black shadow-2xl" />
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
     </motion.div>
   );

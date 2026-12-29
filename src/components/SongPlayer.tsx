@@ -18,6 +18,15 @@ function StoredGain() {
   return Number.isFinite(N) ? Math.max(0, Math.min(100, N)) / 100 : 1;
 }
 
+// tells the profile page a song is playing, so it can hush its own background sound
+export function useSongPlaying(playing: boolean) {
+  useEffect(() => {
+    if (!playing) return;
+    window.dispatchEvent(new CustomEvent("sire-song", { detail: 1 }));
+    return () => { window.dispatchEvent(new CustomEvent("sire-song", { detail: -1 })); };
+  }, [playing]);
+}
+
 let ytReady: Promise<void> | null = null;
 export function loadYTAPI() {
   if (window.YT?.Player) return Promise.resolve();
@@ -29,7 +38,7 @@ export function loadYTAPI() {
   });
 }
 
-function YTPlayer({ id, playing, onEnded }: { id: string; playing: boolean; onEnded: () => void }) {
+function YTPlayer({ id, playing, onEnded, onAudible, start, end }: { id: string; playing: boolean; onEnded: () => void; onAudible: (on: boolean) => void; start: number; end: number }) {
   const playerRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const gainRef = useRef(StoredGain());
@@ -44,7 +53,7 @@ function YTPlayer({ id, playing, onEnded }: { id: string; playing: boolean; onEn
         playerVars: { autoplay: 0, controls: 0, origin: location.origin },
         events: {
           onReady: () => { p.setVolume(Math.round(gainRef.current * 100)); setReady(true); },
-          onStateChange: (e: any) => { if (e.data === window.YT.PlayerState.ENDED) onEnded(); },
+          onStateChange: (e: any) => { onAudible(e.data === 1); if (e.data === window.YT.PlayerState.ENDED) onEnded(); },
         },
       });
       playerRef.current = p;
@@ -54,9 +63,23 @@ function YTPlayer({ id, playing, onEnded }: { id: string; playing: boolean; onEn
 
   useEffect(() => {
     if (!ready || !playerRef.current) return;
-    if (playing) playerRef.current.playVideo();
-    else playerRef.current.pauseVideo();
-  }, [playing, ready]);
+    const p = playerRef.current;
+    // the player object exists before its methods do
+    if (!p.playVideo) return;
+    if (!playing) { p.pauseVideo(); return; }
+    p.playVideo();
+    const at = p.getCurrentTime?.() || 0;
+    if (at < start || (end > start && at >= end)) p.seekTo(start, true);
+    if (end <= start) return;
+    const T = setInterval(() => {
+      if ((p.getCurrentTime?.() || 0) < end) return;
+      p.pauseVideo();
+      p.seekTo(start, true);
+      p.pauseVideo();
+      onEnded();
+    }, 250);
+    return () => clearInterval(T);
+  }, [playing, ready, start, end]);
 
   useEffect(() => {
     const OnVolume = (E: Event) => {
@@ -104,7 +127,11 @@ const InkOn = (hex: string) => {
   return (n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 150 ? "#000" : "#fff";
 };
 
-function SpotifyPlayer({ id, color }: { id: string; color?: string }) {
+function SpotifyPlayer({ id, color, start, end }: { id: string; color?: string; start: number; end: number }) {
+  const partRef = useRef({ start, end });
+  partRef.current = { start, end };
+  const jumpedRef = useRef(0);
+  const triesRef = useRef(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<any>(null);
@@ -115,6 +142,7 @@ function SpotifyPlayer({ id, color }: { id: string; color?: string }) {
   const [pos, setPos] = useState(0);
   const [dur, setDur] = useState(0);
   const [meta, setMeta] = useState({ title: "", art: "" });
+  useSongPlaying(playing);
 
   useEffect(() => { fetchSpotifyTrack(id).then(setMeta); }, [id]);
 
@@ -135,6 +163,19 @@ function SpotifyPlayer({ id, color }: { id: string; color?: string }) {
           setPlaying(!D.isPaused);
           setPos(P);
           if (L) setDur(L);
+          // a 30 second preview (visitors not signed in to Spotify) has no chosen part to jump to
+          const { start: from, end: to } = partRef.current;
+          if (!D.isPaused && L > 31000 && Date.now() - jumpedRef.current > 1500) {
+            const over = to > from && P >= to * 1000;
+            const early = from * 1000 < L && P < from * 1000 - 1500;
+            if (!early) triesRef.current = 0;
+            // give up after three jumps that did not take
+            if (over || (early && triesRef.current++ < 3)) {
+              jumpedRef.current = Date.now();
+              if (over) controllerRef.current?.pause();
+              try { controllerRef.current?.seek(from); } catch { /* not ready */ }
+            }
+          }
           if (!D.isPaused && StoredGain() === 0 && typeof controllerRef.current?.setVolume !== "function") controllerRef.current?.pause();
         });
         const Frame = hostRef.current?.querySelector("iframe");
@@ -261,19 +302,22 @@ function SpotifyPlayer({ id, color }: { id: string; color?: string }) {
   );
 }
 
-export default function SongPlayer({ platform, id, fill, color }: { platform: "youtube" | "spotify"; id: string; fill?: boolean; color?: string | null }) {
+export default function SongPlayer({ platform, id, fill, color, start = 0, end = 0 }: { platform: "youtube" | "spotify"; id: string; fill?: boolean; color?: string | null; start?: number; end?: number }) {
   const [playing, setPlaying] = useState(false);
   const [title, setTitle] = useState("");
+  // follows the real player, so a video that refuses to play doesn't silence the page
+  const [audible, setAudible] = useState(false);
+  useSongPlaying(playing && audible);
 
   useEffect(() => {
     if (platform === "youtube") fetchYTTrack(id).then(setTitle);
   }, [platform, id]);
 
-  if (platform === "spotify") return <SpotifyPlayer id={id} color={color || undefined} />;
+  if (platform === "spotify") return <SpotifyPlayer id={id} color={color || undefined} start={start} end={end} />;
 
   return (
     <div className={fill ? "w-full mx-auto" : "w-full max-w-xs mx-auto"}>
-      <YTPlayer id={id} playing={playing} onEnded={() => setPlaying(false)} />
+      <YTPlayer id={id} playing={playing} onEnded={() => setPlaying(false)} onAudible={setAudible} start={start} end={end} />
       <div className="flex items-center gap-4 rounded-2xl bg-white/[0.05] border border-white/[0.08] px-5 py-4 backdrop-blur-sm" style={color ? { background: `${color}30`, borderColor: `${color}80` } : undefined}>
         <button
           onClick={() => setPlaying((p) => !p)}

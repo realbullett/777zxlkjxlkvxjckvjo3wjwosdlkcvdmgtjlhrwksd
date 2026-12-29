@@ -221,9 +221,18 @@ export function cardWidths(cards: CardConfig[]): boolean[] {
   return wide;
 }
 
+export type ExtraPage = "about" | "song" | "projects";
+
+// the pages after the card that visitors actually get: within the chosen count, minus the ones switched off
+export const shownPages = (w: WidgetsConfig, premium: boolean): ExtraPage[] => {
+  const count = premium ? w.pages : Math.min(w.pages, 2);
+  return (["about", "song", "projects"] as const).filter((key, i) => count >= i + 2 && !!w[key] && !w.skip?.includes(key));
+};
+
 export type WidgetsConfig = {
   cards: CardConfig[];
   cardsBelow?: boolean;
+  skip?: ExtraPage[];
   pages: number;
   about: AboutPageConfig | null;
   song: SongPageConfig | null;
@@ -314,6 +323,7 @@ export function normalizeWidgets(raw: unknown): WidgetsConfig {
   return {
     cards: normalizeCards(w.cards),
     cardsBelow: !!w.cardsBelow,
+    skip: (["about", "song", "projects"] as const).filter((k) => Array.isArray(w.skip) && w.skip.includes(k)),
     pages,
     about: pages >= 2 ? {
       title: String(a?.title || "About me"),

@@ -30,7 +30,7 @@ import ProjectsPage from "../components/ProjectsPage";
 import ScrollBackdrop from "../components/ScrollBackdrop";
 import SireBackdrop from "../components/SireBackdrop";
 import { buttonClass } from "../components/ui";
-import { cardWidths, isSocial, normalizeWidgets, defaultLabel, type CardConfig } from "../lib/widgets";
+import { cardWidths, isSocial, normalizeWidgets, shownPages, defaultLabel, type CardConfig } from "../lib/widgets";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { PlayClickSound } from "../lib/click-sounds";
 import VerificationGate from "../components/VerificationGate";
@@ -138,6 +138,8 @@ type User = {
   song_platform: string | null;
   song_id: string | null;
   song_color?: string | null;
+  song_start?: number;
+  song_end?: number;
   panel_glass?: string | null;
   entry_text: string | null;
   entry_font: string | null;
@@ -307,6 +309,14 @@ export default function Biolink() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [decoUrl, setDecoUrl] = useState<string>("");
+  // background sound goes quiet while one of the page's song players is playing
+  const [songs, setSongs] = useState(0);
+  const songOn = songs > 0;
+  useEffect(() => {
+    const count = (e: Event) => setSongs((n) => Math.max(0, n + (e as CustomEvent).detail));
+    window.addEventListener("sire-song", count);
+    return () => window.removeEventListener("sire-song", count);
+  }, []);
   const [isPhone, setIsPhone] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 767px)");
@@ -439,7 +449,7 @@ export default function Biolink() {
   }, [user?.id, UserRefresh]);
 
   const goToPage = (i: number) => {
-    const pages = user ? normalizeWidgets(user.widgets).pages : 1;
+    const pages = user ? 1 + shownPages(normalizeWidgets(user.widgets), badges.includes("premium")).length : 1;
     const idx = Math.max(0, Math.min(pages - 1, i));
     if (idx === activePageRef.current) return;
     activePageRef.current = idx;
@@ -450,7 +460,7 @@ export default function Biolink() {
 
   useEffect(() => {
     if (!user) return;
-    const pages = normalizeWidgets(user.widgets).pages;
+    const pages = 1 + shownPages(normalizeWidgets(user.widgets), badges.includes("premium")).length;
     const onScroll = () => {
       const tops = getPageTops();
       const y = window.scrollY;
@@ -465,15 +475,15 @@ export default function Biolink() {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [user]);
+  }, [user, badges]);
 
   useEffect(() => {
     if (!user) return;
     const root = document.documentElement;
-    const on = normalizeWidgets(user.widgets).pages > 1;
+    const on = shownPages(normalizeWidgets(user.widgets), badges.includes("premium")).length > 0;
     root.classList.toggle("snap-container", on);
     return () => root.classList.remove("snap-container");
-  }, [user]);
+  }, [user, badges]);
 
   const getAsset = (type: string) => assets.find((a) => a.type === type)?.url;
 
@@ -514,14 +524,14 @@ export default function Biolink() {
     const Gain = Muted ? 0 : Volume / 100;
     if (audioRef.current) {
       audioRef.current.volume = Math.max(0, Math.min(1, ((user?.audio_volume ?? 30) / 100) * Gain));
-      audioRef.current.muted = Muted;
+      audioRef.current.muted = Muted || songOn;
     }
     if (videoRef.current) {
       videoRef.current.volume = Gain;
-      videoRef.current.muted = !videoAudio || Muted;
+      videoRef.current.muted = !videoAudio || Muted || songOn;
     }
     window.dispatchEvent(new CustomEvent("sire-volume", { detail: { Gain } }));
-  }, [Volume, Muted, audio, videoBg, videoAudio, user?.audio_volume, entered]);
+  }, [Volume, Muted, songOn, audio, videoBg, videoAudio, user?.audio_volume, entered]);
 
   const ChangeVolume = (V: number) => {
     SetVolume(V);
@@ -560,7 +570,7 @@ export default function Biolink() {
   // Keep video muted state in sync with videoAudio
   useEffect(() => {
     if (videoRef.current) {
-      videoRef.current.muted = !videoAudio;
+      videoRef.current.muted = !videoAudio || songOn;
     }
   }, [videoAudio]);
 
@@ -765,16 +775,16 @@ export default function Biolink() {
     setActivePage(0);
     setEntered(true);
     const wcfg = user ? normalizeWidgets(user.widgets) : null;
-    const hasSongPage = !!wcfg && (badges.includes("premium") ? wcfg.pages : Math.min(wcfg.pages, 2)) >= 3 && !!wcfg.song;
+    const hasSongPage = !!wcfg && shownPages(wcfg, badges.includes("premium")).includes("song");
     startViewTimer();
     if (!Preview && audioRef.current && !hasSongPage && (user?.audio_autoplay ?? true)) {
       audioRef.current.volume = Math.max(0, Math.min(1, ((user?.audio_volume ?? 30) / 100) * (Muted ? 0 : Volume / 100)));
-      audioRef.current.muted = Muted;
+      audioRef.current.muted = Muted || songOn;
       audioRef.current.loop = user?.audio_loop ?? true;
       audioRef.current.play().catch(() => {});
     }
     if (videoBg && videoRef.current) {
-      videoRef.current.muted = !videoAudio || Preview;
+      videoRef.current.muted = !videoAudio || Preview || songOn;
       videoRef.current.play().catch(() => {});
     }
   };
@@ -892,8 +902,9 @@ export default function Biolink() {
   const isPremium = badges.includes("premium");
   const glass = isPremium && !user.panel_hidden ? parseGlass(user.panel_glass) : null;
   const widgetCfg = normalizeWidgets(user.widgets);
-  const pageCount = isPremium ? widgetCfg.pages : Math.min(widgetCfg.pages, 2);
-  const hasSongPage = pageCount >= 3 && !!widgetCfg.song;
+  const extraPages = shownPages(widgetCfg, isPremium);
+  const pageCount = 1 + extraPages.length;
+  const hasSongPage = extraPages.includes("song");
   // the site owner's page gets a background that moves with scrolling and popping project boxes
   const isOwnerPage = user.id === OWNER_ID;
   const scrollBg = isOwnerPage && !Preview && !!(bg || videoBg);
@@ -1386,7 +1397,7 @@ export default function Biolink() {
                 )}
                 {user.song_platform && user.song_id ? (
                   <motion.div variants={dropItem} className="w-full">
-                    <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} color={user.song_color} fill /></div>
+                    <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div>
                   </motion.div>
                 ) : audio && !hasSongPage && !Preview ? (
                   <AudioBar audio={audioRef} volume={Muted ? 0 : Volume} onVolume={ChangeVolume} />
@@ -1452,7 +1463,7 @@ export default function Biolink() {
                   )}
                   {user.song_platform && user.song_id && (
                     <div className={user.song_platform === "spotify" ? "w-full" : "w-full max-w-xs"} style={{ transform: `translate(${user.song_offset_x || 0}px, ${user.song_offset_y || 0}px)` }}>
-                      <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} color={user.song_color} />
+                      <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} />
                     </div>
                   )}
                 </div>
@@ -1500,35 +1511,35 @@ export default function Biolink() {
             </div>
           </div>
         </motion.div>
-          {pageCount >= 2 && widgetCfg.about ? (
+          {extraPages.includes("about") && widgetCfg.about ? (
             <motion.div
               id="bio-page-2"
               initial={{ opacity: 0 }}
               animate={entered ? { opacity: 1 } : {}}
               transition={{ duration: 0.5, delay: 0.1 }}
-              className="relative z-0 flex min-h-screen overflow-y-auto px-8 pt-20 pb-28 snap-page allow-scroll"
+              className="relative z-0 flex min-h-screen overflow-y-auto pl-8 pr-16 sm:px-16 pt-20 pb-28 snap-page allow-scroll"
             >
               <AboutPage config={widgetCfg.about} discordId={user.discord_id} discordEnabled={user.discord_rpc_enabled} />
             </motion.div>
           ) : null}
-          {pageCount >= 3 && widgetCfg.song ? (
+          {extraPages.includes("song") && widgetCfg.song ? (
             <motion.div
               id="bio-page-3"
               initial={{ opacity: 0 }}
               animate={entered ? { opacity: 1 } : {}}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="relative z-0 flex min-h-screen overflow-y-auto px-8 pt-20 pb-28 snap-page allow-scroll"
+              className="relative z-0 flex min-h-screen overflow-y-auto pl-8 pr-16 sm:px-16 pt-20 pb-28 snap-page allow-scroll"
             >
               <SongPage url={widgetCfg.song.url} autoPlay={entered} silent={Preview} bgImage={bg} />
             </motion.div>
           ) : null}
-          {pageCount >= 4 && widgetCfg.projects ? (
+          {extraPages.includes("projects") && widgetCfg.projects ? (
             <motion.div
               id="bio-page-4"
               initial={{ opacity: 0 }}
               animate={entered ? { opacity: 1 } : {}}
               transition={{ duration: 0.5, delay: 0.3 }}
-              className="relative z-0 flex min-h-screen overflow-y-auto px-8 pt-20 pb-28 snap-page allow-scroll"
+              className="relative z-0 flex min-h-screen overflow-y-auto pl-8 pr-16 sm:px-16 pt-20 pb-28 snap-page allow-scroll"
             >
               <ProjectsPage config={widgetCfg.projects} pop={isOwnerPage} onLink={(Url, E) => { E.preventDefault(); SetLinkWarn({ Url, Adult: IsAdultLink(Url) }); }} />
             </motion.div>

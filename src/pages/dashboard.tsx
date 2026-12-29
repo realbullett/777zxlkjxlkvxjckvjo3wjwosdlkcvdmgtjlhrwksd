@@ -64,6 +64,8 @@ type User = {
   song_platform: string | null;
   song_id: string | null;
   song_color?: string | null;
+  song_start?: number;
+  song_end?: number;
   panel_glass?: string | null;
   entry_text: string | null;
   entry_font: string | null;
@@ -1308,6 +1310,8 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [songId, setSongId] = useState(user?.song_id || "");
   const [songColor, setSongColor] = useState(user?.song_color || "");
   const [songLink, setSongLink] = useState("");
+  const [songStart, setSongStart] = useState(user?.song_start || 0);
+  const [songEnd, setSongEnd] = useState(user?.song_end || 0);
   const [songError, setSongError] = useState("");
   const songTouched = useRef(false);
   const [discordRpcEnabled, setDiscordRpcEnabled] = useState(user?.discord_rpc_enabled || false);
@@ -1437,6 +1441,8 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     if (user.song_platform) setSongPlatform(user.song_platform);
     if (user.song_id) setSongId(user.song_id);
     setSongColor(user.song_color || "");
+    setSongStart(user.song_start || 0);
+    setSongEnd(user.song_end || 0);
     setReady(true);
   }, [user]);
 
@@ -1447,7 +1453,10 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
         return;
       }
       const info = parseSongUrl(songLink);
-      if (info) { setSongPlatform(info.platform); setSongId(info.id); setSongError(""); }
+      if (info) {
+        if (info.id !== songId) { setSongStart(0); setSongEnd(0); }
+        setSongPlatform(info.platform); setSongId(info.id); setSongError("");
+      }
       else setSongError("Invalid YouTube or Spotify link");
     }, 400);
     return () => clearTimeout(t);
@@ -1474,9 +1483,9 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
 
   const [ready, setReady] = useState(false);
   const draft = useDraft(
-    { display_name: displayName, desc: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines, discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco, song_platform: songPlatform, song_id: songId, song_color: songColor, avatar_shape: avatarShape, avatar_size: avatarSize, avatar_offset_x: avatarOffsetX, avatar_offset_y: avatarOffsetY, name_offset_x: nameOffsetX, name_offset_y: nameOffsetY, badge_offset_x: badgeOffsetX, badge_offset_y: badgeOffsetY, desc_offset_x: descOffsetX, desc_offset_y: descOffsetY, song_offset_x: songOffsetX, song_offset_y: songOffsetY, discord_rpc_offset_x: rpcOffsetX, discord_rpc_offset_y: rpcOffsetY, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font: font, custom_font_scope: fontScope, entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, bg_effect: bgEffect, audio_volume: audioVolume, audio_autoplay: audioAutoplay, audio_loop: audioLoop, audio_shuffle: shuffleAudio },
+    { display_name: displayName, desc: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines, discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco, song_platform: songPlatform, song_id: songId, song_color: songColor, song_start: songStart, song_end: songEnd, avatar_shape: avatarShape, avatar_size: avatarSize, avatar_offset_x: avatarOffsetX, avatar_offset_y: avatarOffsetY, name_offset_x: nameOffsetX, name_offset_y: nameOffsetY, badge_offset_x: badgeOffsetX, badge_offset_y: badgeOffsetY, desc_offset_x: descOffsetX, desc_offset_y: descOffsetY, song_offset_x: songOffsetX, song_offset_y: songOffsetY, discord_rpc_offset_x: rpcOffsetX, discord_rpc_offset_y: rpcOffsetY, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font: font, custom_font_scope: fontScope, entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, bg_effect: bgEffect, audio_volume: audioVolume, audio_autoplay: audioAutoplay, audio_loop: audioLoop, audio_shuffle: shuffleAudio },
     ready,
-    { display_name: setDisplayName, desc: setDesc, desc_effect: setDescEffect, desc_effect_speed: setDescSpeed, desc_lines: setDescLines, discord_rpc_enabled: setDiscordRpcEnabled, hide_discord_decoration: setHideDeco, song_platform: setSongPlatform, song_color: setSongColor, song_id: (val: any) => { setSongLink(""); songTouched.current = false; setSongId(val); }, avatar_shape: setAvatarShape, avatar_size: setAvatarSize, avatar_offset_x: setAvatarOffsetX, avatar_offset_y: setAvatarOffsetY, name_offset_x: setNameOffsetX, name_offset_y: setNameOffsetY, badge_offset_x: setBadgeOffsetX, badge_offset_y: setBadgeOffsetY, desc_offset_x: setDescOffsetX, desc_offset_y: setDescOffsetY, song_offset_x: setSongOffsetX, song_offset_y: setSongOffsetY, discord_rpc_offset_x: setRpcOffsetX, discord_rpc_offset_y: setRpcOffsetY, display_effect: setDisplayEffect, sparkle_intensity: setSparkleIntensity, font: setFont, custom_font_scope: setFontScope, entry_text: setEntryText, entry_font: setEntryFont, entry_color: setEntryColor, entry_effect: setEntryEffect, bg_effect: setBgEffect, audio_volume: setAudioVolume, audio_autoplay: setAudioAutoplay, audio_loop: setAudioLoop, audio_shuffle: setShuffleAudio },
+    { display_name: setDisplayName, desc: setDesc, desc_effect: setDescEffect, desc_effect_speed: setDescSpeed, desc_lines: setDescLines, discord_rpc_enabled: setDiscordRpcEnabled, hide_discord_decoration: setHideDeco, song_platform: setSongPlatform, song_color: setSongColor, song_start: setSongStart, song_end: setSongEnd, song_id: (val: any) => { setSongLink(""); songTouched.current = false; setSongId(val); }, avatar_shape: setAvatarShape, avatar_size: setAvatarSize, avatar_offset_x: setAvatarOffsetX, avatar_offset_y: setAvatarOffsetY, name_offset_x: setNameOffsetX, name_offset_y: setNameOffsetY, badge_offset_x: setBadgeOffsetX, badge_offset_y: setBadgeOffsetY, desc_offset_x: setDescOffsetX, desc_offset_y: setDescOffsetY, song_offset_x: setSongOffsetX, song_offset_y: setSongOffsetY, discord_rpc_offset_x: setRpcOffsetX, discord_rpc_offset_y: setRpcOffsetY, display_effect: setDisplayEffect, sparkle_intensity: setSparkleIntensity, font: setFont, custom_font_scope: setFontScope, entry_text: setEntryText, entry_font: setEntryFont, entry_color: setEntryColor, entry_effect: setEntryEffect, bg_effect: setBgEffect, audio_volume: setAudioVolume, audio_autoplay: setAudioAutoplay, audio_loop: setAudioLoop, audio_shuffle: setShuffleAudio },
     async (patch) => {
       const data: Record<string, unknown> = { ...patch };
       if ("display_name" in data) data.display_name = displayName.trim() || null;
@@ -1866,7 +1875,14 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           {songPlatform && songId && (
             <div className="mb-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
               <p className="text-xs text-white/55 mb-2">Preview</p>
-              <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} color={songColor ?? user?.song_color} fill />
+              <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} color={songColor ?? user?.song_color} start={songStart} end={songEnd} fill />
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                <TimeInput label="Start at" value={songStart} onChange={setSongStart} />
+                <TimeInput label="Stop at" value={songEnd} onChange={setSongEnd} />
+                <p className="pb-2 text-xs text-white/55">minute:second, empty plays the whole song</p>
+              </div>
+              {songEnd > 0 && songEnd <= songStart && <p role="alert" className="mt-2 text-xs text-red-400">Stop has to be after start.</p>}
+              {songPlatform === "spotify" && <p className="mt-2 text-xs text-white/55">Spotify only lets visitors signed in to it hear the full song. Others get its 30 second preview.</p>}
               <div role="group" aria-label="Player colour" className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="mr-1 text-xs text-white/55">Player colour</span>
                 <button type="button" aria-pressed={!songColor} onClick={() => setSongColor("")} className={`rounded-full border px-3 py-1 text-xs ${songColor ? "border-white/15 text-white/60" : "border-white bg-white text-black"}`}>Default</button>
@@ -1885,6 +1901,8 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
                   if ((await apiCall("update", { data: { song_platform: null, song_id: null } })).error) return;
                   draft.commit({ song_platform: "", song_id: "" });
                   setSongLink("");
+                  setSongStart(0);
+                  setSongEnd(0);
                   setSongPlatform("");
                   setSongId("");
                   setSongError("");
@@ -2893,6 +2911,19 @@ function FontLoadStatus({ url }: { url: string }) {
   return <p className="text-xs text-white/55 mt-1">checking font file…</p>;
 }
 
+function TimeInput({ label, value, onChange }: { label: string; value: number; onChange: (seconds: number) => void }) {
+  const show = (s: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
+  const read = (t: string) => { const m = t.match(/^\s*(?:(\d{1,3}):)?(\d{1,5})\s*$/); return m ? Number(m[1] || 0) * 60 + Number(m[2]) : 0; };
+  const [text, setText] = useState(() => show(value));
+  useEffect(() => { setText((t) => (read(t) === value ? t : show(value))); }, [value]);
+  return (
+    <label className="flex flex-col gap-1 text-xs text-white/55">
+      {label}
+      <input value={text} placeholder="0:00" inputMode="text" onChange={(e) => { setText(e.target.value); onChange(read(e.target.value)); }} className="w-20 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/80 outline-none focus:border-blue-500/40 placeholder:text-white/45" />
+    </label>
+  );
+}
+
 function Preview({ user, displayName, desc, background, audio, profileAvatar, customCursor, displayEffect, sparkleIntensity, font, customFontUrl, customFontName, fontScope, videoBg, videoAudio, bgEffect, descEffect, descSpeed, descLines, avatarShape, avatarSize, avatarOffsetX, avatarOffsetY, onAvatarOffsetChange, banner, bannerEnabled, entryText, entryFont, entryColor, entryEffect, songPlatform, songId, songColor, panelGlass, showUsername, primaryColor, secondaryColor, accentColor, textColor, backgroundColor, iconColor, bgEffectColor, panelMouseFollow, cursorEffect: cursorEffectType, nameOffsetX, nameOffsetY, onNameOffsetChange, badgeOffsetX, badgeOffsetY, onBadgeOffsetChange, descOffsetX, descOffsetY, onDescOffsetChange, songOffsetX, songOffsetY, onSongOffsetChange, rpcOffsetX, rpcOffsetY, onRpcOffsetChange, badges, panelOpacity, panelHidden, glowMode, glowColor, glowColor2, glowSpread, pulseEnabled, pulseColor, pulseSpeed, pulseType, discordId, discordRpcEnabled }: { 
   user: User | null; 
   desc?: string;
@@ -3341,7 +3372,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                         className="w-full max-w-md [&_iframe]:pointer-events-none"
                         style={{ x: songMX, y: songMY }}
                       >
-                        <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} color={songColor ?? user?.song_color} fill />
+                        <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} color={songColor ?? user?.song_color} fill start={user?.song_start ?? 0} end={user?.song_end ?? 0} />
                       </motion.div>
                     )}
                   </div>
@@ -6329,6 +6360,20 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
               ? "page 1 · glasscard"
               : `pages 1–${widgets.pages} · glasscard, about, ${widgets.pages >= 3 ? "song, " : ""}${widgets.pages >= 4 ? "projects" : ""}`}
           </p>
+          {widgets.pages > 1 && (
+            <div role="group" aria-label="Pages to show" className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-white/[0.06] pt-3">
+              <span className="text-xs text-white/55">Show after your card:</span>
+              {([["about", "about me"], ["song", "song + lyrics"], ["projects", "my projects"]] as const).slice(0, widgets.pages - 1).map(([key, label]) => (
+                <label key={key} className="flex min-h-9 cursor-pointer items-center gap-2 text-xs text-white/70">
+                  <input type="checkbox" className="h-4 w-4 accent-blue-500" checked={!widgets.skip?.includes(key)} onChange={(e) => {
+                    const on = e.target.checked;
+                    setWidgets((prev) => ({ ...prev, skip: on ? (prev.skip || []).filter((k) => k !== key) : [...(prev.skip || []), key] }));
+                  }} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 mb-6">

@@ -19,7 +19,7 @@ function IsNeonHex(Hex) {
 const USER_FIELDS = new Set([
   "username", "alias", "display_name", "description", "accent_color", "text_color", "background_color",
   "icon_color", "bg_effect_color", "primary_color", "secondary_color", "show_username",
-  "display_effect", "sparkle_intensity", "font", "video_audio", "bg_effect", "song_platform", "song_id", "song_color", "panel_glass",
+  "display_effect", "sparkle_intensity", "font", "video_audio", "bg_effect", "song_platform", "song_id", "song_color", "song_start", "song_end", "panel_glass",
   "entry_text", "entry_font", "entry_color", "entry_effect", "desc_effect",
   "desc_effect_speed", "desc_lines", "monochrome_icons", "monochrome_badges",
   "banner_enabled", "seo_title", "seo_description", "seo_image", "seo_favicon",
@@ -251,6 +251,8 @@ async function EnsureSchema() {
     D.execute("ALTER TABLE templates ADD COLUMN profile_layout TEXT"),
     D.execute("ALTER TABLE users ADD COLUMN panel_glass TEXT NOT NULL DEFAULT ''"),
     D.execute("ALTER TABLE users ADD COLUMN song_color TEXT NOT NULL DEFAULT ''"),
+    D.execute("ALTER TABLE users ADD COLUMN song_start INTEGER NOT NULL DEFAULT 0"),
+    D.execute("ALTER TABLE users ADD COLUMN song_end INTEGER NOT NULL DEFAULT 0"),
     D.execute("CREATE TABLE IF NOT EXISTS template_installs (user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, template_user_id INTEGER NOT NULL, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (user_id, template_user_id))"),
     D.execute("CREATE TABLE IF NOT EXISTS template_favorites (user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, template_user_id INTEGER NOT NULL, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (user_id, template_user_id))"),
     D.execute("CREATE TABLE IF NOT EXISTS upload_chunks (upload_id TEXT NOT NULL, user_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (upload_id, idx))"),
@@ -978,6 +980,10 @@ export default async function handler(req, res) {
         data.panel_glass = String(data.panel_glass || "");
         if (data.panel_glass && !/^\d{1,3},\d{1,3},\d{1,3}(,\d{1,3})?$/.test(data.panel_glass)) { res.status(400).json({ error: "Invalid glass setting" }); return; }
       }
+      // seconds into the card song; 0 means from the beginning / to the end
+      for (const key of ["song_start", "song_end"]) {
+        if (data[key] !== undefined) data[key] = Math.min(36000, Math.max(0, Math.floor(Number(data[key]) || 0)));
+      }
       if (data.song_color !== undefined) {
         data.song_color = String(data.song_color || "").trim().toLowerCase();
         if (data.song_color && !/^#[0-9a-f]{6}$/.test(data.song_color)) { res.status(400).json({ error: "player colour has to be a hex colour" }); return; }
@@ -1098,6 +1104,7 @@ export default async function handler(req, res) {
         data.widgets = {
           cards: cards.map(({ kind, value, size }) => (size === "half" || size === "full" ? { kind, value, size } : { kind, value })),
           cardsBelow: !!w.cardsBelow,
+          skip: ["about", "song", "projects"].filter((k) => Array.isArray(w.skip) && w.skip.includes(k)),
           pages,
           about: {
             title: String(a.title || "About me").slice(0, 80),

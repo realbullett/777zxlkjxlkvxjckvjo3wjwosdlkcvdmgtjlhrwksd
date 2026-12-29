@@ -1,4 +1,4 @@
-import { loadYTAPI } from "./SongPlayer";
+import { loadYTAPI, useSongPlaying } from "./SongPlayer";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Play, Pause, Music, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { motion, type Variants } from "motion/react";
@@ -67,6 +67,7 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
   const startedRef = useRef(false);
   const manualRef = useRef(false);
   const playingRef = useRef(false);
+  useSongPlaying(playing);
 
   useEffect(() => {
     playingRef.current = playing;
