@@ -33,18 +33,20 @@ void main(){
 
   vec4 me = texture2D(photo, v);
   vec4 skin = texture2D(chrome, v + wob);
-  float shade = dot(skin.rgb, vec3(.33));
+  float grey = dot(me.rgb, vec3(.33)) / max(me.a, .001);
+  vec3 base = mix(vec3(grey), skin.rgb / max(skin.a, .001), skin.a);
+  float shade = dot(base, vec3(.33));
 
   float flow = v.x * .9 + v.y * 1.5 + shade * 1.1 - time * .09 + .12 * sin(v.x * 7. - v.y * 5. + time * .5);
   vec3 m = vec3(metal(flow + .015), metal(flow), metal(flow - .015));
-  vec3 liquid = skin.rgb * mix(vec3(1.), .35 + .95 * m, mix(.35, .9, fresh));
-  liquid = mix(liquid, m * skin.a, fresh * .5);
+  vec3 liquid = base * mix(vec3(1.), .35 + .95 * m, mix(.35, .9, fresh));
+  liquid = mix(liquid, m, fresh * .5);
 
   // each spot gives up its chrome at its own moment: swirls first decide, shading tips it
   float depth = .5 + .22 * sin(v.x * 13. + 3. * sin(v.y * 9.)) + .16 * sin(v.y * 21. + 2. * sin(v.x * 17.)) + .1 * ring;
   float cover = 1. - smoothstep(depth - .25, depth + .25, soak * 1.5 - .25);
 
-  vec4 col = mix(me, vec4(liquid, skin.a), cover);
+  vec4 col = mix(me, vec4(clamp(liquid, 0., 1.) * me.a, me.a), cover);
   float edge = 4. * cover * (1. - cover);                       // the wet rim around what has soaked in
   col.rgb += vec3(.8, .87, 1.) * edge * (.14 + .2 * max(ring, 0.)) * col.a;
   col.rgb += vec3(.95, .97, 1.) * band(level, front, .016) * step(intro, .999) * col.a;
