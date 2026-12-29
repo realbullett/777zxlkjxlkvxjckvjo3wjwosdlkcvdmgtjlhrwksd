@@ -42,19 +42,22 @@ export default async function handler(req, res) {
     let badgeMap = {};
     let avMap = {};
     let bgMap = {};
+    let clipMap = {};
     try {
       if (ids.length) {
         const placeholders = ids.map(() => "?").join(",");
-        const [fRs, bRs, pRs, aRs, bgRs] = await Promise.all([
+        const [fRs, bRs, pRs, aRs, bgRs, vRs] = await Promise.all([
           Db.execute({ sql: `SELECT id, username, alias, description, avatar_url FROM users WHERE id IN (${placeholders})`, args: ids }),
           Db.execute({ sql: `SELECT user_id, badge FROM badges WHERE user_id IN (${placeholders})`, args: ids }),
           Db.execute({ sql: `SELECT user_id, badge FROM badge_prefs WHERE user_id IN (${placeholders}) AND hidden = 1`, args: ids }),
           Db.execute({ sql: `SELECT user_id, url FROM assets WHERE user_id IN (${placeholders}) AND type = 'profile_avatar'`, args: ids }),
           Db.execute({ sql: `SELECT user_id, url FROM assets WHERE user_id IN (${placeholders}) AND type = 'background'`, args: ids }),
+          Db.execute({ sql: `SELECT user_id, url FROM assets WHERE user_id IN (${placeholders}) AND type = 'video_background'`, args: ids }),
         ]);
         for (const r of (fRs.rows || [])) fields[r.id] = r;
         for (const r of (aRs.rows || [])) avMap[r.user_id] = r.url;
         for (const r of (bgRs.rows || [])) bgMap[r.user_id] = r.url;
+        for (const r of (vRs.rows || [])) clipMap[r.user_id] = r.url;
         const hidden = new Set((pRs.rows || []).map((r) => `${r.user_id}:${r.badge}`));
         for (const r of (bRs.rows || [])) {
           if (hidden.has(`${r.user_id}:${r.badge}`)) continue;
@@ -71,6 +74,7 @@ export default async function handler(req, res) {
       views: r.views,
       likes: r.likes,
       bg: bgMap[r.user_id] || null,
+      clip: clipMap[r.user_id] || null,
       badges: badgeMap[r.user_id] || [],
     }));
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");

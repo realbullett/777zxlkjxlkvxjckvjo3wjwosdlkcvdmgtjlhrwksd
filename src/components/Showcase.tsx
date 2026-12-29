@@ -7,6 +7,7 @@ interface Entry {
   description?: string;
   avatar_url?: string | null;
   bg?: string | null;
+  clip?: string | null;
 }
 
 // A ring of real pages: it turns slowly, you can throw it, and the front one is yours to open.
@@ -82,7 +83,9 @@ const Ring = ({ rows }: { rows: Entry[] }) => {
           onBlur={() => { turn.current.over = false; }}
           className="absolute left-1/2 top-0 -ml-[105px] flex h-[320px] w-[210px] flex-col justify-end overflow-hidden rounded-[28px] border border-white/20 bg-[linear-gradient(160deg,#16213d,#080c17)] p-5 text-left sm:-ml-[135px] sm:h-[400px] sm:w-[270px] [-webkit-box-reflect:below_6px_linear-gradient(transparent_72%,rgba(255,255,255,.18))]"
         >
-          {E.bg && <img src={String(E.bg)} alt="" loading="lazy" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" />}
+          {/* a video background shows as one still frame (#t), so the ring never streams 16 videos */}
+          {E.clip && <video src={`${E.clip}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden onError={(e) => { e.currentTarget.style.display = "none"; }} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
+          {!E.clip && E.bg && <img src={String(E.bg)} alt="" loading="lazy" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover" />}
           <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
           <span className="relative">
             <span className="mb-3 grid h-14 w-14 place-items-center overflow-hidden rounded-full border border-white/40 bg-blue-600 text-lg font-semibold">
@@ -104,7 +107,8 @@ export const Showcase = () => {
       .then(async (R) => {
         const J = await R.json().catch(() => null);
         const Top = ((J?.entries || []) as Entry[]).slice(0, 30);
-        setRows([...Top.filter((E) => E.bg), ...Top.filter((E) => !E.bg)].slice(0, 16));
+        const Art = (E: Entry) => !!(E.bg || E.clip);
+        setRows([...Top.filter(Art), ...Top.filter((E) => !Art(E))].slice(0, 16));
       })
       .catch(() => {});
   }, []);
