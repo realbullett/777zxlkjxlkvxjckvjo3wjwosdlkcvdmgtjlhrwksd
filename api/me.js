@@ -1834,13 +1834,14 @@ async function robloxInfo(req, res) {
 // stats need a key from fortnite-api.com; without one the card is just a link
 async function fortniteInfo(req, res) {
   const name = String(req.query.user || "").trim().slice(0, 32);
-  // from the host's settings, or a row saved straight into the database
-  const key = process.env.FORTNITE_API_KEY || (await One("SELECT value FROM site_secrets WHERE name = 'fortnite_api_key'").catch(() => null))?.value;
-  if (!name || !key) { res.status(404).json({ error: "No stats" }); return; }
+  // the key saved in the database wins, so it can be changed without the host's settings
+  const key = (await One("SELECT value FROM site_secrets WHERE name = 'fortnite_api_key'").catch(() => null))?.value || process.env.FORTNITE_API_KEY;
+  if (!name || !key) { res.status(404).json({ error: "No stats", why: name ? "no key" : "no name" }); return; }
   try {
     const r = await fetch(`https://fortnite-api.com/v2/stats/br/v2?name=${encodeURIComponent(name)}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(8000) });
     const o = r.ok ? (await r.json())?.data?.stats?.all?.overall : null;
-    if (!o) { res.status(404).json({ error: "No stats" }); return; }
+    // Fortnite's own status code tells a bad key (401) from a private or unknown player (403, 404)
+    if (!o) { res.status(404).json({ error: "No stats", why: r.status }); return; }
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=600, stale-while-revalidate=600");
     res.status(200).json({ wins: Number(o.wins), kills: Number(o.kills), kd: Number(o.kd) });
   } catch (e) {

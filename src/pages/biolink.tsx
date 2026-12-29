@@ -1543,7 +1543,7 @@ export default function Biolink() {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="relative z-0 flex min-h-screen overflow-y-auto pl-8 pr-16 sm:px-16 pt-20 pb-28 snap-page allow-scroll"
             >
-              <SongPage url={widgetCfg.song.url} active={entered && activePage === 1 + extraPages.indexOf("song")} silent={Preview} bgImage={bg} />
+              <SongPage url={widgetCfg.song.url} active={entered && (isOwnerPage || activePage === 1 + extraPages.indexOf("song"))} silent={Preview} bgImage={bg} />
             </motion.div>
           ) : null}
           {extraPages.includes("projects") && widgetCfg.projects ? (
