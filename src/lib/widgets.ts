@@ -250,8 +250,12 @@ export const shownPages = (w: WidgetsConfig, premium: boolean): ExtraPage[] => {
   return (["about", "song", "projects"] as const).filter((key, i) => count >= i + 2 && !!w[key] && !w.skip?.includes(key));
 };
 
+// order and width of the blocks in the cards layout, set by dragging in the dashboard preview
+export type Tile = { id: string; wide: boolean };
+
 export type WidgetsConfig = {
   cards: CardConfig[];
+  tiles?: Tile[];
   cardsBelow?: boolean;
   skip?: ExtraPage[];
   pages: number;
@@ -343,6 +347,7 @@ export function normalizeWidgets(raw: unknown): WidgetsConfig {
     : [];
   return {
     cards: normalizeCards(w.cards),
+    tiles: (Array.isArray(w.tiles) ? w.tiles : []).filter((t) => t && typeof t.id === "string"),
     cardsBelow: !!w.cardsBelow,
     skip: (["about", "song", "projects"] as const).filter((k) => Array.isArray(w.skip) && w.skip.includes(k)),
     pages,

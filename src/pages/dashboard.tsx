@@ -3027,8 +3027,16 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
   const latest = useRef(spots);
   latest.current = spots;
   const before = useRef<number[][]>([]);
+  // order and width of the cards-layout blocks; null until touched, so the page keeps its own
+  const [tiles, setTiles] = useState<unknown[] | null>(null);
+  const tilesBefore = useRef<unknown[]>([]);
+  const saveTiles = (next: unknown[]) => { setTiles(next); apiCall("update", { data: { widgets: { tiles: next } } }).then(({ error }) => { if (error) window.alert(error); }); };
   const place = (to: number[][]) => spots.forEach(([, , , save], i) => { const [x, y] = to[i] || [0, 0]; save?.(x, y); });
-  const startMoving = () => { before.current = spots.map(([, x, y]) => [x || 0, y || 0]); setMoving(true); };
+  const startMoving = () => {
+    before.current = spots.map(([, x, y]) => [x || 0, y || 0]);
+    tilesBefore.current = tiles ?? normalizeWidgets(user?.widgets).tiles ?? [];
+    setMoving(true);
+  };
 
   // what is on screen here but maybe not saved yet
   const patch = Object.fromEntries(Object.entries({
@@ -3041,7 +3049,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
     panel_glow_color_2: glowColor2, panel_glow_spread: glowSpread, panel_pulse_enabled: pulseEnabled, panel_pulse_color: pulseColor, panel_pulse_speed: pulseSpeed, panel_pulse_type: pulseType,
     ...Object.fromEntries(spots.flatMap(([k, x, y]) => [[`${k}_offset_x`, x], [`${k}_offset_y`, y]])),
   }).filter(([, v]) => v !== undefined));
-  const message = JSON.stringify({ patch, moving });
+  const message = JSON.stringify({ patch, moving, tiles });
   useEffect(() => {
     frame.current?.contentWindow?.postMessage({ sirePreview: JSON.parse(message) }, location.origin);
   }, [message, ready]);
@@ -3051,6 +3059,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
       if (e.data?.sireReady) setReady((n) => n + 1);
       const m = e.data?.sireMoved;
       if (m) latest.current.find(([k]) => k === m.key)?.[3]?.(m.x, m.y);
+      if (Array.isArray(e.data?.sireTiles)) saveTiles(e.data.sireTiles);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -3071,8 +3080,8 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
         <div className="flex flex-wrap gap-2">
           {moving ? (
             <>
-              <button type="button" className={MoveBtn} onClick={() => place(before.current)}>Undo</button>
-              <button type="button" className={MoveBtn} onClick={() => place([])}>Reset positions</button>
+              <button type="button" className={MoveBtn} onClick={() => { place(before.current); saveTiles(tilesBefore.current); }}>Undo</button>
+              <button type="button" className={MoveBtn} onClick={() => { place([]); saveTiles([]); }}>Reset positions</button>
               <button type="button" className={MoveBtn} onClick={() => setMoving(false)}>Done</button>
             </>
           ) : (
@@ -3080,7 +3089,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
           )}
         </div>
       </div>
-      {moving && <p className="mb-2 text-xs text-white/55">Drag the outlined pieces. Positions save by themselves or with your Save button.</p>}
+      {moving && <p className="mb-2 text-xs text-white/55">{user?.profile_layout === "cards" ? "Drag a block to reorder it, click it to switch half or full width. Picture, name and badges drag freely." : "Drag the outlined pieces. Positions save by themselves or with your Save button."}</p>}
       {/* drawn at a laptop's width and shrunk to fit, so positions match what visitors see */}
       <div ref={box} className="relative w-full overflow-hidden rounded-[16px] border border-white/10" style={{ height: 800 * scale }}>
         {user?.username ? (

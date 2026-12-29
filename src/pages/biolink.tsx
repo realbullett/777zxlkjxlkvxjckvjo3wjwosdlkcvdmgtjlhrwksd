@@ -344,6 +344,7 @@ export default function Biolink() {
   // inside the dashboard preview: unsaved settings arrive here, dragged positions go back
   const patchRef = useRef<Record<string, unknown>>({});
   const [moving, setMoving] = useState(false);
+  const [tiles, setTiles] = useState<{ id: string; wide: boolean }[] | null>(null);
   const [likes, setLikes] = useState(0);
   const [dislikes, setDislikes] = useState(0);
   const [myVote, setMyVote] = useState(0);
@@ -416,6 +417,7 @@ export default function Biolink() {
       patchRef.current = d.patch;
       setUser((u) => (u ? { ...u, ...d.patch } : u));
       setMoving(!!d.moving);
+      if (Array.isArray(d.tiles)) setTiles(d.tiles);
       if (d.moving) setEntered(true);
     };
     window.addEventListener("message", onMessage);
@@ -428,10 +430,41 @@ export default function Biolink() {
   useEffect(() => {
     if (!moving) return;
     let stop = () => {};
+    // a block in the cards layout: drag to reorder, click to switch between half and full width
+    const dragTile = (e: PointerEvent, id: string) => {
+      const read = () => [...document.querySelectorAll<HTMLElement>("[data-block]")].map((el) => ({ id: el.dataset.block!, wide: el.dataset.wide === "1" }));
+      let list = read(), over = id, moved = false;
+      const move = (m: PointerEvent) => {
+        if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 5) moved = true;
+        const target = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>("[data-block]")?.dataset.block;
+        if (!moved || !target || target === over) return;
+        over = target;
+        if (target === id) return;
+        list = read();
+        const from = list.findIndex((t) => t.id === id), to = list.findIndex((t) => t.id === target);
+        list.splice(to, 0, ...list.splice(from, 1));
+        setTiles(list);
+      };
+      const up = () => {
+        stop();
+        if (!moved) list = list.map((t) => (t.id === id ? { ...t, wide: !t.wide } : t));
+        setTiles(list);
+        window.parent.postMessage({ sireTiles: list }, location.origin);
+      };
+      stop();
+      stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    };
     const down = (e: PointerEvent) => {
-      const key = (e.target as Element).closest?.("[data-move]")?.getAttribute("data-move");
-      if (!key) return;
+      const el = e.target as Element;
+      const piece = el.closest?.("[data-move]");
+      const tile = el.closest?.<HTMLElement>("[data-block]");
+      // inside a block only the header's own pieces move freely; everything else drags the block
+      const key = !tile || tile.dataset.block === "head" ? piece?.getAttribute("data-move") : null;
+      if (!key && !tile) return;
       e.preventDefault();
+      if (!key) return dragTile(e, tile!.dataset.block!);
       const from = { x: e.clientX, y: e.clientY, ox: userRef.current?.[`${key}_offset_x`] || 0, oy: userRef.current?.[`${key}_offset_y`] || 0 };
       const move = (m: PointerEvent) => {
         const x = Math.round(from.ox + m.clientX - from.x), y = Math.round(from.oy + m.clientY - from.y);
@@ -1248,7 +1281,7 @@ export default function Biolink() {
         <style>{CustomFontFace(customFontUrl, (customFontAsset as any)?.filename)}</style>
       ) : null}
       {seo}
-      {moving && <style>{"[data-move]{outline:1px dashed rgba(255,255,255,.55);outline-offset:3px;cursor:grab;touch-action:none;user-select:none}[data-move] *{-webkit-user-drag:none}[data-move] iframe{pointer-events:none}"}</style>}
+      {moving && <style>{"[data-move]{outline:1px dashed rgba(255,255,255,.55);outline-offset:3px;cursor:grab;touch-action:none;user-select:none}[data-move] *{-webkit-user-drag:none}[data-move] iframe,[data-block] iframe{pointer-events:none}[data-block]{outline:1px dashed rgba(96,165,250,.8);outline-offset:2px;cursor:move;touch-action:none;user-select:none}[data-block] *{-webkit-user-drag:none}"}</style>}
       <div className={`relative min-h-screen overflow-clip ${scrollBg ? "isolate sl-scrollbg" : ""}`} style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
       {/* one screen tall and pinned: stretched over every page, the picture zoomed in */}
       {scrollBg ? <ScrollBackdrop image={bg} video={videoBg} /> : (
@@ -1413,7 +1446,17 @@ export default function Biolink() {
             {IsCards ? (
               <motion.div variants={dropContainer} initial="hidden" animate={entered ? "show" : "hidden"} className="flex min-w-0 flex-col gap-4">
                 {user.banner_enabled && banner ? <img src={banner} className="h-28 w-full rounded-xl object-cover" /> : null}
-                <motion.div variants={dropItem} className="flex items-start gap-3">
+                {(() => {
+                  const seen: Record<string, number> = {};
+                  const cardBlocks = cards.map((card, i) => {
+                    const base = `c:${card.kind}:${card.value}`;
+                    seen[base] = (seen[base] || 0) + 1;
+                    return { id: seen[base] > 1 ? `${base}:${seen[base]}` : base, wide: wideCard[i], el: <CardSlot card={card} discordId={user.discord_id} /> };
+                  });
+                  const linkBlock = Object.keys(links).length > 0 ? [{ id: "links", wide: true, el: <div className="[&>div]:!mb-0">{linksEl}</div> }] : [];
+                  const blocks = [
+                    { id: "head", wide: true, el: (
+                <div className="flex items-start gap-3">
                   {pa || user.avatar_url ? (
                     <div data-move="avatar" className={`relative shrink-0 overflow-hidden ${user.avatar_shape === "rounded" ? "rounded-2xl" : "rounded-full"}`} style={cardsAvatar}>
                       <img src={pa || user.avatar_url || ""} className="h-full w-full object-cover" onError={avatarFallback} />
@@ -1433,35 +1476,28 @@ export default function Biolink() {
                     </div>
                     {handleEl}
                   </div>
-                </motion.div>
-                {user.description || user.desc_lines?.length ? <motion.div variants={dropItem} className="[&_p]:!mb-0">{descEl}</motion.div> : null}
-                {user.discord_rpc_enabled && user.discord_id && !cards.some((x) => x.kind === "rpc") ? (
-                  <div data-move="discord_rpc" style={shift(user.discord_rpc_offset_x, user.discord_rpc_offset_y)}><DiscordRPC discordId={user.discord_id} /></div>
-                ) : null}
-                {!widgetCfg.cardsBelow && cards.length > 0 && (
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {cards.map((card, i) => (
-                      <motion.div key={`${i}:${card.kind}:${card.value}`} variants={dropItem} className={`min-w-0 ${wideCard[i] ? "sm:col-span-2" : ""}`}>
-                        <CardSlot card={card} discordId={user.discord_id} />
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-                {Object.keys(links).length > 0 ? <motion.div variants={dropItem} className="[&>div]:!mb-0">{linksEl}</motion.div> : null}
-                {widgetCfg.cardsBelow && cards.length > 0 && (
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {cards.map((card, i) => (
-                      <motion.div key={`${i}:${card.kind}:${card.value}`} variants={dropItem} className={`min-w-0 ${wideCard[i] ? "sm:col-span-2" : ""}`}>
-                        <CardSlot card={card} discordId={user.discord_id} />
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-                {user.song_platform && user.song_id ? (
-                  <motion.div variants={dropItem} className="w-full">
-                    <div data-move="song" style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div>
-                  </motion.div>
-                ) : audio && !Preview ? (
+                </div>
+                    ) },
+                    ...(user.description || user.desc_lines?.length ? [{ id: "bio", wide: true, el: <div className="[&_p]:!mb-0">{descEl}</div> }] : []),
+                    ...(user.discord_rpc_enabled && user.discord_id && !cards.some((x) => x.kind === "rpc") ? [{ id: "rpc", wide: true, el: <div style={shift(user.discord_rpc_offset_x, user.discord_rpc_offset_y)}><DiscordRPC discordId={user.discord_id} /></div> }] : []),
+                    ...(widgetCfg.cardsBelow ? [...linkBlock, ...cardBlocks] : [...cardBlocks, ...linkBlock]),
+                    ...(user.song_platform && user.song_id ? [{ id: "song", wide: true, el: <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div> }] : []),
+                  ];
+                  const saved = tiles ?? widgetCfg.tiles ?? [];
+                  const at = (id: string, i: number) => { const n = saved.findIndex((t) => t.id === id); return n < 0 ? saved.length + i : n; };
+                  return (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {blocks.map((x, i) => ({ ...x, order: at(x.id, i), wide: saved.find((t) => t.id === x.id)?.wide ?? x.wide }))
+                        .sort((p, q) => p.order - q.order)
+                        .map((x) => (
+                          <motion.div key={x.id} data-block={x.id} data-wide={x.wide ? "1" : "0"} variants={dropItem} className={`min-w-0 ${x.wide ? "sm:col-span-2" : ""}`}>
+                            {x.el}
+                          </motion.div>
+                        ))}
+                    </div>
+                  );
+                })()}
+                {!(user.song_platform && user.song_id) && audio && !Preview ? (
                   <AudioBar audio={audioRef} volume={Muted ? 0 : Volume} onVolume={ChangeVolume} />
                 ) : null}
                 {footerEl}

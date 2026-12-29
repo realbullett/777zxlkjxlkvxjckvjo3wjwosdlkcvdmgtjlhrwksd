@@ -1107,6 +1107,7 @@ export default async function handler(req, res) {
         data.widgets = {
           cards: cards.map(({ kind, value, size }) => (size === "half" || size === "full" ? { kind, value, size } : { kind, value })),
           cardsBelow: !!w.cardsBelow,
+          tiles: (Array.isArray(w.tiles) ? w.tiles : []).slice(0, 30).filter((t) => t && /^[\w+\/.:@#-]{1,90}$/.test(t.id)).map((t) => ({ id: String(t.id), wide: !!t.wide })),
           skip: ["about", "song", "projects"].filter((k) => Array.isArray(w.skip) && w.skip.includes(k)),
           pages,
           about: {
