@@ -127,9 +127,9 @@ const InkOn = (hex: string) => {
   return (n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 150 ? "#000" : "#fff";
 };
 
-function SpotifyPlayer({ id, color, start, end }: { id: string; color?: string; start: number; end: number }) {
-  const partRef = useRef({ start, end });
-  partRef.current = { start, end };
+function SpotifyPlayer({ id, color, start, end, active }: { id: string; color?: string; start: number; end: number; active: boolean }) {
+  const partRef = useRef({ start, end, active });
+  partRef.current = { start, end, active };
   const jumpedRef = useRef(0);
   const triesRef = useRef(0);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -143,6 +143,9 @@ function SpotifyPlayer({ id, color, start, end }: { id: string; color?: string; 
   const [dur, setDur] = useState(0);
   const [meta, setMeta] = useState({ title: "", art: "" });
   useSongPlaying(playing);
+
+  // leaving the player's page stops it
+  useEffect(() => { if (!active) controllerRef.current?.pause(); }, [active]);
 
   useEffect(() => { fetchSpotifyTrack(id).then(setMeta); }, [id]);
 
@@ -164,7 +167,8 @@ function SpotifyPlayer({ id, color, start, end }: { id: string; color?: string; 
           setPos(P);
           if (L) setDur(L);
           // a 30 second preview (visitors not signed in to Spotify) has no chosen part to jump to
-          const { start: from, end: to } = partRef.current;
+          const { start: from, end: to, active: onPage } = partRef.current;
+          if (!D.isPaused && !onPage) controllerRef.current?.pause();
           if (!D.isPaused && L > 31000 && Date.now() - jumpedRef.current > 1500) {
             const over = to > from && P >= to * 1000;
             const early = from * 1000 < L && P < from * 1000 - 1500;
@@ -302,18 +306,19 @@ function SpotifyPlayer({ id, color, start, end }: { id: string; color?: string; 
   );
 }
 
-export default function SongPlayer({ platform, id, fill, color, start = 0, end = 0 }: { platform: "youtube" | "spotify"; id: string; fill?: boolean; color?: string | null; start?: number; end?: number }) {
+export default function SongPlayer({ platform, id, fill, color, start = 0, end = 0, active = true }: { platform: "youtube" | "spotify"; id: string; fill?: boolean; color?: string | null; start?: number; end?: number; active?: boolean }) {
   const [playing, setPlaying] = useState(false);
   const [title, setTitle] = useState("");
   // follows the real player, so a video that refuses to play doesn't silence the page
   const [audible, setAudible] = useState(false);
   useSongPlaying(playing && audible);
+  useEffect(() => { if (!active) setPlaying(false); }, [active]);
 
   useEffect(() => {
     if (platform === "youtube") fetchYTTrack(id).then(setTitle);
   }, [platform, id]);
 
-  if (platform === "spotify") return <SpotifyPlayer id={id} color={color || undefined} start={start} end={end} />;
+  if (platform === "spotify") return <SpotifyPlayer id={id} color={color || undefined} start={start} end={end} active={active} />;
 
   return (
     <div className={fill ? "w-full mx-auto" : "w-full max-w-xs mx-auto"}>

@@ -49,11 +49,10 @@ function StoredGain() {
   } catch { return 1; }
 }
 
-function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: { id: string; autoPlay?: boolean; silent?: boolean; bgImage?: string }) {  const [info, setInfo] = useState<TrackInfo | null>(null);
+function SpotifyPlayerLyrics({ id, active, silent = false, bgImage }: { id: string; active: boolean; silent?: boolean; bgImage?: string }) {  const [info, setInfo] = useState<TrackInfo | null>(null);
   const [error, setError] = useState(false);
   const [ytReady, setYtReady] = useState(false);
   const [useYt, setUseYt] = useState(true);
-  const rootRef = useRef<HTMLDivElement>(null);
   const ytHostRef = useRef<HTMLDivElement>(null);
   const ytPlayerRef = useRef<any>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -64,8 +63,7 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const durationRef = useRef(0);
-  const startedRef = useRef(false);
-  const manualRef = useRef(false);
+  const pausedRef = useRef(false);
   const playingRef = useRef(false);
   useSongPlaying(playing);
 
@@ -138,7 +136,6 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
       try {
         if (fromZero) pl.seekTo(0, true);
         pl.playVideo();
-        setPlaying(true);
       } catch {}
     } else {
       const a = audioRef.current;
@@ -210,8 +207,10 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
             try { p.setVolume(Math.round(StoredGain() * 100)); } catch {}
             setYtReady(true);
           },
+          // the button and the background hush follow the real player: a blocked start must not mute the page
           onStateChange: (e: any) => {
-            if (e.data === window.YT.PlayerState.ENDED) setPlaying(false);
+            if (e.data === 1) setPlaying(true);
+            else if (e.data === 2 || e.data === 0) setPlaying(false);
           },
         },
       });
@@ -239,32 +238,14 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
     a.load();
   }, [info?.previewUrl, ytActive]);
 
-  useEffect(() => {
-    if (!autoPlay || silent || startedRef.current) return;
-    const ready = ytActive ? ytReady : !!info?.previewUrl;
-    if (!ready) return;
-    startedRef.current = true;
-    play(true);
-  }, [autoPlay, silent, ytActive, ytReady, info?.previewUrl]);
-
+  // plays while its page is the one on screen, unless the visitor paused it
   useEffect(() => {
     if (silent) return;
-    const el = rootRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting && !manualRef.current && !playingRef.current) {
-            startedRef.current = true;
-            play(false);
-          }
-        }
-      },
-      { threshold: 0.55 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [silent, ytActive, ytReady, info?.previewUrl]);
+    if (active) { if (!pausedRef.current) play(false); return; }
+    try { ytPlayerRef.current?.pauseVideo(); } catch {}
+    audioRef.current?.pause();
+    setPlaying(false);
+  }, [active, silent, ytActive, ytReady, info?.previewUrl]);
 
   useEffect(() => {
     if (ytActive) {
@@ -323,7 +304,7 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
   }, [current]);
 
   const toggle = () => {
-    manualRef.current = true;
+    pausedRef.current = playing;
     if (playing) {
       if (ytActive) { try { ytPlayerRef.current?.pauseVideo(); } catch {} }
       else audioRef.current?.pause();
@@ -347,7 +328,6 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
 
   return (
     <div
-      ref={rootRef}
       className="relative w-full overflow-hidden rounded-2xl border border-white/10 font-sans shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]"
       style={{
         background: bgImage
@@ -457,7 +437,7 @@ function SpotifyPlayerLyrics({ id, autoPlay = false, silent = false, bgImage }: 
   );
 }
 
-export default function SongPage({ url, autoPlay = false, silent = false, instant = false, bgImage }: { url: string; autoPlay?: boolean; silent?: boolean; instant?: boolean; bgImage?: string }) {
+export default function SongPage({ url, active = false, silent = false, instant = false, bgImage }: { url: string; active?: boolean; silent?: boolean; instant?: boolean; bgImage?: string }) {
   const parsed = parseSongUrl(url);
   return (
     <motion.div
@@ -475,9 +455,9 @@ export default function SongPage({ url, autoPlay = false, silent = false, instan
       <motion.div variants={dropItem} className="w-full">
         {parsed ? (
           parsed.platform === "spotify" ? (
-            <SpotifyPlayerLyrics id={parsed.id} autoPlay={autoPlay} silent={silent} bgImage={bgImage} />
+            <SpotifyPlayerLyrics id={parsed.id} active={active} silent={silent} bgImage={bgImage} />
           ) : (
-            <SongPlayer platform={parsed.platform} id={parsed.id} fill />
+            <SongPlayer platform={parsed.platform} id={parsed.id} active={active || instant} fill />
           )
         ) : (
           <p className="text-sm text-white/40 italic">add a spotify track link in your dashboard to show live lyrics here.</p>

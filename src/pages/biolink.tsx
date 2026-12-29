@@ -290,7 +290,7 @@ function AudioBar({ audio, volume, onVolume }: { audio: { current: HTMLAudioElem
       <button
         type="button"
         aria-label={now.playing ? "pause" : "play"}
-        onClick={() => { const a = audio.current; if (!a) return; if (a.paused) a.play().catch(() => {}); else a.pause(); }}
+        onClick={() => { const a = audio.current; if (!a) return; if (a.paused) { delete a.dataset.stopped; a.play().catch(() => {}); } else { a.dataset.stopped = "1"; a.pause(); } }}
         className="h-11 w-8 shrink-0 cursor-pointer"
       >
         {now.playing ? "\u275a\u275a" : "\u25b6"}
@@ -529,6 +529,12 @@ export default function Biolink() {
     if (videoRef.current) {
       videoRef.current.volume = Gain;
       videoRef.current.muted = !videoAudio || Muted || songOn;
+    }
+    // iPads stop the background when a song starts, so start it again afterwards
+    const Bg = audioRef.current;
+    if (entered && !songOn) {
+      if (Bg?.paused && !Bg.ended && !Bg.dataset.stopped && (user?.audio_autoplay ?? true)) Bg.play().catch(() => {});
+      if (videoRef.current?.paused) videoRef.current.play().catch(() => {});
     }
     window.dispatchEvent(new CustomEvent("sire-volume", { detail: { Gain } }));
   }, [Volume, Muted, songOn, audio, videoBg, videoAudio, user?.audio_volume, entered]);
@@ -774,10 +780,8 @@ export default function Biolink() {
     activePageRef.current = 0;
     setActivePage(0);
     setEntered(true);
-    const wcfg = user ? normalizeWidgets(user.widgets) : null;
-    const hasSongPage = !!wcfg && shownPages(wcfg, badges.includes("premium")).includes("song");
     startViewTimer();
-    if (!Preview && audioRef.current && !hasSongPage && (user?.audio_autoplay ?? true)) {
+    if (!Preview && audioRef.current && (user?.audio_autoplay ?? true)) {
       audioRef.current.volume = Math.max(0, Math.min(1, ((user?.audio_volume ?? 30) / 100) * (Muted ? 0 : Volume / 100)));
       audioRef.current.muted = Muted || songOn;
       audioRef.current.loop = user?.audio_loop ?? true;
@@ -1245,7 +1249,7 @@ export default function Biolink() {
 
       <VolumeControl Volume={Volume} Muted={Muted} OnVolume={ChangeVolume} OnMute={ToggleMute} />
 
-      {audio && !hasSongPage && !Preview && <audio ref={audioRef} src={audio} loop />}
+      {audio && !Preview && <audio ref={audioRef} src={audio} loop />}
 
       <EntryOverlay
         entered={entered}
@@ -1397,9 +1401,9 @@ export default function Biolink() {
                 )}
                 {user.song_platform && user.song_id ? (
                   <motion.div variants={dropItem} className="w-full">
-                    <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div>
+                    <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div>
                   </motion.div>
-                ) : audio && !hasSongPage && !Preview ? (
+                ) : audio && !Preview ? (
                   <AudioBar audio={audioRef} volume={Muted ? 0 : Volume} onVolume={ChangeVolume} />
                 ) : null}
                 {footerEl}
@@ -1463,7 +1467,7 @@ export default function Biolink() {
                   )}
                   {user.song_platform && user.song_id && (
                     <div className={user.song_platform === "spotify" ? "w-full" : "w-full max-w-xs"} style={{ transform: `translate(${user.song_offset_x || 0}px, ${user.song_offset_y || 0}px)` }}>
-                      <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} />
+                      <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} />
                     </div>
                   )}
                 </div>
@@ -1530,7 +1534,7 @@ export default function Biolink() {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="relative z-0 flex min-h-screen overflow-y-auto pl-8 pr-16 sm:px-16 pt-20 pb-28 snap-page allow-scroll"
             >
-              <SongPage url={widgetCfg.song.url} autoPlay={entered} silent={Preview} bgImage={bg} />
+              <SongPage url={widgetCfg.song.url} active={entered && activePage === 1 + extraPages.indexOf("song")} silent={Preview} bgImage={bg} />
             </motion.div>
           ) : null}
           {extraPages.includes("projects") && widgetCfg.projects ? (
