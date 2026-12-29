@@ -230,13 +230,22 @@ const sendChunks = async (type: string, base64: string): Promise<string> => {
   const uploadId = (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `u${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const total = Math.ceil(base64.length / CHUNK);
   for (let i = 0; i < total; i++) {
-    const r = await fetch("/api/me?action=assetChunk", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ assetType: type, uploadId, index: i, total, chunk: base64.slice(i * CHUNK, (i + 1) * CHUNK) }),
-    });
-    const d = await r.json().catch(() => null);
-    if (!r.ok || !d || d.error) throw new Error(d?.error || "upload failed");
+    // a big file is dozens of requests: one dropped connection shouldn't lose them all
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const r = await fetch("/api/me?action=assetChunk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ assetType: type, uploadId, index: i, total, chunk: base64.slice(i * CHUNK, (i + 1) * CHUNK) }),
+        });
+        const d = await r.json().catch(() => null);
+        if (!r.ok || !d || d.error) throw new Error(d?.error || "upload failed");
+        break;
+      } catch (e) {
+        if (attempt === 3) throw e;
+        await new Promise((done) => setTimeout(done, attempt * 1500));
+      }
+    }
   }
   return uploadId;
 };
@@ -3003,6 +3012,16 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
   useEffect(() => { descMX.set(descOffsetX || 0); descMY.set(descOffsetY || 0); }, [descOffsetX, descOffsetY, descMX, descMY]);
   useEffect(() => { songMX.set(songOffsetX || 0); songMY.set(songOffsetY || 0); }, [songOffsetX, songOffsetY, songMX, songMY]);
   useEffect(() => { rpcMX.set(rpcOffsetX || 0); rpcMY.set(rpcOffsetY || 0); }, [rpcOffsetX, rpcOffsetY, rpcMX, rpcMY]);
+  // dragging is opt-in: a swipe over the preview on a phone used to move things by accident
+  const [moving, setMoving] = useState(false);
+  const before = useRef<number[][]>([]);
+  const spots = [[avMX, avMY, onAvatarOffsetChange], [nameMX, nameMY, onNameOffsetChange], [badgeMX, badgeMY, onBadgeOffsetChange], [descMX, descMY, onDescOffsetChange], [songMX, songMY, onSongOffsetChange], [rpcMX, rpcMY, onRpcOffsetChange]] as const;
+  const startMoving = () => { before.current = spots.map(([x, y]) => [x.get(), y.get()]); setMoving(true); };
+  const place = (to: number[][]) => spots.forEach(([mx, my, save], i) => {
+    const [x, y] = to[i] || [0, 0];
+    mx.set(x); my.set(y); save?.(x, y);
+  });
+  const MoveBtn = "min-h-9 cursor-pointer rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-xs text-white/85 hover:bg-white/[0.12]";
   const avStart = useRef({ x: 0, y: 0 });
   const nameStart = useRef({ x: 0, y: 0 });
   const badgeStart = useRef({ x: 0, y: 0 });
@@ -3014,7 +3033,20 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
       {customFontUrl ? (
         <style>{CustomFontFace(customFontUrl, customFontName)}</style>
       ) : null}
-      <h3 className="text-sm font-semibold text-white/80 mb-4">Live Preview (depends on screen resolution)</h3>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-white/80">Live Preview (depends on screen resolution)</h3>
+        <div className="flex flex-wrap gap-2">
+          {moving ? (
+            <>
+              <button type="button" className={MoveBtn} onClick={() => place(before.current)}>Undo</button>
+              <button type="button" className={MoveBtn} onClick={() => place([])}>Reset positions</button>
+              <button type="button" className={MoveBtn} onClick={() => setMoving(false)}>Done</button>
+            </>
+          ) : (
+            <button type="button" className={MoveBtn} onClick={startMoving}>Move elements</button>
+          )}
+        </div>
+      </div>
       <div className="sl-surface rounded-[20px] flex-1 flex flex-col min-h-0 relative overflow-hidden" style={{ ...(bgEffectColor ? ({ "--bg-effect-color": bgEffectColor } as object) : {}), backgroundColor: backgroundColor || "#080808", cursor: customCursor ? `url("${ToSameOriginUrl(customCursor)}"), auto` : undefined }}>
         {videoBg ? (
           <video src={videoBg} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
@@ -3150,14 +3182,14 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                 )}
                 <div className={bannerEnabled && banner ? "pt-24" : ""}>
                 <motion.div
-                  drag
+                  drag={moving}
                   dragMomentum={false}
                   dragElastic={0}
                   onDragStart={() => { avStart.current = { x: avMX.get(), y: avMY.get() }; }}
                   onDrag={(_, info) => onAvatarOffsetChange?.(Math.round(avStart.current.x + info.offset.x), Math.round(avStart.current.y + info.offset.y))}
                   className={avatarShape === "rounded"
-                    ? "rounded-2xl mx-auto mb-4 overflow-hidden bg-white/[0.04] cursor-grab active:cursor-grabbing"
-                    : "rounded-full mx-auto mb-4 overflow-hidden bg-white/[0.04] cursor-grab active:cursor-grabbing"}
+                    ? `rounded-2xl mx-auto mb-4 overflow-hidden bg-white/[0.04] ${moving ? "cursor-grab active:cursor-grabbing outline-dashed outline-1 outline-white/40" : ""}`
+                    : `rounded-full mx-auto mb-4 overflow-hidden bg-white/[0.04] ${moving ? "cursor-grab active:cursor-grabbing outline-dashed outline-1 outline-white/40" : ""}`}
                   style={{ width: avSize, height: avSize, x: avMX, y: avMY }}
                 >
                   {avSrc ? (
@@ -3171,7 +3203,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                   )}
                 </motion.div>
                 <motion.div
-                  drag
+                  drag={moving}
                   dragMomentum={false}
                   dragElastic={0}
                   onDragStart={() => { nameStart.current = { x: nameMX.get(), y: nameMY.get() }; }}
@@ -3190,7 +3222,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                 </motion.div>
                 {(badges?.length || 0) > 0 && (
                   <motion.div
-                    drag
+                    drag={moving}
                     dragMomentum={false}
                     dragElastic={0}
                     onDragStart={() => { badgeStart.current = { x: badgeMX.get(), y: badgeMY.get() }; }}
@@ -3233,7 +3265,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                 )}
                 {(previewLines[0]) && (
                   <motion.div
-                    drag
+                    drag={moving}
                     dragMomentum={false}
                     dragElastic={0}
                     onDragStart={() => { descStart.current = { x: descMX.get(), y: descMY.get() }; }}
@@ -3254,7 +3286,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                   <div className="flex items-center justify-center gap-3 mb-6 px-4">
                     {discordRpcEnabled && discordId && (
                       <motion.div
-                        drag
+                        drag={moving}
                         dragMomentum={false}
                         dragElastic={0}
                         onDragStart={() => { rpcStart.current = { x: rpcMX.get(), y: rpcMY.get() }; }}
@@ -3267,7 +3299,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
                     )}
                     {songPlatform && songId && (
                       <motion.div
-                        drag
+                        drag={moving}
                         dragMomentum={false}
                         dragElastic={0}
                         onDragStart={() => { songStart.current = { x: songMX.get(), y: songMY.get() }; }}
@@ -5224,7 +5256,17 @@ function PanelDesign({ user, onUpdateUser }: { user: User | null; onUpdateUser?:
   const [moved, setMoved] = useState<Record<string, number>>({});
   const move = (key: string) => (x: number, y: number) => setMoved((m) => ({ ...m, [`${key}_offset_x`]: x, [`${key}_offset_y`]: y }));
   const unsaved = useRef<Record<string, number> | null>(null);
-  const saveMoved = () => { if (unsaved.current) apiCall("update", { data: unsaved.current }); unsaved.current = null; };
+  const latestUser = useRef(user);
+  latestUser.current = user;
+  const saveMoved = () => {
+    const data = unsaved.current;
+    unsaved.current = null;
+    if (!data) return;
+    apiCall("update", { data }).then(({ error }) => {
+      if (error) window.alert(error);
+      else if (latestUser.current) onUpdateUser?.({ ...latestUser.current, ...data } as User);
+    });
+  };
   useEffect(() => {
     if (!Object.keys(moved).length) return;
     unsaved.current = moved;
@@ -6029,7 +6071,7 @@ function MediaHost({ user }: { user: User | null }) {
       kind="media"
       title="media host"
       accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp,video/mp4,video/webm,video/quicktime,video/x-matroska,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/flac"
-      hint="png, jpg, gif, webp, avif, bmp, mp4, webm, mov, mkv, mp3, wav, ogg, m4a, flac — max 10mb"
+      hint={`png, jpg, gif, webp, avif, bmp, mp4, webm, mov, mkv, mp3, wav, ogg, m4a, flac — max ${uploadMb(myUid, 10)}mb`}
       emptyText="no media hosted yet"
       lockedDesc="media host lets you upload images and videos and get a sire.lol link for each one. only premium users can use it."
     />
@@ -6043,7 +6085,7 @@ function FileHost({ user }: { user: User | null }) {
       kind="file"
       title="file host"
       accept="*/*"
-      hint="any type of file — max 10mb"
+      hint={`any type of file — max ${uploadMb(myUid, 10)}mb`}
       emptyText="no files hosted yet"
       lockedDesc="file host lets you upload any file up to 10mb and share it with a sire.lol link. only premium users can use it."
     />
@@ -6646,7 +6688,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                         <p className="text-xs text-amber-300/80 mt-1">discord attachment links expire after about a day. upload the picture instead.</p>
                       )}
                       <label className={`mt-2 inline-block text-xs font-semibold text-blue-300 hover:text-blue-200 focus-within:underline transition-colors ${uploading === null ? "cursor-pointer" : "opacity-40"}`}>
-                        {uploading === i ? "uploading..." : "upload image (max 5mb), then save changes"}
+                        {uploading === i ? "uploading..." : `upload image (max ${uploadMb(user?.id, 5)}mb), then save changes`}
                         <input
                           type="file"
                           accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp"
@@ -6665,7 +6707,7 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                       <div className="flex flex-wrap items-center gap-4">
                         {premium ? (
                           <label className={`inline-block text-xs font-semibold text-blue-300 hover:text-blue-200 focus-within:underline transition-colors ${uploading === null ? "cursor-pointer" : "opacity-40"}`}>
-                            {uploading === i ? "uploading..." : `${pr.video ? "replace video" : "upload video"} (mp4 or webm, max 10mb), then save changes`}
+                            {uploading === i ? "uploading..." : `${pr.video ? "replace video" : "upload video"} (mp4 or webm, max ${uploadMb(user?.id, 10)}mb), then save changes`}
                             <input
                               type="file"
                               accept="video/mp4,video/webm"
