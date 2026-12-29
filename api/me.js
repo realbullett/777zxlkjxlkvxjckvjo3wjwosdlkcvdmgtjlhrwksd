@@ -1271,7 +1271,7 @@ export default async function handler(req, res) {
         return;
       }
       // admin-granted badges cannot be claimed back, so their owner cannot drop them by accident (or a script) either
-      if (action === "badge_remove" && badge !== "og" && badge !== "halloween") {
+      if (action === "badge_remove" && badge !== "halloween" && !(badge === "og" && await OgClaimSlotOpen(uid))) {
         res.status(403).json({ error: "Hide this badge instead. Only an admin can remove it." });
         return;
       }
@@ -1448,10 +1448,6 @@ export default async function handler(req, res) {
       const badge = String(req.body.badge || "");
       if (!targetUid || !BADGES.has(badge)) {
         res.status(400).json({ error: "Invalid input" });
-        return;
-      }
-      if (action === "admin_badge_set" && badge === "og" && !(await OgClaimSlotOpen(targetUid))) {
-        res.status(403).json({ error: "the OG badge is limited to the first 100 users" });
         return;
       }
       if (action === "admin_badge_set") {
@@ -1838,7 +1834,8 @@ async function robloxInfo(req, res) {
 // stats need a key from fortnite-api.com; without one the card is just a link
 async function fortniteInfo(req, res) {
   const name = String(req.query.user || "").trim().slice(0, 32);
-  const key = process.env.FORTNITE_API_KEY;
+  // from the host's settings, or a row saved straight into the database
+  const key = process.env.FORTNITE_API_KEY || (await One("SELECT value FROM site_secrets WHERE name = 'fortnite_api_key'").catch(() => null))?.value;
   if (!name || !key) { res.status(404).json({ error: "No stats" }); return; }
   try {
     const r = await fetch(`https://fortnite-api.com/v2/stats/br/v2?name=${encodeURIComponent(name)}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(8000) });

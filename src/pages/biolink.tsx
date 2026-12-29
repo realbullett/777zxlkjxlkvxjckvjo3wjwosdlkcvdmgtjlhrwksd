@@ -326,6 +326,9 @@ export default function Biolink() {
     return () => narrow.removeEventListener("change", sync);
   }, []);
   const [assets, setAssets] = useState<Asset[]>([]);
+  // visitors without an account get a button to make their own page
+  const [guest, setGuest] = useState(false);
+  useEffect(() => { fetch("/api/me").then((r) => setGuest(r.status === 401)).catch(() => {}); }, []);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [Verified, SetVerified] = useState(() => {
@@ -1248,6 +1251,11 @@ export default function Biolink() {
       <div className="absolute inset-0 bg-black/30" />
 
       <VolumeControl Volume={Volume} Muted={Muted} OnVolume={ChangeVolume} OnMute={ToggleMute} />
+      {guest && entered && !Preview && (
+        <a href="/auth" className="fixed right-4 top-4 z-50 flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-[#0d1322]/80 px-4 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-[#1a2540]">
+          Claim your <span className="text-blue-300">sire.lol</span>
+        </a>
+      )}
 
       {audio && !Preview && <audio ref={audioRef} src={audio} loop />}
 

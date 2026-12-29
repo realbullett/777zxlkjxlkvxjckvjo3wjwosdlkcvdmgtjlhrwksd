@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams, Link as RouterLink, Link } from "react-ro
 import { motion, AnimatePresence, LayoutGroup, useMotionValue } from "motion/react";
 import { User, Paintbrush, Link as LucideLink, Image, Crown, Layout, Shield, Home, AtSign, Hash, Eye, User as UserIcon, Volume2, X, Music, Play, Pause, Trash2, Upload, LogOut, Check, Database, Award, Copy, HardDrive, Layers, Type, Star, Clock, Search, TrendingUp, RefreshCw, Trophy, ChevronDown, LayoutTemplate, Palette } from "lucide-react";
 import { PLATFORMS } from "../lib/platforms";
+import LinkGuide from "../components/LinkGuide";
 import { FONTS, CUSTOM_FONT_FAMILY, CUSTOM_FONT_NAME, ResolveFontFamily, CustomFontFace, ToSameOriginUrl } from "../lib/fonts";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { RainEffect, SnowEffect, AuroraEffect, TvStaticEffect, ParticlesEffect, GalaxyEffect, MatrixEffect, SpotlightEffect, FireEffect, StarsEffect, BubblesEffect, FogEffect, HeartsEffect, LeavesEffect, LightningEffect, WavesEffect } from "../components/BackgroundEffect";
@@ -3547,7 +3548,8 @@ function UserBadges({ user, onTab }: { user: User | null; onTab?: (t: TabId) => 
       if (Date.now() < HALLOWEEN_END) return <Pill kind="action" onClick={() => toggleBadge("halloween")}>claim</Pill>;
       return <Pill kind="muted">not available</Pill>;
     }
-    if (b === "og") {
+    // an admin-given OG past the first 100 is handled like any other granted badge
+    if (b === "og" && !(has && !(user.id && user.id <= 100))) {
       if (has || (user.id && user.id <= 100)) return <Pill kind="action" onClick={() => toggleBadge("og")}>{has ? "unequip" : "claim"}</Pill>;
       return <Pill kind="muted">first 100 only</Pill>;
     }
@@ -4247,6 +4249,7 @@ function Links({ user }: { user: User | null }) {
     <div>
       <h1 className={TITLE}>Links</h1>
       <p className="text-sm text-white/55 mb-8">Pick your favorite social medias to add them to your profile</p>
+      <LinkGuide />
       <div className="sl-surface rounded-[20px] p-6">
         <div id="sub-platforms" className="flex flex-wrap justify-center gap-x-0.5 gap-y-3">
           {PLATFORMS.map((p) => {
