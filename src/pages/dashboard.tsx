@@ -3094,7 +3094,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
           )}
         </div>
       </div>
-      {moving && <p className="mb-2 text-xs text-white/55">{"Pull the blue handles to resize the panel. "}{user?.profile_layout === "cards" ? "Drag a block to reorder it, click it to switch half or full width. Picture, name and badges drag freely." : "Drag the outlined pieces. Positions save by themselves or with your Save button."}</p>}
+      {moving && <p className="mb-2 text-xs text-white/55">{"Pull the blue handles to resize the panel. "}{user?.profile_layout === "cards" ? "Drag any block anywhere and pull its dot to size it. Picture, name and badges drag too. Phones stack the blocks top to bottom." : "Drag the outlined pieces. Positions save by themselves or with your Save button."}</p>}
       {/* drawn at a laptop's width and shrunk to fit, so positions match what visitors see */}
       <div ref={box} className="relative w-full overflow-hidden rounded-[16px] border border-white/10" style={{ height: 800 * scale }}>
         {user?.username ? (

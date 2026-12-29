@@ -250,8 +250,9 @@ export const shownPages = (w: WidgetsConfig, premium: boolean): ExtraPage[] => {
   return (["about", "song", "projects"] as const).filter((key, i) => count >= i + 2 && !!w[key] && !w.skip?.includes(key));
 };
 
-// order and width of the blocks in the cards layout, set by dragging in the dashboard preview
-export type Tile = { id: string; wide: boolean };
+// a block of the cards layout, placed in the dashboard preview. Once it has a box (x and w in % of the panel,
+// y and h in px) the blocks sit freely; phones stack them top to bottom.
+export type Tile = { id: string; wide: boolean; x?: number; y?: number; w?: number; h?: number };
 
 export type WidgetsConfig = {
   cards: CardConfig[];

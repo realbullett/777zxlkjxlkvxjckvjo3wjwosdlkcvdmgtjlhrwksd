@@ -30,7 +30,7 @@ import ProjectsPage from "../components/ProjectsPage";
 import ScrollBackdrop from "../components/ScrollBackdrop";
 import SireBackdrop from "../components/SireBackdrop";
 import { buttonClass } from "../components/ui";
-import { cardWidths, isSocial, normalizeWidgets, shownPages, defaultLabel, type CardConfig } from "../lib/widgets";
+import { cardWidths, isSocial, normalizeWidgets, shownPages, defaultLabel, type CardConfig, type Tile } from "../lib/widgets";
 import { VerifiedIcon } from "../components/VerifiedIcon";
 import { PlayClickSound } from "../lib/click-sounds";
 import VerificationGate from "../components/VerificationGate";
@@ -344,7 +344,7 @@ export default function Biolink() {
   // inside the dashboard preview: unsaved settings arrive here, dragged positions go back
   const patchRef = useRef<Record<string, unknown>>({});
   const [moving, setMoving] = useState(false);
-  const [tiles, setTiles] = useState<{ id: string; wide: boolean }[] | null>(null);
+  const [tiles, setTiles] = useState<Tile[] | null>(null);
   const [panel, setPanel] = useState<{ w: number; h: number } | null>(null);
   const [likes, setLikes] = useState(0);
   const [dislikes, setDislikes] = useState(0);
@@ -432,27 +432,34 @@ export default function Biolink() {
   useEffect(() => {
     if (!moving) return;
     let stop = () => {};
-    // a block in the cards layout: drag to reorder, click to switch between half and full width
-    const dragTile = (e: PointerEvent, id: string) => {
-      const read = () => [...document.querySelectorAll<HTMLElement>("[data-block]")].map((el) => ({ id: el.dataset.block!, wide: el.dataset.wide === "1" }));
-      let list = read(), over = id, moved = false;
+    // a block in the cards layout: drag it anywhere in the panel, or pull its corner to size it
+    const dragTile = (e: PointerEvent, id: string, sizing: boolean) => {
+      const els = [...document.querySelectorAll<HTMLElement>("[data-block]")];
+      const grid = els[0]?.parentElement;
+      if (!grid) return;
+      const W = grid.clientWidth;
+      // start from where everything is on screen now; the list's order is the stacking order
+      const list: Tile[] = els
+        .sort((a, b) => (Number(a.style.zIndex) || 0) - (Number(b.style.zIndex) || 0))
+        .map((el) => ({ id: el.dataset.block!, wide: el.dataset.wide === "1", x: (el.offsetLeft / W) * 100, y: el.offsetTop, w: (el.offsetWidth / W) * 100, h: el.offsetHeight }));
+      const [own] = list.splice(list.findIndex((t) => t.id === id), 1);
+      let next = list.concat(own), moved = false;
       const move = (m: PointerEvent) => {
-        if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 5) moved = true;
-        const target = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>("[data-block]")?.dataset.block;
-        if (!moved || !target || target === over) return;
-        over = target;
-        if (target === id) return;
-        list = read();
-        const from = list.findIndex((t) => t.id === id), to = list.findIndex((t) => t.id === target);
-        list.splice(to, 0, ...list.splice(from, 1));
-        setTiles(list);
+        const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY;
+        if (!moved && Math.hypot(dx, dy) < 4) return;
+        moved = true;
+        const t = { ...own };
+        if (sizing) {
+          t.w = Math.min(100 - own.x!, Math.max(12, own.w! + (dx / W) * 100));
+          t.h = Math.max(24, own.h! + dy);
+        } else {
+          t.x = Math.min(100 - own.w!, Math.max(0, own.x! + (dx / W) * 100));
+          t.y = Math.max(0, own.y! + dy);
+        }
+        next = list.concat(t);
+        setTiles(next);
       };
-      const up = () => {
-        stop();
-        if (!moved) list = list.map((t) => (t.id === id ? { ...t, wide: !t.wide } : t));
-        setTiles(list);
-        window.parent.postMessage({ sireTiles: list }, location.origin);
-      };
+      const up = () => { stop(); if (moved) window.parent.postMessage({ sireTiles: next }, location.origin); };
       stop();
       stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
       window.addEventListener("pointermove", move);
@@ -484,7 +491,8 @@ export default function Biolink() {
       const key = !tile || tile.dataset.block === "head" ? piece?.getAttribute("data-move") : null;
       if (!key && !tile) return;
       e.preventDefault();
-      if (!key) return dragTile(e, tile!.dataset.block!);
+      const corner = !!el.closest?.("[data-size]");
+      if (!key || corner) return dragTile(e, tile!.dataset.block!, corner);
       const from = { x: e.clientX, y: e.clientY, ox: userRef.current?.[`${key}_offset_x`] || 0, oy: userRef.current?.[`${key}_offset_y`] || 0 };
       const move = (m: PointerEvent) => {
         const x = Math.round(from.ox + m.clientX - from.x), y = Math.round(from.oy + m.clientY - from.y);
@@ -1509,17 +1517,38 @@ export default function Biolink() {
                     ...(widgetCfg.cardsBelow ? [...linkBlock, ...cardBlocks] : [...cardBlocks, ...linkBlock]),
                     ...(user.song_platform && user.song_id ? [{ id: "song", wide: true, el: <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div> }] : []),
                   ];
-                  const saved = tiles ?? widgetCfg.tiles ?? [];
-                  const at = (id: string, i: number) => { const n = saved.findIndex((t) => t.id === id); return n < 0 ? saved.length + i : n; };
+                  const saved: Tile[] = tiles ?? widgetCfg.tiles ?? [];
+                  const free = saved.some((t) => t.w);
+                  // a block added after the layout was arranged goes underneath everything
+                  const floor = Math.max(0, ...saved.map((t) => (t.y || 0) + (t.h || 0)));
+                  let added = 0;
+                  const placed = blocks.map((x, i) => {
+                    const at = saved.findIndex((t) => t.id === x.id);
+                    const own = saved[at];
+                    const box = !free ? null : own?.w ? { x: own.x!, y: own.y!, w: own.w, h: own.h! } : { x: 0, y: floor + 12 + added++ * 120, w: 100, h: 100 };
+                    return { ...x, box, z: at < 0 ? saved.length + i : at, wide: own?.wide ?? x.wide };
+                  });
+                  // DOM order is reading order: it is what phones stack and screen readers follow
+                  placed.sort((p, q) => (p.box && q.box ? p.box.y - q.box.y || p.box.x - q.box.x : p.z - q.z));
+                  const height = Math.max(0, ...placed.map((x) => (x.box ? x.box.y + x.box.h : 0)));
                   return (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {blocks.map((x, i) => ({ ...x, order: at(x.id, i), wide: saved.find((t) => t.id === x.id)?.wide ?? x.wide }))
-                        .sort((p, q) => p.order - q.order)
-                        .map((x) => (
-                          <motion.div key={x.id} data-block={x.id} data-wide={x.wide ? "1" : "0"} variants={dropItem} className={`min-w-0 ${x.wide ? "sm:col-span-2" : ""}`}>
-                            {x.el}
-                          </motion.div>
-                        ))}
+                    <div
+                      style={free ? ({ "--board": `${height}px` } as CSSProperties) : undefined}
+                      className={`relative grid grid-cols-1 gap-3 sm:grid-cols-2 ${free ? "sm:block sm:h-[var(--board)]" : ""}`}
+                    >
+                      {placed.map((x) => (
+                        <motion.div
+                          key={x.id}
+                          data-block={x.id}
+                          data-wide={x.wide ? "1" : "0"}
+                          variants={dropItem}
+                          style={{ zIndex: x.z + 1, ...(x.box ? ({ "--x": `${x.box.x}%`, "--y": `${x.box.y}px`, "--w": `${x.box.w}%`, "--h": `${x.box.h}px` } as CSSProperties) : {}) }}
+                          className={`relative min-w-0 ${x.box ? "sm:absolute sm:left-[var(--x)] sm:top-[var(--y)] sm:flex sm:w-[var(--w)] sm:min-h-[var(--h)] sm:flex-col sm:[&>div]:flex-1" : x.wide ? "sm:col-span-2" : ""}`}
+                        >
+                          {x.el}
+                          {moving && <span data-size="" aria-hidden className="absolute -bottom-1 -right-1 z-10 hidden h-4 w-4 cursor-nwse-resize touch-none rounded-full bg-blue-400 sm:block" />}
+                        </motion.div>
+                      ))}
                     </div>
                   );
                 })()}

@@ -1109,7 +1109,10 @@ export default async function handler(req, res) {
           cardsBelow: !!w.cardsBelow,
           // 0 means the layout's own size
           panel: { w: w.panel?.w ? Math.min(1200, Math.max(320, Math.round(Number(w.panel.w)) || 0)) : 0, h: Math.min(1200, Math.max(0, Math.round(Number(w.panel?.h)) || 0)) },
-          tiles: (Array.isArray(w.tiles) ? w.tiles : []).slice(0, 30).filter((t) => t && /^[\w+\/.:@#-]{1,90}$/.test(t.id)).map((t) => ({ id: String(t.id), wide: !!t.wide })),
+          tiles: (Array.isArray(w.tiles) ? w.tiles : []).slice(0, 30).filter((t) => t && typeof t?.id === "string" && /^[^<>\\]{1,90}$/.test(t.id)).map((t) => {
+            const box = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round((Number(v) || 0) * 10) / 10));
+            return { id: String(t.id), wide: !!t.wide, ...(t.w ? { x: box(t.x, 0, 100), y: box(t.y, 0, 4000), w: box(t.w, 10, 100), h: box(t.h, 20, 2000) } : {}) };
+          }),
           skip: ["about", "song", "projects"].filter((k) => Array.isArray(w.skip) && w.skip.includes(k)),
           pages,
           about: {
