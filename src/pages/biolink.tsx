@@ -908,7 +908,6 @@ export default function Biolink() {
   const widgetCfg = normalizeWidgets(user.widgets);
   const extraPages = shownPages(widgetCfg, isPremium);
   const pageCount = 1 + extraPages.length;
-  const hasSongPage = extraPages.includes("song");
   // the site owner's page gets a background that moves with scrolling and popping project boxes
   const isOwnerPage = user.id === OWNER_ID;
   const scrollBg = isOwnerPage && !Preview && !!(bg || videoBg);

@@ -241,7 +241,11 @@ function SpotifyPlayerLyrics({ id, active, silent = false, bgImage }: { id: stri
   // plays while its page is the one on screen, unless the visitor paused it
   useEffect(() => {
     if (silent) return;
-    if (active) { if (!pausedRef.current) play(false); return; }
+    if (active) {
+      // a short wait, so scrolling past on the way to another page doesn't start it
+      const t = setTimeout(() => { if (!pausedRef.current) play(false); }, 500);
+      return () => clearTimeout(t);
+    }
     try { ytPlayerRef.current?.pauseVideo(); } catch {}
     audioRef.current?.pause();
     setPlaying(false);
