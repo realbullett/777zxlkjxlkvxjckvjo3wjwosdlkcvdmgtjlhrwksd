@@ -189,6 +189,9 @@ export default async function handler(req, res) {
     }
     Match.widgets = ParseJson(Match.widgets, Match.widgets ?? []);
     Match.desc_lines = ParseJson(Match.desc_lines, Match.desc_lines ?? null);
+    // the uid people see counts members in joining order, so deleted accounts leave no gaps
+    const NoRs = await Db.execute({ sql: "SELECT COUNT(*) AS n FROM users WHERE id <= ?", args: [Uid] });
+    Match.member_no = Number(NoRs.rows?.[0]?.n || 0);
     for (const K of ["show_username", "show_joindate", "show_views", "show_votes", "video_audio", "monochrome_icons", "monochrome_badges", "banner_enabled", "panel_mouse_follow", "audio_autoplay", "audio_loop", "audio_shuffle", "panel_hidden", "discord_rpc_enabled", "views_blacklisted", "hide_discord_decoration"]) {
       if (Match[K] !== undefined && Match[K] !== null && typeof Match[K] === "number") Match[K] = !!Match[K];
     }

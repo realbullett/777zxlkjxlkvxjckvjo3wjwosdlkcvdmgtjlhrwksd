@@ -98,6 +98,7 @@ const PREMIUM_CURSORS = new Set(["ribbon", "orbit", "halo", "web", "glyphs", "ri
 const PREMIUM_BG_EFFECTS = new Set(["particles", "galaxy", "matrix", "spotlight", "bubbles", "hearts", "leaves", "lightning"]);
 
 type User = {
+  member_no?: number;
   id: number;
   username: string;
   alias: string | null;
@@ -976,7 +977,7 @@ export default function Biolink() {
                       className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#131316]/95 backdrop-blur-md border border-white/10 px-3 py-1.5 text-xs shadow-xl shadow-black/40 pointer-events-none"
                     >
                       <span className="text-white/40 font-semibold">uid</span>{" "}
-                      <span className="text-blue-400 font-bold">#{user.id}</span>
+                      <span className="text-blue-400 font-bold">#{user.member_no || user.id}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>
