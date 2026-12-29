@@ -14,7 +14,7 @@ import LiquidLens from "../components/LiquidLens";
 import { glassStyle, parseGlass } from "../lib/glass";
 import VolumeControl from "../components/VolumeControl";
 import { PanelTracer } from "../components/PanelTracer";
-import DiscordRPC from "../components/DiscordRPC";
+import DiscordRPC, { HideDecoration } from "../components/DiscordRPC";
 import { avatarFallback } from "../lib/img";
 import DiscordServerCard from "../components/DiscordServerCard";
 import RobloxCard from "../components/RobloxCard";
@@ -920,6 +920,10 @@ export default function Biolink() {
   const IsLeft = ProfileLayout === "left" || IsGrid || IsCards;
   const IsBadgesFirst = ProfileLayout === "badges";
   const FlowMeta = ProfileLayout !== "classic";
+  const shift = (x?: number | null, y?: number | null) => ({ transform: `translate(${x || 0}px, ${y || 0}px)` });
+  // the cards header is smaller, so the chosen size is scaled with it (96 is the default elsewhere)
+  const cardsSize = Math.round((user.avatar_size || 96) * 2 / 3);
+  const cardsAvatar = { width: cardsSize, height: cardsSize, ...shift(user.avatar_offset_x, user.avatar_offset_y) };
   const nameEl = (
     <>
                 <motion.div variants={dropItem}>
@@ -1127,16 +1131,18 @@ export default function Biolink() {
   );
   const footerEl = (
     <motion.div initial={{ opacity: 0 }} animate={entered ? { opacity: 1 } : {}} transition={{ duration: 0.4, delay: 0.5 }} className={`${IsGrid ? "col-start-1 col-span-2" : ""} ${IsBadgesFirst && FlowMeta ? "order-8" : ""} ${FlowMeta ? "flex w-full items-center justify-between mt-2" : ""}`}>
-              {user.show_views !== false ? (
+              {user.show_views !== false || (user.show_joindate !== false && user.created_at) ? (
               <div className={FlowMeta ? "group relative flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 backdrop-blur-sm" : "group absolute bottom-4 left-4 flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 backdrop-blur-sm cursor-default"}>
+                {user.show_views !== false && (<>
                 <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white/80 opacity-0 transition-opacity group-hover:opacity-100">views</span>
                 <Eye size={16} className="text-white shrink-0" />
                 <span className="text-sm font-bold text-white tabular-nums min-w-[2ch] text-center">
                   {user.views_blacklisted ? "NULL" : viewCount ?? "–"}
                 </span>
+                </>)}
                   {!user.views_blacklisted && user.created_at && user.show_joindate !== false ? (
                     <>
-                      <span className="h-4 w-px bg-white/20" />
+                      {user.show_views !== false && <span className="h-4 w-px bg-white/20" />}
                       <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[11px] font-medium text-white/80 opacity-0 transition-opacity group-hover:opacity-100">joined {relJoin(user.created_at)}</span>
                       <Calendar size={14} className="text-white/70" />
                       <span className="text-sm text-white/70">{relJoin(user.created_at)}</span>
@@ -1160,6 +1166,7 @@ export default function Biolink() {
   );
 
   return (
+    <HideDecoration.Provider value={!!user.hide_discord_decoration}>
     <>
       {hasCustomFont ? (
         <style>{CustomFontFace(customFontUrl, (customFontAsset as any)?.filename)}</style>
@@ -1326,18 +1333,18 @@ export default function Biolink() {
                 {user.banner_enabled && banner ? <img src={banner} className="h-28 w-full rounded-xl object-cover" /> : null}
                 <motion.div variants={dropItem} className="flex items-start gap-3">
                   {pa || user.avatar_url ? (
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full">
+                    <div className={`relative shrink-0 overflow-hidden ${user.avatar_shape === "rounded" ? "rounded-2xl" : "rounded-full"}`} style={cardsAvatar}>
                       <img src={pa || user.avatar_url || ""} className="h-full w-full object-cover" onError={avatarFallback} />
                       {decoUrl ? <img src={decoUrl} className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
                     </div>
                   ) : (
-                    <div className="h-16 w-16 shrink-0 rounded-full border border-white/[0.06] bg-white/[0.04]" />
+                    <div className={`shrink-0 border border-white/[0.06] bg-white/[0.04] ${user.avatar_shape === "rounded" ? "rounded-2xl" : "rounded-full"}`} style={cardsAvatar} />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <div className="relative min-w-0 max-w-full [&_h1]:!mb-0 [&_h1]:max-w-full [&_h1]:truncate [&_h1]:!text-[22px] [&_h1]:!font-semibold">{nameEl}</div>
+                      <div className="relative min-w-0 max-w-full [&_h1]:!mb-0 [&_h1]:max-w-full [&_h1]:truncate [&_h1]:!text-[22px] [&_h1]:!font-semibold" style={shift(user.name_offset_x, user.name_offset_y)}>{nameEl}</div>
                       {visibleBadges.length > 0 && (
-                        <motion.div variants={dropContainer} className="max-w-full [&>div]:!min-h-[30px] [&>div]:!gap-1.5 [&>div]:!bg-white/[.08] [&>div]:!px-2 [&>div]:!py-[5px] [&_.h-7]:!h-5 [&_.h-7]:!w-5 [&_.h-8]:!h-5 [&_.h-8]:!w-5 [&_.h-9]:!h-5 [&_.h-9]:!w-5">
+                        <motion.div variants={dropContainer} style={shift(user.badge_offset_x, user.badge_offset_y)} className="max-w-full [&>div]:!min-h-[30px] [&>div]:!gap-1.5 [&>div]:!bg-white/[.08] [&>div]:!px-2 [&>div]:!py-[5px] [&_.h-7]:!h-5 [&_.h-7]:!w-5 [&_.h-8]:!h-5 [&_.h-8]:!w-5 [&_.h-9]:!h-5 [&_.h-9]:!w-5">
                           {badgePill}
                         </motion.div>
                       )}
@@ -1346,6 +1353,9 @@ export default function Biolink() {
                   </div>
                 </motion.div>
                 {user.description || user.desc_lines?.length ? <motion.div variants={dropItem} className="[&>div]:!transform-none [&_p]:!mb-0">{descEl}</motion.div> : null}
+                {user.discord_rpc_enabled && user.discord_id && !cards.some((x) => x.kind === "rpc") ? (
+                  <div style={shift(user.discord_rpc_offset_x, user.discord_rpc_offset_y)}><DiscordRPC discordId={user.discord_id} /></div>
+                ) : null}
                 {!widgetCfg.cardsBelow && cards.length > 0 && (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {cards.map((card, i) => (
@@ -1367,7 +1377,7 @@ export default function Biolink() {
                 )}
                 {user.song_platform && user.song_id ? (
                   <motion.div variants={dropItem} className="w-full">
-                    <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} color={user.song_color} fill />
+                    <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} color={user.song_color} fill /></div>
                   </motion.div>
                 ) : audio && !hasSongPage && !Preview ? (
                   <AudioBar audio={audioRef} volume={Muted ? 0 : Volume} onVolume={ChangeVolume} />
@@ -1550,6 +1560,7 @@ export default function Biolink() {
           {warnDialog}
       </div>
       </>
+    </HideDecoration.Provider>
     );
 }
 

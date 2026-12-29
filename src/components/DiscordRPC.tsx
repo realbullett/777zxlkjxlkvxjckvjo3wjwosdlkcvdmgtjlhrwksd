@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, createContext, useContext } from "react";
 import { avatarFallback } from "../lib/img";
 
 type PresenceRow = {
@@ -37,8 +37,12 @@ const BADGE_ICONS: Record<number, string> = {
   [1 << 22]: "6bdc42827a38498929a4920da12695d9",
 };
 
+// the profile sets this from "hide my avatar decoration", so no card has to pass it down
+export const HideDecoration = createContext(false);
+
 export default function DiscordRPC({ discordId, wide = false }: { discordId: string; wide?: boolean }) {
   const [data, setData] = useState<PresenceRow | null>(null);
+  const hideDeco = useContext(HideDecoration);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +82,7 @@ export default function DiscordRPC({ discordId, wide = false }: { discordId: str
   const badgeBits = [1, 2, 4, 8, 64, 128, 256, 512, 1024, 4096, 16384, 131072, 262144, 524288, 4194304].filter((b) => (flags & b) !== 0);
   const showClan = !!(data.clan_tag && data.clan_badge && data.clan_guild_id);
   const clanBadgeUrl = showClan ? `https://cdn.discordapp.com/guild-tag-badges/${data.clan_guild_id}/${data.clan_badge}.png` : "";
-  const decoUrl = data.avatar_decoration ? `https://cdn.discordapp.com/avatar-decoration-presets/${data.avatar_decoration}.png` : "";
+  const decoUrl = data.avatar_decoration && !hideDeco ? `https://cdn.discordapp.com/avatar-decoration-presets/${data.avatar_decoration}.png` : "";
 
   return (
     <div className="sl-rpc mx-auto w-fit max-w-full">

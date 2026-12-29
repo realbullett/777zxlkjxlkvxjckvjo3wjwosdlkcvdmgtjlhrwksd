@@ -61,6 +61,7 @@ const TEMPLATE_FIELDS = new Set([
   "panel_opacity", "panel_hidden", "panel_glow_mode", "panel_glow_color", "panel_glow_color_2", "panel_glow_spread",
   "panel_pulse_enabled", "panel_pulse_type", "panel_pulse_color", "panel_pulse_speed",
   "sparkle_intensity", "desc_effect", "desc_effect_speed", "banner_enabled",
+  "song_color", "profile_layout",
   "tags",
 ]);
 
@@ -245,6 +246,8 @@ async function EnsureSchema() {
   if (SchemaReady) return;
   const D = Db();
   await Promise.allSettled([
+    D.execute("ALTER TABLE templates ADD COLUMN song_color TEXT"),
+    D.execute("ALTER TABLE templates ADD COLUMN profile_layout TEXT"),
     D.execute("ALTER TABLE users ADD COLUMN panel_glass TEXT NOT NULL DEFAULT ''"),
     D.execute("ALTER TABLE users ADD COLUMN song_color TEXT NOT NULL DEFAULT ''"),
     D.execute("CREATE TABLE IF NOT EXISTS template_installs (user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, template_user_id INTEGER NOT NULL, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (user_id, template_user_id))"),
@@ -1319,7 +1322,8 @@ export default async function handler(req, res) {
       const exists = await One("SELECT t.user_id FROM templates t JOIN users u ON u.id = t.user_id WHERE t.user_id = ? AND COALESCE(u.suspended, 0) = 0 AND COALESCE(u.hidden, 0) = 0 LIMIT 1", [targetUserId]);
       if (!exists) { res.status(404).json({ error: "Template not found" }); return; }
       await Db().execute({ sql: "INSERT OR IGNORE INTO template_installs (user_id, template_user_id) VALUES (?, ?)", args: [uid, targetUserId] });
-      const Assets = await All("SELECT type, url FROM assets WHERE user_id = ?", [targetUserId]);
+      // a template is a look: the maker's avatar, search preview and project files stay theirs
+      const Assets = (await All("SELECT type, url FROM assets WHERE user_id = ?", [targetUserId])).filter((a) => !/^(profile_avatar|seo_|project_)/.test(a.type));
       for (const A of Assets) {
         await Db().execute({ sql: "INSERT INTO assets (user_id, type, url) VALUES (?, ?, ?) ON CONFLICT(user_id, type) DO UPDATE SET url = excluded.url", args: [uid, A.type, A.url] });
       }

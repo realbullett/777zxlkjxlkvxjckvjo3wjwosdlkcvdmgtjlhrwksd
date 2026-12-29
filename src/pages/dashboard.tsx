@@ -1687,7 +1687,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               onChange={async (v) => {
                 setShowUsername(v);
                 const { error } = await apiCall("update", { data: { show_username: v } });
-                if (error) console.error("saveShowUsername error:", error);
+                if (error) { setShowUsername(!v); console.error("saveShowUsername error:", error); }
                 else showSaved(v ? "showing @username!" : "@username hidden!");
               }}
             />
@@ -1722,7 +1722,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               onChange={async (v) => {
                 setShowJoindate(v);
                 const { error } = await apiCall("update", { data: { show_joindate: v } });
-                if (error) console.error("saveShowJoindate error:", error);
+                if (error) { setShowJoindate(!v); console.error("saveShowJoindate error:", error); }
                 else showSaved(v ? "showing join date!" : "join date hidden!");
               }}
             />
@@ -1737,7 +1737,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               onChange={async (v) => {
                 setShowViews(v);
                 const { error } = await apiCall("update", { data: { show_views: v } });
-                if (error) console.error("saveShowViews error:", error);
+                if (error) { setShowViews(!v); console.error("saveShowViews error:", error); }
                 else showSaved(v ? "showing views!" : "views hidden!");
               }}
             />
@@ -1752,7 +1752,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
               onChange={async (v) => {
                 setShowVotes(v);
                 const { error } = await apiCall("update", { data: { show_votes: v } });
-                if (error) console.error("saveShowVotes error:", error);
+                if (error) { setShowVotes(!v); console.error("saveShowVotes error:", error); }
                 else showSaved(v ? "showing likes / dislikes!" : "likes / dislikes hidden!");
               }}
             />
@@ -4507,9 +4507,10 @@ function Templates({ user, onTab, onUpdateUser }: { user: User | null; onTab: (t
 
   const installTemplate = (t: Template) => {
     if (!user) return;
+    if (!window.confirm("Install this template? Its colours, layout and effects replace yours, and so do any background, music, cursor, banner or font it includes. Your avatar and search preview stay.")) return;
     const prev = { ...user };
     const data: Record<string, unknown> = {};
-    const Fields = ["description", "accent_color", "text_color", "background_color", "icon_color", "bg_effect_color", "primary_color", "secondary_color", "display_effect", "font", "bg_effect", "entry_text", "entry_font", "entry_color", "entry_effect", "monochrome_icons", "monochrome_badges", "show_username", "panel_mouse_follow", "audio_volume", "audio_autoplay", "audio_loop", "audio_shuffle", "cursor_effect", "avatar_shape", "avatar_size", "avatar_offset_x", "avatar_offset_y", "name_offset_x", "name_offset_y", "badge_offset_x", "badge_offset_y", "panel_opacity", "panel_hidden", "panel_glow_mode", "panel_glow_color", "panel_glow_color_2", "panel_glow_spread", "panel_pulse_enabled", "panel_pulse_type", "panel_pulse_color", "panel_pulse_speed", "sparkle_intensity", "desc_effect", "desc_effect_speed", "banner_enabled"];
+    const Fields = ["song_color", "profile_layout", "description", "accent_color", "text_color", "background_color", "icon_color", "bg_effect_color", "primary_color", "secondary_color", "display_effect", "font", "bg_effect", "entry_text", "entry_font", "entry_color", "entry_effect", "monochrome_icons", "monochrome_badges", "show_username", "panel_mouse_follow", "audio_volume", "audio_autoplay", "audio_loop", "audio_shuffle", "cursor_effect", "avatar_shape", "avatar_size", "avatar_offset_x", "avatar_offset_y", "name_offset_x", "name_offset_y", "badge_offset_x", "badge_offset_y", "panel_opacity", "panel_hidden", "panel_glow_mode", "panel_glow_color", "panel_glow_color_2", "panel_glow_spread", "panel_pulse_enabled", "panel_pulse_type", "panel_pulse_color", "panel_pulse_speed", "sparkle_intensity", "desc_effect", "desc_effect_speed", "banner_enabled"];
     for (const K of Fields) {
       const V = (t as unknown as Record<string, unknown>)[K];
       if (V !== undefined && V !== null) data[K] = V;
