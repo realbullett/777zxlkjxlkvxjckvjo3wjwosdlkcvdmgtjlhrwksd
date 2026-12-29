@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
-// The portrait pours in as liquid metal from the bottom up, then a slow current keeps running
-// through it, wrapped around its own shading. Only light and colour change; the shape never does.
+// Liquid chrome pours up the portrait, then soaks into it until only the plain photo is left.
+// The photo itself is never tinted or moved; only the chrome on top of it flows and ripples.
 const VERT = "attribute vec2 p; varying vec2 v; void main(){ v = p * .5 + .5; v.y = 1. - v.y; gl_Position = vec4(p, 0., 1.); }";
 
 const FRAG = `
 precision highp float;
 varying vec2 v;
-uniform sampler2D photo, soft;
-uniform vec2 texel, light;
-uniform float time, intro;
+uniform sampler2D photo, chrome;
+uniform float time, intro, soak;
 
 float band(float x, float c, float w){ float d = (x - c) / w; return exp(-d * d); }
 float metal(float p){
@@ -19,52 +18,51 @@ float metal(float p){
   m = mix(m, .16, smoothstep(.9, .915, f) * (1. - smoothstep(.945, .96, f)));
   return mix(m, .97, smoothstep(.96, 1., f));
 }
-float lum(vec2 p){ return texture2D(soft, p).r; }
 
 void main(){
-  vec4 me = texture2D(photo, v);
-  if (me.a < .004) { gl_FragColor = vec4(0.); return; }
-  vec3 base = me.rgb / me.a;
-
   // the level of the pour: a wavy line climbing from the bottom edge to above the head
   float level = 1. - v.y + .035 * sin(v.x * 17. + time * 4.) + .02 * sin(v.x * 39. - time * 5.5);
   float front = intro * 1.3 - .1;
   float filled = 1. - smoothstep(front - .006, front + .006, level);
-  float fresh = 1. - smoothstep(0., .45, front - level);   // just poured, still settling
+  float fresh = 1. - smoothstep(0., .45, front - level);
 
-  vec2 o = texel * 3.;
-  vec2 g = vec2(lum(v + vec2(o.x, 0.)) - lum(v - vec2(o.x, 0.)), lum(v + vec2(0., o.y)) - lum(v - vec2(0., o.y)));
-  float flow = v.x * .9 + v.y * 1.5 + lum(v) * 1.1 - time * .09
-    + .12 * sin(v.x * 7. - v.y * 5. + time * .5) + (light.x - .5) * .35;
+  // ripples that live only while the chrome is sinking in
+  float ring = sin(distance(v, vec2(.5, .55)) * 46. - time * 7.);
+  float live = 4. * soak * (1. - soak);
+  vec2 wob = vec2(sin(v.y * 31. + time * 5.), cos(v.x * 27. - time * 4.)) * .006 * live;
+
+  vec4 me = texture2D(photo, v);
+  vec4 skin = texture2D(chrome, v + wob);
+  float shade = dot(skin.rgb, vec3(.33));
+
+  float flow = v.x * .9 + v.y * 1.5 + shade * 1.1 - time * .09 + .12 * sin(v.x * 7. - v.y * 5. + time * .5);
   vec3 m = vec3(metal(flow + .015), metal(flow), metal(flow - .015));
+  vec3 liquid = skin.rgb * mix(vec3(1.), .35 + .95 * m, mix(.35, .9, fresh));
+  liquid = mix(liquid, m * skin.a, fresh * .5);
 
-  // strong on the clothes, a whisper on the face
-  float body = smoothstep(.40, .62, v.y);
-  float strength = max(mix(.16, .8, body), fresh);
-  vec3 col = base * mix(vec3(1.), .25 + 1.05 * m, strength);
-  col = mix(col, m, fresh * .65);
+  // each spot gives up its chrome at its own moment: swirls first decide, shading tips it
+  float depth = .5 + .22 * sin(v.x * 13. + 3. * sin(v.y * 9.)) + .16 * sin(v.y * 21. + 2. * sin(v.x * 17.)) + .1 * ring;
+  float cover = 1. - smoothstep(depth - .25, depth + .25, soak * 1.5 - .25);
 
-  // the pointer is a lamp held in front of the portrait
-  vec3 n = normalize(vec3(-g * 5., 1.));
-  vec3 ray = normalize(vec3(light - v, .5));
-  col += vec3(.75, .84, 1.) * pow(max(dot(n, ray), 0.), 14.) * (1. - n.z) * 2.4;
-  col += vec3(.16, .2, .3) * band(distance(v, light), 0., .2) * base;
-
-  col += vec3(.95, .97, 1.) * band(level, front, .016) * step(intro, .999);   // bright lip of the pour
-  gl_FragColor = vec4(clamp(col, 0., 1.), 1.) * me.a * filled;
+  vec4 col = mix(me, vec4(liquid, skin.a), cover);
+  float edge = 4. * cover * (1. - cover);                       // the wet rim around what has soaked in
+  col.rgb += vec3(.8, .87, 1.) * edge * (.14 + .2 * max(ring, 0.)) * col.a;
+  col.rgb += vec3(.95, .97, 1.) * band(level, front, .016) * step(intro, .999) * col.a;
+  gl_FragColor = vec4(min(col.rgb, col.a), col.a) * filled;
 }`;
 
-const DELAY = 1400, LENGTH = 2400; // ms: the name lands first, then the pour
+const DELAY = 1400, POUR = 2400, SOAK = 2600; // ms: the name lands, the chrome pours, then sinks in
 
-export default function ChromePortrait({ src, alt }: { src: string; alt: string }) {
+export default function ChromePortrait({ src, chrome, alt }: { src: string; chrome: string; alt: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [flat, setFlat] = useState(false);
+  // the plain photo: after the effect, for reduced motion, and if WebGL fails
+  const [done, setDone] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   useEffect(() => {
+    if (done) return;
     const canvas = ref.current!;
     const gl = canvas.getContext("webgl");
-    if (!gl) { setFlat(true); return; }
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!gl) { setDone(true); return; }
 
     const program = gl.createProgram()!;
     for (const [type, code] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
@@ -74,7 +72,7 @@ export default function ChromePortrait({ src, alt }: { src: string; alt: string 
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { setFlat(true); return; }
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { setDone(true); return; }
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -82,65 +80,47 @@ export default function ChromePortrait({ src, alt }: { src: string; alt: string 
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const uni = (name: string) => gl.getUniformLocation(program, name);
     gl.uniform1i(uni("photo"), 0);
-    gl.uniform1i(uni("soft"), 1);
+    gl.uniform1i(uni("chrome"), 1);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
 
-    const at = { x: 0.3, y: 0.3 }, to = { x: 0.3, y: 0.3 };
-    let raf = 0, seen = true, start = 0, gone = false, ready = false;
-    const draw = (now: number) => {
-      at.x += (to.x - at.x) * 0.05;
-      at.y += (to.y - at.y) * 0.05;
-      gl.uniform2f(uni("light"), at.x, at.y);
-      gl.uniform1f(uni("time"), still ? 0 : now / 1000);
-      gl.uniform1f(uni("intro"), still ? 1 : Math.max(0, Math.min(1, (now - start - DELAY) / LENGTH)));
+    let raf = 0, start = 0, gone = false;
+    const part = (from: number, length: number, now: number) => Math.max(0, Math.min(1, (now - start - from) / length));
+    const loop = (now: number) => {
+      gl.uniform1f(uni("time"), now / 1000);
+      gl.uniform1f(uni("intro"), part(DELAY, POUR, now));
+      gl.uniform1f(uni("soak"), part(DELAY + POUR, SOAK, now));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
-    const loop = (now: number) => { draw(now); raf = seen ? requestAnimationFrame(loop) : 0; };
-    const move = (e: PointerEvent) => {
-      const r = canvas.getBoundingClientRect();
-      to.x = (e.clientX - r.left) / r.width;
-      to.y = (e.clientY - r.top) / r.height;
+      if (now - start >= DELAY + POUR + SOAK) setDone(true);
+      else raf = requestAnimationFrame(loop);
     };
 
-    const image = new Image();
-    const io = new IntersectionObserver(([e]) => {
-      seen = e.isIntersecting;
-      if (ready && seen && !raf && !still) raf = requestAnimationFrame(loop);
+    const load = (url: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = url;
     });
-    image.onload = () => {
+    Promise.all([load(src), load(chrome)]).then((images) => {
       if (gone) return;
-      const W = canvas.width = image.width, H = canvas.height = image.height;
-      const blurred = document.createElement("canvas");
-      blurred.width = W;
-      blurred.height = H;
-      const b = blurred.getContext("2d")!;
-      b.filter = "blur(5px) grayscale(1)";
-      b.drawImage(image, 0, 0);
-      [image, blurred].forEach((pixels, unit) => {
+      canvas.width = images[0].width;
+      canvas.height = images[0].height;
+      images.forEach((pixels, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit);
         gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
         for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       });
-      gl.viewport(0, 0, W, H);
-      gl.uniform2f(uni("texel"), 1 / W, 1 / H);
+      gl.viewport(0, 0, canvas.width, canvas.height);
       start = performance.now();
-      ready = true;
-      draw(start);
-      io.observe(canvas);
-    };
-    image.onerror = () => setFlat(true);
-    image.src = src;
-    if (!still) window.addEventListener("pointermove", move, { passive: true });
+      raf = requestAnimationFrame(loop);
+    }).catch(() => { if (!gone) setDone(true); });
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
-      io.disconnect();
-      window.removeEventListener("pointermove", move);
     };
-  }, [src]);
+  }, [src, chrome, done]);
 
-  return flat ? (
+  return done ? (
     <img src={src} alt={alt} width={864} height={1152} />
   ) : (
     <canvas ref={ref} role="img" aria-label={alt} />

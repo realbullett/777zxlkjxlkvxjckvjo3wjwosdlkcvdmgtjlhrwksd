@@ -208,7 +208,7 @@ const apiCall = async (action: string, payload: Record<string, unknown> = {}) =>
 
 const FetchProfile = async (Username: string) => {
   for (let Try = 0; Try < 2; Try++) {
-    const R = await fetch(`/api/profile?username=${encodeURIComponent(Username)}`).catch(() => null);
+    const R = await fetch(`/api/profile?username=${encodeURIComponent(Username)}&voter=dashboard`).catch(() => null);
     if (R?.ok) return R.json().catch(() => null);
     if (R?.status === 404) return null;
     await new Promise((Next) => setTimeout(Next, 1200));
@@ -3030,11 +3030,15 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
   // order and width of the cards-layout blocks; null until touched, so the page keeps its own
   const [tiles, setTiles] = useState<unknown[] | null>(null);
   const tilesBefore = useRef<unknown[]>([]);
+  const [panel, setPanel] = useState<{ w: number; h: number } | null>(null);
+  const panelBefore = useRef({ w: 0, h: 0 });
+  const savePanel = (next: { w: number; h: number }) => { setPanel(next); apiCall("update", { data: { widgets: { panel: next } } }).then(({ error }) => { if (error) window.alert(error); }); };
   const saveTiles = (next: unknown[]) => { setTiles(next); apiCall("update", { data: { widgets: { tiles: next } } }).then(({ error }) => { if (error) window.alert(error); }); };
   const place = (to: number[][]) => spots.forEach(([, , , save], i) => { const [x, y] = to[i] || [0, 0]; save?.(x, y); });
   const startMoving = () => {
     before.current = spots.map(([, x, y]) => [x || 0, y || 0]);
     tilesBefore.current = tiles ?? normalizeWidgets(user?.widgets).tiles ?? [];
+    panelBefore.current = panel ?? normalizeWidgets(user?.widgets).panel ?? { w: 0, h: 0 };
     setMoving(true);
   };
 
@@ -3049,7 +3053,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
     panel_glow_color_2: glowColor2, panel_glow_spread: glowSpread, panel_pulse_enabled: pulseEnabled, panel_pulse_color: pulseColor, panel_pulse_speed: pulseSpeed, panel_pulse_type: pulseType,
     ...Object.fromEntries(spots.flatMap(([k, x, y]) => [[`${k}_offset_x`, x], [`${k}_offset_y`, y]])),
   }).filter(([, v]) => v !== undefined));
-  const message = JSON.stringify({ patch, moving, tiles });
+  const message = JSON.stringify({ patch, moving, tiles, panel });
   useEffect(() => {
     frame.current?.contentWindow?.postMessage({ sirePreview: JSON.parse(message) }, location.origin);
   }, [message, ready]);
@@ -3060,6 +3064,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
       const m = e.data?.sireMoved;
       if (m) latest.current.find(([k]) => k === m.key)?.[3]?.(m.x, m.y);
       if (Array.isArray(e.data?.sireTiles)) saveTiles(e.data.sireTiles);
+      if (e.data?.sirePanel) savePanel(e.data.sirePanel);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -3080,8 +3085,8 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
         <div className="flex flex-wrap gap-2">
           {moving ? (
             <>
-              <button type="button" className={MoveBtn} onClick={() => { place(before.current); saveTiles(tilesBefore.current); }}>Undo</button>
-              <button type="button" className={MoveBtn} onClick={() => { place([]); saveTiles([]); }}>Reset positions</button>
+              <button type="button" className={MoveBtn} onClick={() => { place(before.current); saveTiles(tilesBefore.current); savePanel(panelBefore.current); }}>Undo</button>
+              <button type="button" className={MoveBtn} onClick={() => { place([]); saveTiles([]); savePanel({ w: 0, h: 0 }); }}>Reset positions</button>
               <button type="button" className={MoveBtn} onClick={() => setMoving(false)}>Done</button>
             </>
           ) : (
@@ -3089,7 +3094,7 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
           )}
         </div>
       </div>
-      {moving && <p className="mb-2 text-xs text-white/55">{user?.profile_layout === "cards" ? "Drag a block to reorder it, click it to switch half or full width. Picture, name and badges drag freely." : "Drag the outlined pieces. Positions save by themselves or with your Save button."}</p>}
+      {moving && <p className="mb-2 text-xs text-white/55">{"Pull the blue handles to resize the panel. "}{user?.profile_layout === "cards" ? "Drag a block to reorder it, click it to switch half or full width. Picture, name and badges drag freely." : "Drag the outlined pieces. Positions save by themselves or with your Save button."}</p>}
       {/* drawn at a laptop's width and shrunk to fit, so positions match what visitors see */}
       <div ref={box} className="relative w-full overflow-hidden rounded-[16px] border border-white/10" style={{ height: 800 * scale }}>
         {user?.username ? (
@@ -3919,9 +3924,10 @@ function Links({ user }: { user: User | null }) {
 
   const saveLink = async (platform: string, url: string) => {
     if (!user) return;
-    const trimmed = url.trim();
+    // share buttons copy a sentence with the link inside, and phones like to write "Https://"
+    const trimmed = url.match(/https?:\/\/\S+/i)?.[0] ?? url.trim();
     if (!trimmed) return;
-    const full = trimmed.startsWith("http") ? trimmed : `https://${trimmed}`;
+    const full = /^https?:\/\//i.test(trimmed) ? trimmed.replace(/^https?/i, (m) => m.toLowerCase()) : `https://${trimmed}`;
     if ((await apiCall("link_upsert", { platform, url: full })).error) return false;
     setLinks((prev) => ({ ...prev, [platform]: full }));
     setModal(null);
@@ -3934,6 +3940,8 @@ function Links({ user }: { user: User | null }) {
     if (!window.confirm(`Remove your ${PLATFORMS.find((p) => p.id === platform)?.name || platform} link?`)) return;
     if ((await apiCall("link_delete", { platform })).error) return;
     setLinks((prev) => { const n = { ...prev }; delete n[platform]; return n; });
+    setModal(null);
+    setUrlInput("");
   };
 
   const openModal = (platform: string) => {
@@ -3970,7 +3978,7 @@ function Links({ user }: { user: User | null }) {
             return (
               <button
                 key={p.id}
-                onClick={() => connected ? removeLink(p.id) : openModal(p.id)}
+                onClick={() => openModal(p.id)}
                 className="relative flex flex-col items-center gap-2 p-2 rounded-xl hover:bg-white/[0.02] transition group cursor-pointer"
               >
                 <div className="h-11 w-11 rounded-xl bg-white/80 flex items-center justify-center">
@@ -4085,8 +4093,13 @@ function Links({ user }: { user: User | null }) {
                       disabled={!urlInput.trim()}
                       className="w-full text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-30 disabled:cursor-not-allowed py-2.5 rounded-lg text-white font-semibold transition"
                     >
-                      add
+                      {links[modal] ? "save" : "add"}
                     </button>
+                    {links[modal] && (
+                      <button onClick={() => removeLink(modal)} className="mt-2 w-full py-2 text-sm text-red-400 hover:text-red-300 transition-colors">
+                        remove link
+                      </button>
+                    )}
                   </>
                 );
               })()}

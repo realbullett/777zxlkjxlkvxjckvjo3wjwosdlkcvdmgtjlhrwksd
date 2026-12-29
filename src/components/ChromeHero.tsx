@@ -4,7 +4,7 @@ import ChromePortrait from "./ChromePortrait";
 import LiquidName from "./LiquidName";
 import "./ChromeHero.css";
 
-export default function ChromeHero({ photo, alt, children }: { photo: string; alt: string; children?: ReactNode }) {
+export default function ChromeHero({ photo, chrome, alt, children }: { photo: string; chrome: string; alt: string; children?: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const still = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -22,7 +22,7 @@ export default function ChromeHero({ photo, alt, children }: { photo: string; al
       <div className="ch-glow" aria-hidden="true" />
       <motion.div className="ch-layer" style={{ y: still ? 0 : photoY }}>
         <div className="ch-me">
-          <ChromePortrait src={photo} alt={alt} />
+          <ChromePortrait src={photo} chrome={chrome} alt={alt} />
         </div>
       </motion.div>
       {children && <div className="ch-below">{children}</div>}

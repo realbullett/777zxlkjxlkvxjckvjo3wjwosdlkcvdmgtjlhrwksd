@@ -345,6 +345,7 @@ export default function Biolink() {
   const patchRef = useRef<Record<string, unknown>>({});
   const [moving, setMoving] = useState(false);
   const [tiles, setTiles] = useState<{ id: string; wide: boolean }[] | null>(null);
+  const [panel, setPanel] = useState<{ w: number; h: number } | null>(null);
   const [likes, setLikes] = useState(0);
   const [dislikes, setDislikes] = useState(0);
   const [myVote, setMyVote] = useState(0);
@@ -418,6 +419,7 @@ export default function Biolink() {
       setUser((u) => (u ? { ...u, ...d.patch } : u));
       setMoving(!!d.moving);
       if (Array.isArray(d.tiles)) setTiles(d.tiles);
+      if (d.panel) setPanel(d.panel);
       if (d.moving) setEntered(true);
     };
     window.addEventListener("message", onMessage);
@@ -456,8 +458,26 @@ export default function Biolink() {
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
     };
+    // the panel's edges: it stays centred, so each side moves by the drag and the width by twice that
+    const resize = (e: PointerEvent, axis: string) => {
+      const card = cardRef.current!;
+      const w0 = card.offsetWidth, h0 = card.offsetHeight;
+      let size = { w: parseInt(card.style.width) || 0, h: parseInt(card.style.minHeight) || 0 };
+      const move = (m: PointerEvent) => {
+        if (axis.includes("x")) size = { ...size, w: Math.min(1200, Math.max(320, Math.round(w0 + 2 * (m.clientX - e.clientX)))) };
+        if (axis.includes("y")) size = { ...size, h: Math.min(1200, Math.max(0, Math.round(h0 + m.clientY - e.clientY))) };
+        setPanel(size);
+      };
+      const up = () => { stop(); window.parent.postMessage({ sirePanel: size }, location.origin); };
+      stop();
+      stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    };
     const down = (e: PointerEvent) => {
       const el = e.target as Element;
+      const axis = el.closest?.("[data-resize]")?.getAttribute("data-resize");
+      if (axis) { e.preventDefault(); return resize(e, axis); }
       const piece = el.closest?.("[data-move]");
       const tile = el.closest?.<HTMLElement>("[data-block]");
       // inside a block only the header's own pieces move freely; everything else drags the block
@@ -991,6 +1011,7 @@ export default function Biolink() {
   const isPremium = badges.includes("premium");
   const glass = isPremium && !user.panel_hidden ? parseGlass(user.panel_glass) : null;
   const widgetCfg = normalizeWidgets(user.widgets);
+  const panelSize = panel ?? widgetCfg.panel ?? { w: 0, h: 0 };
   const extraPages = shownPages(widgetCfg, isPremium);
   const pageCount = 1 + extraPages.length;
   // the site owner's page gets a background that moves with scrolling and popping project boxes
@@ -1380,7 +1401,7 @@ export default function Biolink() {
         transition={{ duration: 0.5 }}
         className="relative z-0 flex min-h-screen snap-page"
       >
-        <div className={`m-auto text-center w-full ${IsCards ? "max-w-[502px] px-4 max-sm:pt-20" : hasSide ? (featFm ? "px-8 max-w-5xl" : "px-8 max-w-4xl") : "px-8 max-w-2xl"}`}>
+        <div style={panelSize.w ? { maxWidth: "100%" } : undefined} className={`m-auto text-center w-full ${IsCards ? "max-w-[502px] px-4 max-sm:pt-20" : hasSide ? (featFm ? "px-8 max-w-5xl" : "px-8 max-w-4xl") : "px-8 max-w-2xl"}`}>
           <div
             ref={cardRef}
             onMouseMove={(e) => {
@@ -1420,6 +1441,8 @@ export default function Biolink() {
                 }
                 return base;
               })(),
+              ...(panelSize.w ? { width: panelSize.w, maxWidth: "calc(100vw - 32px)", marginInline: "auto" } : {}),
+              ...(panelSize.h ? { minHeight: panelSize.h } : {}),
               ...(glass ? glassStyle(glass, user?.accent_color) : {}),
               borderColor: user?.panel_hidden ? "transparent" : "var(--primary-color, rgba(255, 255, 255, 0.1))",
               borderWidth: "1px",
@@ -1437,6 +1460,9 @@ export default function Biolink() {
                 return `0 0 ${B}px ${T}px ${Col}`;
               })(),
             }}>
+            {moving && ([["x", "right-0 top-1/2 h-16 w-3 -translate-y-1/2 cursor-ew-resize"], ["y", "bottom-0 left-1/2 h-3 w-16 -translate-x-1/2 cursor-ns-resize"], ["xy", "bottom-0 right-0 h-5 w-5 cursor-nwse-resize"]] as const).map(([axis, look]) => (
+              <span key={axis} data-resize={axis} aria-hidden className={`absolute z-20 touch-none rounded-full bg-blue-400 ${look}`} />
+            ))}
             {glass && <LiquidLens bend={glass.bend} blur={glass.blur} />}
             {!user?.panel_hidden && user?.panel_pulse_enabled && (user?.panel_pulse_color || user?.panel_pulse_type) ? (
               <div className={`pointer-events-none absolute inset-0 ${IsCards ? "rounded-2xl" : "rounded-3xl"}`}>

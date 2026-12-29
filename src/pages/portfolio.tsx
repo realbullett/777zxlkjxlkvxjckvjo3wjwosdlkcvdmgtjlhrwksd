@@ -199,7 +199,7 @@ export default function Portfolio() {
         <motion.i className="pf-progress" style={{ scaleX: progress }} aria-hidden="true" />
       </nav>
       <div className="pf-top">
-        <ChromeHero photo={`${A}me.webp`} alt="Afthab, rendered as a chrome sculpture">
+        <ChromeHero photo={`${A}me-photo.webp`} chrome={`${A}me.webp`} alt="Afthab">
           <div className="pf-intro">
             <p>I make games, websites and events.</p>
             <a className="pf-btn pf-btn-solid" href="#games">See my work</a>

@@ -1107,6 +1107,8 @@ export default async function handler(req, res) {
         data.widgets = {
           cards: cards.map(({ kind, value, size }) => (size === "half" || size === "full" ? { kind, value, size } : { kind, value })),
           cardsBelow: !!w.cardsBelow,
+          // 0 means the layout's own size
+          panel: { w: w.panel?.w ? Math.min(1200, Math.max(320, Math.round(Number(w.panel.w)) || 0)) : 0, h: Math.min(1200, Math.max(0, Math.round(Number(w.panel?.h)) || 0)) },
           tiles: (Array.isArray(w.tiles) ? w.tiles : []).slice(0, 30).filter((t) => t && /^[\w+\/.:@#-]{1,90}$/.test(t.id)).map((t) => ({ id: String(t.id), wide: !!t.wide })),
           skip: ["about", "song", "projects"].filter((k) => Array.isArray(w.skip) && w.skip.includes(k)),
           pages,
