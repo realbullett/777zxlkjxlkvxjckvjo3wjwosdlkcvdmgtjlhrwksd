@@ -1085,6 +1085,7 @@ export default async function handler(req, res) {
                 name: String(x.name || "").slice(0, 80),
                 description: String(x.description || "").slice(0, 200),
                 url: ProjectLink(x.url),
+                full: x.full === true,
               }))
           : [{
               banner: String(p.banner || "").slice(0, 500),

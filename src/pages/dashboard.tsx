@@ -6676,6 +6676,16 @@ function Widgets({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (u:
                       )}
                     </div>
                     <div>
+                      <p className="text-xs text-white/55 mb-1">panel size</p>
+                      <div className="flex gap-2">
+                        {([[false, "small tile"], [true, "full size (no cropping)"]] as const).map(([full, label]) => (
+                          <button key={label} type="button" aria-pressed={!!pr.full === full} onClick={() => patchProject(i, { full })} className={`min-h-9 cursor-pointer rounded-lg border px-3 text-xs transition-colors ${!!pr.full === full ? "border-blue-500/60 bg-blue-600/20 text-blue-200" : "border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.08]"}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
                       <label className="text-xs text-white/55 block mb-1">banner image link</label>
                       <input
                         type="text"

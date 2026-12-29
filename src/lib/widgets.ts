@@ -97,6 +97,8 @@ export type ProjectItem = {
   name: string;
   description: string;
   url: string;
+  /** a full row in the media's own shape, so nothing is cropped */
+  full?: boolean;
 };
 
 export type ProjectsPageConfig = {
@@ -104,7 +106,7 @@ export type ProjectsPageConfig = {
 };
 
 export const MAX_PROJECTS = 4;
-// accounts allowed 50MB per upload (api/me.js enforces the same list)
+// accounts allowed bigger uploads (api/me.js enforces the same list)
 export const uploadMb = (uid: number | undefined, normal: number) => (uid === 2 ? 100 : uid === 1 ? 50 : normal);
 export const OWNER_ID = 2; // has the /obc page; by id, never by name: names can change
 
@@ -264,6 +266,7 @@ export function normalizeProjects(p: Record<string, unknown> | null): ProjectsPa
         name: String(x.name || ""),
         description: String(x.description || ""),
         url: String(x.url || ""),
+        full: x.full === true,
       }));
     return { projects: items.slice(0, MAX_PROJECTS) };
   }

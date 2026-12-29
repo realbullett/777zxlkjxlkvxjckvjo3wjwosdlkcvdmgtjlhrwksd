@@ -14,7 +14,7 @@ const dropItem: Variants = {
 const dropInView = { once: true, amount: 0.1 } as const;
 
 // Plays like a GIF: silent, looping, and only while on screen so nothing downloads early.
-function LoopVideo({ src, poster, label }: { src: string; poster?: string; label: string }) {
+function LoopVideo({ src, poster, label, full }: { src: string; poster?: string; label: string; full?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -27,7 +27,7 @@ function LoopVideo({ src, poster, label }: { src: string; poster?: string; label
     seen.observe(v);
     return () => seen.disconnect();
   }, [src]);
-  return <video ref={ref} src={src} poster={poster || undefined} muted loop playsInline preload="none" aria-label={label} className="absolute inset-0 h-full w-full object-cover" />;
+  return <video ref={ref} src={src} poster={poster || undefined} muted loop playsInline preload={full ? "metadata" : "none"} aria-label={label} className={full ? "block h-auto w-full" : "absolute inset-0 h-full w-full object-cover"} />;
 }
 
 export default function ProjectsPage({ config, instant = false, pop = false, onLink }: { config: ProjectsPageConfig; instant?: boolean; pop?: boolean; onLink?: (url: string, e: MouseEvent) => void }) {
@@ -57,21 +57,22 @@ export default function ProjectsPage({ config, instant = false, pop = false, onL
           initial={instant ? "show" : "hidden"}
           animate={instant ? "show" : undefined}
           {...(instant ? {} : { whileInView: "show" as const, viewport: { once: true, amount: 0.05 } as const })}
-          className={`allow-scroll hide-scrollbar grid w-full max-h-[calc(100vh-10rem)] gap-4 overflow-y-auto ${pop ? "grid-cols-2 gap-3 p-2 pr-7 sm:pr-2" : "grid-cols-1 pr-1 sm:grid-cols-2"}`}
+          className={`allow-scroll hide-scrollbar grid w-full max-h-[calc(100vh-10rem)] gap-4 overflow-y-auto ${pop ? "grid-cols-2 gap-3 p-2 pr-7 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:p-6" : "grid-cols-1 pr-1 sm:grid-cols-2"}`}
         >
           {projects.map((pr, i) => (
             <motion.div
               key={i}
               variants={dropItem}
-              {...(pop ? { whileHover: { scale: 1.045, transition: { duration: 0.25 } }, whileTap: { scale: 0.97 } } : {})}
-              className={`relative w-full overflow-hidden rounded-[28px] border border-white/15 bg-[#0d1322] ${pop ? "min-h-44 sm:min-h-56" : "min-h-56"}`}
+              // a full card is already wide, so it grows less or it would leave the screen
+              {...(pop ? { whileHover: { scale: pr.full ? 1.05 : 1.12, zIndex: 20, transition: { type: "spring" as const, stiffness: 210, damping: 24 } }, whileTap: { scale: 0.98 } } : {})}
+              className={`relative w-full overflow-hidden rounded-[28px] border border-white/15 bg-[#0d1322] ${pr.full ? "col-span-full self-start" : pop ? "min-h-44 sm:min-h-56" : "min-h-56"}`}
             >
               {pr.video ? (
-                <LoopVideo src={pr.video} poster={pr.banner} label={`Video of ${pr.name || `project ${i + 1}`}`} />
+                <LoopVideo src={pr.video} poster={pr.banner} label={`Video of ${pr.name || `project ${i + 1}`}`} full={pr.full} />
               ) : pr.banner && !dead.includes(pr.banner) ? (
-                <img src={pr.banner} alt={pr.name || `project ${i + 1}`} className="absolute inset-0 h-full w-full object-cover" onError={() => setDead((d) => [...d, pr.banner])} />
+                <img src={pr.banner} alt={pr.name || `project ${i + 1}`} className={pr.full ? "block h-auto w-full" : "absolute inset-0 h-full w-full object-cover"} onError={() => setDead((d) => [...d, pr.banner])} />
               ) : null}
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-16 text-left sm:p-5 sm:pt-16">
+              <div className={pr.full ? "p-4 text-left sm:p-5" : "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-16 text-left sm:p-5 sm:pt-16"}>
                 <p className={`break-words font-display font-semibold text-white ${pop ? "text-lg sm:text-2xl" : "text-2xl"}`}>
                   {pr.name || `Project ${i + 1}`}
                 </p>
