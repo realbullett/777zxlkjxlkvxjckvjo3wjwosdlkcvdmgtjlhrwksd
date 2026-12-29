@@ -15,6 +15,7 @@ async function EnsureUserColumns(Db) {
   if (UserColsEnsured) return;
   UserColsEnsured = true;
   try { await Db.execute("ALTER TABLE users ADD COLUMN panel_glass TEXT NOT NULL DEFAULT ''"); } catch {}
+  try { await Db.execute("ALTER TABLE users ADD COLUMN badge_size INTEGER NOT NULL DEFAULT 100"); } catch {}
   try { await Db.execute("ALTER TABLE users ADD COLUMN song_color TEXT NOT NULL DEFAULT ''"); } catch {}
   try { await Db.execute("ALTER TABLE users ADD COLUMN song_start INTEGER NOT NULL DEFAULT 0"); } catch {}
   try { await Db.execute("ALTER TABLE users ADD COLUMN song_end INTEGER NOT NULL DEFAULT 0"); } catch {}

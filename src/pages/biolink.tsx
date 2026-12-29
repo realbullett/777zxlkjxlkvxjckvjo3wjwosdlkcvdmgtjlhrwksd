@@ -98,6 +98,7 @@ const PREMIUM_CURSORS = new Set(["ribbon", "orbit", "halo", "web", "glyphs", "ri
 const PREMIUM_BG_EFFECTS = new Set(["particles", "galaxy", "matrix", "spotlight", "bubbles", "hearts", "leaves", "lightning"]);
 
 type User = {
+  badge_size?: number;
   member_no?: number;
   id: number;
   username: string;
@@ -340,6 +341,9 @@ export default function Biolink() {
   const [entered, setEntered] = useState(new URLSearchParams(window.location.search).get("entry") === "skip");
   const Preview = new URLSearchParams(window.location.search).has("preview");
   const [viewCount, setViewCount] = useState<number | null>(null);
+  // inside the dashboard preview: unsaved settings arrive here, dragged positions go back
+  const patchRef = useRef<Record<string, unknown>>({});
+  const [moving, setMoving] = useState(false);
   const [likes, setLikes] = useState(0);
   const [dislikes, setDislikes] = useState(0);
   const [myVote, setMyVote] = useState(0);
@@ -392,7 +396,7 @@ export default function Biolink() {
     if (J.vt && (viewRef.current.uid !== J.user.id || Date.now() - viewRef.current.at > 12 * 3600000)) {
       viewRef.current = { uid: J.user.id, at: Date.now(), vt: J.vt };
     }
-    setUser(J.user);
+    setUser({ ...J.user, ...patchRef.current });
     if (typeof J.views === "number") setViewCount(J.views);
     if (typeof J.likes === "number") setLikes(J.likes);
     if (typeof J.dislikes === "number") setDislikes(J.dislikes);
@@ -403,6 +407,49 @@ export default function Biolink() {
     if (Array.isArray(J.assets)) setAssets(J.assets);
     return "ok";
   }, [username, Verified]);
+
+  useEffect(() => {
+    if (!Preview || window.parent === window) return;
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data?.sirePreview;
+      if (e.origin !== location.origin || e.source !== window.parent || !d) return;
+      patchRef.current = d.patch;
+      setUser((u) => (u ? { ...u, ...d.patch } : u));
+      setMoving(!!d.moving);
+      if (d.moving) setEntered(true);
+    };
+    window.addEventListener("message", onMessage);
+    window.parent.postMessage({ sireReady: true }, location.origin);
+    return () => window.removeEventListener("message", onMessage);
+  }, [Preview, Verified]);
+
+  const userRef = useRef<any>(null);
+  userRef.current = user;
+  useEffect(() => {
+    if (!moving) return;
+    let stop = () => {};
+    const down = (e: PointerEvent) => {
+      const key = (e.target as Element).closest?.("[data-move]")?.getAttribute("data-move");
+      if (!key) return;
+      e.preventDefault();
+      const from = { x: e.clientX, y: e.clientY, ox: userRef.current?.[`${key}_offset_x`] || 0, oy: userRef.current?.[`${key}_offset_y`] || 0 };
+      const move = (m: PointerEvent) => {
+        const x = Math.round(from.ox + m.clientX - from.x), y = Math.round(from.oy + m.clientY - from.y);
+        const patch = { [`${key}_offset_x`]: x, [`${key}_offset_y`]: y };
+        patchRef.current = { ...patchRef.current, ...patch };
+        setUser((u) => (u ? { ...u, ...patch } : u));
+        window.parent.postMessage({ sireMoved: { key, x, y } }, location.origin);
+      };
+      stop();
+      stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", stop);
+    };
+    const click = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("click", click, true);
+    return () => { stop(); window.removeEventListener("pointerdown", down, true); window.removeEventListener("click", click, true); };
+  }, [moving]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -533,7 +580,7 @@ export default function Biolink() {
     }
     if (videoRef.current) {
       videoRef.current.volume = Gain;
-      videoRef.current.muted = !videoAudio || Muted || songOn;
+      videoRef.current.muted = !videoAudio || Preview || Muted || songOn;
     }
     // iPads stop the background when a song starts, so start it again afterwards
     const Bg = audioRef.current;
@@ -770,7 +817,7 @@ export default function Biolink() {
   };
 
   const startViewTimer = () => {
-    if (user && !user.views_blacklisted) {
+    if (!Preview && user && !user.views_blacklisted) {
       enterTimerRef.current = setTimeout(async () => {
         if (document.visibilityState !== "visible") return;
         const vid = getVisitorId();
@@ -987,6 +1034,7 @@ export default function Biolink() {
     <LayoutGroup>
                       <motion.div
                         layout
+                        style={{ zoom: Math.min(150, Math.max(50, user.badge_size || 100)) / 100 }}
                         onMouseLeave={() => setHoveredBadge(null)}
                         className="flex w-fit max-w-full flex-wrap items-center justify-center gap-2 min-h-12 py-1.5 rounded-xl bg-white/[0.06] px-3"
                       >
@@ -1095,7 +1143,7 @@ export default function Biolink() {
   );
   const descEl = (
     <>
-              <div style={{ transform: `translate(${user.desc_offset_x || 0}px, ${user.desc_offset_y || 0}px)` }}>
+              <div data-move="desc" style={{ transform: `translate(${user.desc_offset_x || 0}px, ${user.desc_offset_y || 0}px)` }}>
               {user.desc_effect === "typewriter" ? (
                 user.desc_lines?.length || user.description ? (
                   <TypewriterDesc lines={user.desc_lines?.length ? user.desc_lines : [user.description || ""]} speed={user.desc_effect_speed ?? 50} Left={IsLeft} />
@@ -1200,6 +1248,7 @@ export default function Biolink() {
         <style>{CustomFontFace(customFontUrl, (customFontAsset as any)?.filename)}</style>
       ) : null}
       {seo}
+      {moving && <style>{"[data-move]{outline:1px dashed rgba(255,255,255,.55);outline-offset:3px;cursor:grab;touch-action:none;user-select:none}[data-move] *{-webkit-user-drag:none}[data-move] iframe{pointer-events:none}"}</style>}
       <div className={`relative min-h-screen overflow-clip ${scrollBg ? "isolate sl-scrollbg" : ""}`} style={{ backgroundColor: "var(--background-color, #080808)", fontFamily: customFontAll ? CUSTOM_FONT_FAMILY : undefined }}>
       {/* one screen tall and pinned: stretched over every page, the picture zoomed in */}
       {scrollBg ? <ScrollBackdrop image={bg} video={videoBg} /> : (
@@ -1366,18 +1415,18 @@ export default function Biolink() {
                 {user.banner_enabled && banner ? <img src={banner} className="h-28 w-full rounded-xl object-cover" /> : null}
                 <motion.div variants={dropItem} className="flex items-start gap-3">
                   {pa || user.avatar_url ? (
-                    <div className={`relative shrink-0 overflow-hidden ${user.avatar_shape === "rounded" ? "rounded-2xl" : "rounded-full"}`} style={cardsAvatar}>
+                    <div data-move="avatar" className={`relative shrink-0 overflow-hidden ${user.avatar_shape === "rounded" ? "rounded-2xl" : "rounded-full"}`} style={cardsAvatar}>
                       <img src={pa || user.avatar_url || ""} className="h-full w-full object-cover" onError={avatarFallback} />
                       {decoUrl ? <img src={decoUrl} className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
                     </div>
                   ) : (
-                    <div className={`shrink-0 border border-white/[0.06] bg-white/[0.04] ${user.avatar_shape === "rounded" ? "rounded-2xl" : "rounded-full"}`} style={cardsAvatar} />
+                    <div data-move="avatar" className={`shrink-0 border border-white/[0.06] bg-white/[0.04] ${user.avatar_shape === "rounded" ? "rounded-2xl" : "rounded-full"}`} style={cardsAvatar} />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <div className="relative min-w-0 max-w-full [&_h1]:!mb-0 [&_h1]:max-w-full [&_h1]:truncate [&_h1]:!text-[22px] [&_h1]:!font-semibold" style={shift(user.name_offset_x, user.name_offset_y)}>{nameEl}</div>
+                      <div data-move="name" className="relative min-w-0 max-w-full [&_h1]:!mb-0 [&_h1]:max-w-full [&_h1]:truncate [&_h1]:!text-[22px] [&_h1]:!font-semibold" style={shift(user.name_offset_x, user.name_offset_y)}>{nameEl}</div>
                       {visibleBadges.length > 0 && (
-                        <motion.div variants={dropContainer} style={shift(user.badge_offset_x, user.badge_offset_y)} className="max-w-full [&>div]:!min-h-[30px] [&>div]:!gap-1.5 [&>div]:!bg-white/[.08] [&>div]:!px-2 [&>div]:!py-[5px] [&_.h-7]:!h-5 [&_.h-7]:!w-5 [&_.h-8]:!h-5 [&_.h-8]:!w-5 [&_.h-9]:!h-5 [&_.h-9]:!w-5">
+                        <motion.div data-move="badge" variants={dropContainer} style={shift(user.badge_offset_x, user.badge_offset_y)} className="max-w-full [&>div]:!min-h-[30px] [&>div]:!gap-1.5 [&>div]:!bg-white/[.08] [&>div]:!px-2 [&>div]:!py-[5px] [&_.h-7]:!h-5 [&_.h-7]:!w-5 [&_.h-8]:!h-5 [&_.h-8]:!w-5 [&_.h-9]:!h-5 [&_.h-9]:!w-5">
                           {badgePill}
                         </motion.div>
                       )}
@@ -1385,9 +1434,9 @@ export default function Biolink() {
                     {handleEl}
                   </div>
                 </motion.div>
-                {user.description || user.desc_lines?.length ? <motion.div variants={dropItem} className="[&>div]:!transform-none [&_p]:!mb-0">{descEl}</motion.div> : null}
+                {user.description || user.desc_lines?.length ? <motion.div variants={dropItem} className="[&_p]:!mb-0">{descEl}</motion.div> : null}
                 {user.discord_rpc_enabled && user.discord_id && !cards.some((x) => x.kind === "rpc") ? (
-                  <div style={shift(user.discord_rpc_offset_x, user.discord_rpc_offset_y)}><DiscordRPC discordId={user.discord_id} /></div>
+                  <div data-move="discord_rpc" style={shift(user.discord_rpc_offset_x, user.discord_rpc_offset_y)}><DiscordRPC discordId={user.discord_id} /></div>
                 ) : null}
                 {!widgetCfg.cardsBelow && cards.length > 0 && (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -1410,7 +1459,7 @@ export default function Biolink() {
                 )}
                 {user.song_platform && user.song_id ? (
                   <motion.div variants={dropItem} className="w-full">
-                    <div style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div>
+                    <div data-move="song" style={shift(user.song_offset_x, user.song_offset_y)}><SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} fill /></div>
                   </motion.div>
                 ) : audio && !Preview ? (
                   <AudioBar audio={audioRef} volume={Muted ? 0 : Volume} onVolume={ChangeVolume} />
@@ -1441,20 +1490,20 @@ export default function Biolink() {
                 const src = pa || user.avatar_url;
                 const alignClass = IsLeft ? "" : "mx-auto";
                 return src ? (
-                  <div className={`${roundClass} ${alignClass} mb-4 relative overflow-hidden`} style={{ width: size, height: size, transform: `translate(${offX}px, ${offY}px)` }}>
+                  <div data-move="avatar" className={`${roundClass} ${alignClass} mb-4 relative overflow-hidden`} style={{ width: size, height: size, transform: `translate(${offX}px, ${offY}px)` }}>
                     <img src={src} className="h-full w-full object-cover" onError={avatarFallback} />
                     {decoUrl ? <img src={decoUrl} className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : null}
                   </div>
                 ) : (
-                  <div className={`${roundClass} ${alignClass} mb-4 bg-white/[0.04] border border-white/[0.06]`} style={{ width: size, height: size, transform: `translate(${offX}px, ${offY}px)` }} />
+                  <div data-move="avatar" className={`${roundClass} ${alignClass} mb-4 bg-white/[0.04] border border-white/[0.06]`} style={{ width: size, height: size, transform: `translate(${offX}px, ${offY}px)` }} />
 );
                 })()}
               </motion.div>
-              <div className={`relative w-fit ${IsGrid ? "col-start-2 row-start-1" : IsLeft ? "" : hasSide ? "mx-auto xl:mx-0" : "mx-auto"} ${IsBadgesFirst ? "order-3" : ""}`} style={{ transform: `translate(${user.name_offset_x || 0}px, ${user.name_offset_y || 0}px)` }}>
+              <div data-move="name" className={`relative w-fit ${IsGrid ? "col-start-2 row-start-1" : IsLeft ? "" : hasSide ? "mx-auto xl:mx-0" : "mx-auto"} ${IsBadgesFirst ? "order-3" : ""}`} style={{ transform: `translate(${user.name_offset_x || 0}px, ${user.name_offset_y || 0}px)` }}>
                 {nameEl}
               </div>
               {visibleBadges.length > 0 && (
-                <motion.div variants={dropContainer} className={`max-w-full ${IsGrid ? "col-start-2 row-start-2" : IsBadgesFirst ? "order-first" : ""}`} style={{ transform: `translate(${user.badge_offset_x || 0}px, ${user.badge_offset_y || 0}px)` }}>
+                <motion.div data-move="badge" variants={dropContainer} className={`max-w-full ${IsGrid ? "col-start-2 row-start-2" : IsBadgesFirst ? "order-first" : ""}`} style={{ transform: `translate(${user.badge_offset_x || 0}px, ${user.badge_offset_y || 0}px)` }}>
                   <div className={`flex items-center ${IsLeft ? "justify-start" : "justify-center"} ${IsGrid ? "mb-0" : "mb-4"}`}>
                     {badgePill}
               </div>
@@ -1470,12 +1519,12 @@ export default function Biolink() {
               {(user.discord_rpc_enabled && user.discord_id) || (user.song_platform && user.song_id) ? (
                 <div className={`flex flex-col ${IsLeft ? "items-start" : "items-center"} gap-3 mb-6 px-4`}>
                   {user.discord_rpc_enabled && user.discord_id && (
-                    <div className="w-full max-w-xs" style={{ transform: `translate(${user.discord_rpc_offset_x || 0}px, ${user.discord_rpc_offset_y || 0}px)` }}>
+                    <div data-move="discord_rpc" className="w-full max-w-xs" style={{ transform: `translate(${user.discord_rpc_offset_x || 0}px, ${user.discord_rpc_offset_y || 0}px)` }}>
                       <DiscordRPC discordId={user.discord_id} />
                     </div>
                   )}
                   {user.song_platform && user.song_id && (
-                    <div className={user.song_platform === "spotify" ? "w-full" : "w-full max-w-xs"} style={{ transform: `translate(${user.song_offset_x || 0}px, ${user.song_offset_y || 0}px)` }}>
+                    <div data-move="song" className={user.song_platform === "spotify" ? "w-full" : "w-full max-w-xs"} style={{ transform: `translate(${user.song_offset_x || 0}px, ${user.song_offset_y || 0}px)` }}>
                       <SongPlayer platform={user.song_platform as "youtube" | "spotify"} id={user.song_id} active={activePage === 0} start={user.song_start ?? 0} end={user.song_end ?? 0} color={user.song_color} />
                     </div>
                   )}

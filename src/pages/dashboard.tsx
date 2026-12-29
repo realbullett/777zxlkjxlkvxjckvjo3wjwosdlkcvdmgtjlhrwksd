@@ -99,6 +99,7 @@ type User = {
   cursor_effect: string;
   avatar_shape: string;
   avatar_size: number;
+  badge_size?: number;
   avatar_offset_x: number;
   avatar_offset_y: number;
   name_offset_x: number;
@@ -1291,6 +1292,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
   const [cursorPeek, setCursorPeek] = useState<string | null>(null); // last tapped, may be a locked one
   const [avatarShape, setAvatarShape] = useState(user?.avatar_shape || "circle");
   const [avatarSize, setAvatarSize] = useState(user?.avatar_size || 96);
+  const [badgeSize, setBadgeSize] = useState(user?.badge_size || 100);
   const [avatarOffsetX, setAvatarOffsetX] = useState(user?.avatar_offset_x || 0);
   const [avatarOffsetY, setAvatarOffsetY] = useState(user?.avatar_offset_y || 0);
   const [nameOffsetX, setNameOffsetX] = useState(user?.name_offset_x || 0);
@@ -1418,6 +1420,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     setCursorEffect(user.cursor_effect || "none");
     setAvatarShape(user.avatar_shape || "circle");
     setAvatarSize(user.avatar_size || 96);
+    setBadgeSize(user.badge_size || 100);
     setAvatarOffsetX(user.avatar_offset_x || 0);
     setAvatarOffsetY(user.avatar_offset_y || 0);
     setNameOffsetX(user.name_offset_x || 0);
@@ -1484,9 +1487,9 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
 
   const [ready, setReady] = useState(false);
   const draft = useDraft(
-    { display_name: displayName, desc: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines, discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco, song_platform: songPlatform, song_id: songId, song_color: songColor, song_start: songStart, song_end: songEnd, avatar_shape: avatarShape, avatar_size: avatarSize, avatar_offset_x: avatarOffsetX, avatar_offset_y: avatarOffsetY, name_offset_x: nameOffsetX, name_offset_y: nameOffsetY, badge_offset_x: badgeOffsetX, badge_offset_y: badgeOffsetY, desc_offset_x: descOffsetX, desc_offset_y: descOffsetY, song_offset_x: songOffsetX, song_offset_y: songOffsetY, discord_rpc_offset_x: rpcOffsetX, discord_rpc_offset_y: rpcOffsetY, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font: font, custom_font_scope: fontScope, entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, bg_effect: bgEffect, audio_volume: audioVolume, audio_autoplay: audioAutoplay, audio_loop: audioLoop, audio_shuffle: shuffleAudio },
+    { display_name: displayName, desc: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines, discord_rpc_enabled: discordRpcEnabled, hide_discord_decoration: hideDeco, song_platform: songPlatform, song_id: songId, song_color: songColor, song_start: songStart, song_end: songEnd, avatar_shape: avatarShape, avatar_size: avatarSize, badge_size: badgeSize, avatar_offset_x: avatarOffsetX, avatar_offset_y: avatarOffsetY, name_offset_x: nameOffsetX, name_offset_y: nameOffsetY, badge_offset_x: badgeOffsetX, badge_offset_y: badgeOffsetY, desc_offset_x: descOffsetX, desc_offset_y: descOffsetY, song_offset_x: songOffsetX, song_offset_y: songOffsetY, discord_rpc_offset_x: rpcOffsetX, discord_rpc_offset_y: rpcOffsetY, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font: font, custom_font_scope: fontScope, entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, bg_effect: bgEffect, audio_volume: audioVolume, audio_autoplay: audioAutoplay, audio_loop: audioLoop, audio_shuffle: shuffleAudio },
     ready,
-    { display_name: setDisplayName, desc: setDesc, desc_effect: setDescEffect, desc_effect_speed: setDescSpeed, desc_lines: setDescLines, discord_rpc_enabled: setDiscordRpcEnabled, hide_discord_decoration: setHideDeco, song_platform: setSongPlatform, song_color: setSongColor, song_start: setSongStart, song_end: setSongEnd, song_id: (val: any) => { setSongLink(""); songTouched.current = false; setSongId(val); }, avatar_shape: setAvatarShape, avatar_size: setAvatarSize, avatar_offset_x: setAvatarOffsetX, avatar_offset_y: setAvatarOffsetY, name_offset_x: setNameOffsetX, name_offset_y: setNameOffsetY, badge_offset_x: setBadgeOffsetX, badge_offset_y: setBadgeOffsetY, desc_offset_x: setDescOffsetX, desc_offset_y: setDescOffsetY, song_offset_x: setSongOffsetX, song_offset_y: setSongOffsetY, discord_rpc_offset_x: setRpcOffsetX, discord_rpc_offset_y: setRpcOffsetY, display_effect: setDisplayEffect, sparkle_intensity: setSparkleIntensity, font: setFont, custom_font_scope: setFontScope, entry_text: setEntryText, entry_font: setEntryFont, entry_color: setEntryColor, entry_effect: setEntryEffect, bg_effect: setBgEffect, audio_volume: setAudioVolume, audio_autoplay: setAudioAutoplay, audio_loop: setAudioLoop, audio_shuffle: setShuffleAudio },
+    { display_name: setDisplayName, desc: setDesc, desc_effect: setDescEffect, desc_effect_speed: setDescSpeed, desc_lines: setDescLines, discord_rpc_enabled: setDiscordRpcEnabled, hide_discord_decoration: setHideDeco, song_platform: setSongPlatform, song_color: setSongColor, song_start: setSongStart, song_end: setSongEnd, song_id: (val: any) => { setSongLink(""); songTouched.current = false; setSongId(val); }, avatar_shape: setAvatarShape, avatar_size: setAvatarSize, badge_size: setBadgeSize, avatar_offset_x: setAvatarOffsetX, avatar_offset_y: setAvatarOffsetY, name_offset_x: setNameOffsetX, name_offset_y: setNameOffsetY, badge_offset_x: setBadgeOffsetX, badge_offset_y: setBadgeOffsetY, desc_offset_x: setDescOffsetX, desc_offset_y: setDescOffsetY, song_offset_x: setSongOffsetX, song_offset_y: setSongOffsetY, discord_rpc_offset_x: setRpcOffsetX, discord_rpc_offset_y: setRpcOffsetY, display_effect: setDisplayEffect, sparkle_intensity: setSparkleIntensity, font: setFont, custom_font_scope: setFontScope, entry_text: setEntryText, entry_font: setEntryFont, entry_color: setEntryColor, entry_effect: setEntryEffect, bg_effect: setBgEffect, audio_volume: setAudioVolume, audio_autoplay: setAudioAutoplay, audio_loop: setAudioLoop, audio_shuffle: setShuffleAudio },
     async (patch) => {
       const data: Record<string, unknown> = { ...patch };
       if ("display_name" in data) data.display_name = displayName.trim() || null;
@@ -2050,7 +2053,7 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
     </div>
 
     <div className="lg:w-[55%] flex-1 space-y-6">
-      <Preview user={user} displayName={displayName} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} songColor={songColor} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
+      <Preview badgeSize={badgeSize} user={user} displayName={displayName} desc={desc} descEffect={descEffect} descSpeed={descSpeed} descLines={descLines} background={background} audio={audio1 || audio2} profileAvatar={profileAvatar} customCursor={customCursor} displayEffect={displayEffect} sparkleIntensity={sparkleIntensity} font={font} customFontUrl={customFontUrl} customFontName={customFontName} fontScope={fontScope} videoBg={videoBg} videoAudio={videoAudio} bgEffect={bgEffect} avatarShape={avatarShape} avatarSize={avatarSize} avatarOffsetX={avatarOffsetX} avatarOffsetY={avatarOffsetY} onAvatarOffsetChange={(x, y) => { setAvatarOffsetX(Math.round(x)); setAvatarOffsetY(Math.round(y)); }} banner={banner} bannerEnabled={bannerEnabled} entryText={entryText} entryFont={entryFont} entryColor={entryColor} entryEffect={entryEffect} songPlatform={songPlatform} songId={songId} songColor={songColor} showUsername={showUsername} primaryColor={primaryColor} secondaryColor={secondaryColor} accentColor={accentColor} textColor={textColor} backgroundColor={backgroundColor} iconColor={iconColor} bgEffectColor={bgEffectColor} panelMouseFollow={panelMouseFollow} cursorEffect={cursorEffect} nameOffsetX={nameOffsetX} nameOffsetY={nameOffsetY} onNameOffsetChange={(x, y) => { setNameOffsetX(Math.round(x)); setNameOffsetY(Math.round(y)); }} badgeOffsetX={badgeOffsetX} badgeOffsetY={badgeOffsetY} onBadgeOffsetChange={(x, y) => { setBadgeOffsetX(Math.round(x)); setBadgeOffsetY(Math.round(y)); }} descOffsetX={descOffsetX} descOffsetY={descOffsetY} onDescOffsetChange={(x, y) => { setDescOffsetX(Math.round(x)); setDescOffsetY(Math.round(y)); }} songOffsetX={songOffsetX} songOffsetY={songOffsetY} onSongOffsetChange={(x, y) => { setSongOffsetX(Math.round(x)); setSongOffsetY(Math.round(y)); }} rpcOffsetX={rpcOffsetX} rpcOffsetY={rpcOffsetY} onRpcOffsetChange={(x, y) => { setRpcOffsetX(Math.round(x)); setRpcOffsetY(Math.round(y)); }} badges={myBadges} panelOpacity={panelOpacity} panelHidden={panelHidden} glowMode={glowMode} glowColor={glowColor} glowColor2={glowColor2} glowSpread={glowSpread} pulseEnabled={pulseOn} pulseColor={pulseColor} pulseSpeed={pulseSpeed} pulseType={pulseType} discordId={linkedDiscordId} discordRpcEnabled={discordRpcEnabled} />
 
       <div className="sl-surface rounded-[20px] p-5 space-y-4">
         <div className="flex items-center justify-between">
@@ -2074,6 +2077,13 @@ function Customize({ user, onUpdateUser }: { user: User | null; onUpdateUser?: (
           <div className="flex items-center gap-3">
             <input type="range" min="48" max="200" value={avatarSize} onChange={(e) => setAvatarSize(Number(e.target.value))} className="w-24 h-1 accent-blue-500 cursor-pointer" />
             <span className="text-xs text-white/55 w-10 text-right">{avatarSize}px</span>
+          </div>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-white/50 font-semibold ">Badge panel size</span>
+          <div className="flex items-center gap-3">
+            <input type="range" min="50" max="150" step="5" aria-label="Badge panel size" value={badgeSize} onChange={(e) => setBadgeSize(Number(e.target.value))} className="w-24 h-1 accent-blue-500 cursor-pointer" />
+            <span className="text-xs text-white/55 w-10 text-right">{badgeSize}%</span>
           </div>
         </div>
         <div className="pt-3 border-t border-white/[0.04]">
@@ -2925,7 +2935,7 @@ function TimeInput({ label, value, onChange }: { label: string; value: number; o
   );
 }
 
-function Preview({ user, displayName, desc, background, audio, profileAvatar, customCursor, displayEffect, sparkleIntensity, font, customFontUrl, customFontName, fontScope, videoBg, videoAudio, bgEffect, descEffect, descSpeed, descLines, avatarShape, avatarSize, avatarOffsetX, avatarOffsetY, onAvatarOffsetChange, banner, bannerEnabled, entryText, entryFont, entryColor, entryEffect, songPlatform, songId, songColor, panelGlass, showUsername, primaryColor, secondaryColor, accentColor, textColor, backgroundColor, iconColor, bgEffectColor, panelMouseFollow, cursorEffect: cursorEffectType, nameOffsetX, nameOffsetY, onNameOffsetChange, badgeOffsetX, badgeOffsetY, onBadgeOffsetChange, descOffsetX, descOffsetY, onDescOffsetChange, songOffsetX, songOffsetY, onSongOffsetChange, rpcOffsetX, rpcOffsetY, onRpcOffsetChange, badges, panelOpacity, panelHidden, glowMode, glowColor, glowColor2, glowSpread, pulseEnabled, pulseColor, pulseSpeed, pulseType, discordId, discordRpcEnabled }: { 
+function Preview({ user, displayName, desc, background, audio, profileAvatar, customCursor, displayEffect, sparkleIntensity, font, customFontUrl, customFontName, fontScope, videoBg, videoAudio, bgEffect, descEffect, descSpeed, descLines, avatarShape, avatarSize, avatarOffsetX, avatarOffsetY, onAvatarOffsetChange, banner, bannerEnabled, entryText, entryFont, entryColor, entryEffect, songPlatform, songId, songColor, panelGlass, showUsername, primaryColor, secondaryColor, accentColor, textColor, backgroundColor, iconColor, bgEffectColor, panelMouseFollow, cursorEffect: cursorEffectType, nameOffsetX, nameOffsetY, onNameOffsetChange, badgeOffsetX, badgeOffsetY, onBadgeOffsetChange, descOffsetX, descOffsetY, onDescOffsetChange, songOffsetX, songOffsetY, onSongOffsetChange, rpcOffsetX, rpcOffsetY, onRpcOffsetChange, badges, panelOpacity, panelHidden, glowMode, glowColor, glowColor2, glowSpread, pulseEnabled, pulseColor, pulseSpeed, pulseType, discordId, discordRpcEnabled, badgeSize }: { 
   user: User | null; 
   desc?: string;
   background: string | null; 
@@ -2998,109 +3008,66 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
   displayName?: string;
   discordId?: string | null;
   discordRpcEnabled?: boolean;
+  badgeSize?: number;
 }) {
-  const BADGE_FILES: Record<string, string> = {
-    verified: "verified.png",
-    premium: "premium.png",
-    og: "og.gif",
-    booster: "booster.png",
-    staff: "staff.webp",
-    bug: "bug.gif",
-    corrupt: "corrupt.gif",
-    owner: "owner.gif",
-    halloween: "halloween.gif",
-    gold: "gold.png",
-    silver: "silver.png",
-    bronze: "bronze.png",
-    mostliked: "mostliked.gif",
-  };
-  const BADGE_LABELS: Record<string, string> = {
-    bug: "bug hunter",
-    gold: "gold",
-    silver: "silver",
-    bronze: "bronze",
-    mostliked: "most loved",
-  };
-  const effectClass = displayEffect && displayEffect !== "none" ? `display-effect-${displayEffect}` : "";
-  const previewLines = descLines && descLines.length > 0 ? descLines : (desc ? [desc] : user?.description ? [user.description] : []);
-  const [descPreview, setDescPreview] = useState(previewLines[0] || "");
-  const [entered, setEntered] = useState(true);
-  const [entryDisplay, setEntryDisplay] = useState(entryText || "");
-  const cardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const lines = previewLines;
-    if (descEffect !== "typewriter" || lines.length === 0) { setDescPreview(lines[0] || ""); return; }
-    let lineIdx = 0, charIdx = 0, dir = 1, pause = 0;
-    setDescPreview("");
-    const timer = setInterval(() => {
-      if (pause > 0) { pause--; return; }
-      charIdx += dir;
-      const line = lines[lineIdx] || "";
-      if (dir === 1) {
-        setDescPreview(line.slice(0, charIdx));
-        if (charIdx >= line.length) { pause = 4; dir = -1; }
-      } else {
-        setDescPreview(line.slice(0, charIdx));
-        if (charIdx <= 0) { pause = 2; lineIdx = (lineIdx + 1) % lines.length; dir = 1; }
-      }
-    }, descSpeed ?? 50);
-    return () => clearInterval(timer);
-  }, [descEffect, descSpeed, previewLines]);
-  useEffect(() => {
-    if (entryEffect !== "typewriter" || entered) { setEntryDisplay(entryText || ""); return; }
-    let i = 0;
-    const timer = setInterval(() => {
-      i++;
-      setEntryDisplay((entryText || "").slice(0, i));
-      if (i >= (entryText || "").length) clearInterval(timer);
-    }, 50);
-    return () => clearInterval(timer);
-  }, [entryText, entryEffect, entered]);
-  const avSize = avatarSize || 96;
-  const avOffX = avatarOffsetX || 0;
-  const avOffY = avatarOffsetY || 0;
-  const avSrc = profileAvatar || user?.avatar_url;
-  const avMX = useMotionValue(avOffX);
-  const avMY = useMotionValue(avOffY);
-  const nameMX = useMotionValue(nameOffsetX || 0);
-  const nameMY = useMotionValue(nameOffsetY || 0);
-  const badgeMX = useMotionValue(badgeOffsetX || 0);
-  const badgeMY = useMotionValue(badgeOffsetY || 0);
-  const descMX = useMotionValue(descOffsetX || 0);
-  const descMY = useMotionValue(descOffsetY || 0);
-  const songMX = useMotionValue(songOffsetX || 0);
-  const songMY = useMotionValue(songOffsetY || 0);
-  const rpcMX = useMotionValue(rpcOffsetX || 0);
-  const rpcMY = useMotionValue(rpcOffsetY || 0);
-  useEffect(() => { avMX.set(avOffX); avMY.set(avOffY); }, [avOffX, avOffY, avMX, avMY]);
-  useEffect(() => { nameMX.set(nameOffsetX || 0); nameMY.set(nameOffsetY || 0); }, [nameOffsetX, nameOffsetY, nameMX, nameMY]);
-  useEffect(() => { badgeMX.set(badgeOffsetX || 0); badgeMY.set(badgeOffsetY || 0); }, [badgeOffsetX, badgeOffsetY, badgeMX, badgeMY]);
-  useEffect(() => { descMX.set(descOffsetX || 0); descMY.set(descOffsetY || 0); }, [descOffsetX, descOffsetY, descMX, descMY]);
-  useEffect(() => { songMX.set(songOffsetX || 0); songMY.set(songOffsetY || 0); }, [songOffsetX, songOffsetY, songMX, songMY]);
-  useEffect(() => { rpcMX.set(rpcOffsetX || 0); rpcMY.set(rpcOffsetY || 0); }, [rpcOffsetX, rpcOffsetY, rpcMX, rpcMY]);
-  // dragging is opt-in: a swipe over the preview on a phone used to move things by accident
+  // The preview is the real page in a frame, so every layout looks and moves exactly as visitors get it.
+  const frame = useRef<HTMLIFrameElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.4);
+  const [ready, setReady] = useState(0);
   const [moving, setMoving] = useState(false);
+  const spots = [
+    ["avatar", avatarOffsetX, avatarOffsetY, onAvatarOffsetChange],
+    ["name", nameOffsetX, nameOffsetY, onNameOffsetChange],
+    ["badge", badgeOffsetX, badgeOffsetY, onBadgeOffsetChange],
+    ["desc", descOffsetX, descOffsetY, onDescOffsetChange],
+    ["song", songOffsetX, songOffsetY, onSongOffsetChange],
+    ["discord_rpc", rpcOffsetX, rpcOffsetY, onRpcOffsetChange],
+  ] as const;
+  const latest = useRef(spots);
+  latest.current = spots;
   const before = useRef<number[][]>([]);
-  const spots = [[avMX, avMY, onAvatarOffsetChange], [nameMX, nameMY, onNameOffsetChange], [badgeMX, badgeMY, onBadgeOffsetChange], [descMX, descMY, onDescOffsetChange], [songMX, songMY, onSongOffsetChange], [rpcMX, rpcMY, onRpcOffsetChange]] as const;
-  const startMoving = () => { before.current = spots.map(([x, y]) => [x.get(), y.get()]); setMoving(true); };
-  const place = (to: number[][]) => spots.forEach(([mx, my, save], i) => {
-    const [x, y] = to[i] || [0, 0];
-    mx.set(x); my.set(y); save?.(x, y);
-  });
+  const place = (to: number[][]) => spots.forEach(([, , , save], i) => { const [x, y] = to[i] || [0, 0]; save?.(x, y); });
+  const startMoving = () => { before.current = spots.map(([, x, y]) => [x || 0, y || 0]); setMoving(true); };
+
+  // what is on screen here but maybe not saved yet
+  const patch = Object.fromEntries(Object.entries({
+    display_name: displayName || undefined, description: desc, desc_effect: descEffect, desc_effect_speed: descSpeed, desc_lines: descLines,
+    avatar_shape: avatarShape, avatar_size: avatarSize, badge_size: badgeSize, display_effect: displayEffect, sparkle_intensity: sparkleIntensity, font, bg_effect: bgEffect,
+    entry_text: entryText, entry_font: entryFont, entry_color: entryColor, entry_effect: entryEffect, song_platform: songPlatform, song_id: songId, song_color: songColor,
+    show_username: showUsername, primary_color: primaryColor, secondary_color: secondaryColor, accent_color: accentColor, text_color: textColor, background_color: backgroundColor,
+    icon_color: iconColor, bg_effect_color: bgEffectColor, cursor_effect: cursorEffectType, banner_enabled: bannerEnabled, panel_glass: panelGlass,
+    panel_mouse_follow: moving ? false : panelMouseFollow, panel_opacity: panelOpacity, panel_hidden: panelHidden, panel_glow_mode: glowMode, panel_glow_color: glowColor,
+    panel_glow_color_2: glowColor2, panel_glow_spread: glowSpread, panel_pulse_enabled: pulseEnabled, panel_pulse_color: pulseColor, panel_pulse_speed: pulseSpeed, panel_pulse_type: pulseType,
+    ...Object.fromEntries(spots.flatMap(([k, x, y]) => [[`${k}_offset_x`, x], [`${k}_offset_y`, y]])),
+  }).filter(([, v]) => v !== undefined));
+  const message = JSON.stringify({ patch, moving });
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ sirePreview: JSON.parse(message) }, location.origin);
+  }, [message, ready]);
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
+      if (e.data?.sireReady) setReady((n) => n + 1);
+      const m = e.data?.sireMoved;
+      if (m) latest.current.find(([k]) => k === m.key)?.[3]?.(m.x, m.y);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const seen = new ResizeObserver(() => setScale(el.clientWidth / 1280 || 0.4));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+
   const MoveBtn = "min-h-9 cursor-pointer rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-xs text-white/85 hover:bg-white/[0.12]";
-  const avStart = useRef({ x: 0, y: 0 });
-  const nameStart = useRef({ x: 0, y: 0 });
-  const badgeStart = useRef({ x: 0, y: 0 });
-  const descStart = useRef({ x: 0, y: 0 });
-  const songStart = useRef({ x: 0, y: 0 });
-  const rpcStart = useRef({ x: 0, y: 0 });
   return (
-      <div className="sl-surface rounded-[20px] p-3 flex flex-col max-h-[calc(100vh-140px)]">
-      {customFontUrl ? (
-        <style>{CustomFontFace(customFontUrl, customFontName)}</style>
-      ) : null}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-white/80">Live Preview (depends on screen resolution)</h3>
+    <div className="sl-surface rounded-[20px] p-3 flex flex-col">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-white/80">Live Preview ({user?.profile_layout || "classic"} layout)</h3>
         <div className="flex flex-wrap gap-2">
           {moving ? (
             <>
@@ -3113,275 +3080,12 @@ function Preview({ user, displayName, desc, background, audio, profileAvatar, cu
           )}
         </div>
       </div>
-      <div className="sl-surface rounded-[20px] flex-1 flex flex-col min-h-0 relative overflow-hidden" style={{ ...(bgEffectColor ? ({ "--bg-effect-color": bgEffectColor } as object) : {}), backgroundColor: backgroundColor || "#080808", cursor: customCursor ? `url("${ToSameOriginUrl(customCursor)}"), auto` : undefined }}>
-        {videoBg ? (
-          <video src={videoBg} autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />
-        ) : background ? (
-          <img src={background} className="absolute inset-0 h-full w-full object-cover" />
-        ) : (
-          <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse at 50% 0%, ${bgEffectColor || "#ffffff"} 0%, transparent 70%)` }} />
-        )}
-        <Fragment key={bgEffectColor}>
-        {bgEffect === "rain" && <RainEffect />}
-        {bgEffect === "snow" && <SnowEffect />}
-        {bgEffect === "aurora" && <AuroraEffect />}
-        {bgEffect === "tv" && <TvStaticEffect />}
-        {bgEffect === "fire" && <FireEffect />}
-        {bgEffect === "stars" && <StarsEffect />}
-        {bgEffect === "fog" && <FogEffect />}
-        {bgEffect === "waves" && <WavesEffect />}
-        {bgEffect === "constellation" && <ConstellationEffect />}
-        {bgEffect === "fireflies" && <FirefliesEffect />}
-        {bgEffect === "warp" && <WarpEffect />}
-        {bgEffect === "ripples" && <RipplesEffect />}
-        {bgEffect === "particles" && <ParticlesEffect />}
-        {bgEffect === "galaxy" && <GalaxyEffect />}
-        {bgEffect === "matrix" && <MatrixEffect />}
-        {bgEffect === "spotlight" && <SpotlightEffect />}
-        {bgEffect === "bubbles" && <BubblesEffect />}
-        {bgEffect === "hearts" && <HeartsEffect />}
-        {bgEffect === "leaves" && <LeavesEffect />}
-        {bgEffect === "lightning" && <LightningEffect />}
-        </Fragment>
-        {cursorEffectType && cursorEffectType !== "none" && <CursorEffect type={cursorEffectType} Bounded />}
-        <div className="absolute inset-0 bg-black/30" />
-
-        <AnimatePresence>
-          {!entered && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 z-10 flex items-center justify-center cursor-pointer bg-black"
-              onClick={() => setEntered(true)}
-            >
-              <motion.p
-                animate={{ opacity: [0.4, 1, 0.4] }}
-                transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
-                className="text-lg lowercase" style={{ fontFamily: ResolveFontFamily(entryFont, !!customFontUrl), color: entryColor || "rgba(255,255,255,0.5)" }}
-              >
-                {entryDisplay}
-              </motion.p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-<motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={entered ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.5 }}
-          className="relative z-0 flex items-start justify-center flex-1 min-h-0 overflow-y-auto p-3"
-        >
-          <div className="text-center w-full max-w-4xl px-2 mx-auto my-auto">
-            <div
-              ref={cardRef}
-              onMouseMove={(e) => {
-                if (panelHidden || !panelMouseFollow || !cardRef.current) return;
-                cardRef.current.style.transition = "none";
-                const rect = cardRef.current.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                const cx = rect.width / 2;
-                const cy = rect.height / 2;
-                const moveX = ((x - cx) / cx) * 15;
-                const moveY = ((y - cy) / cy) * 15;
-                const rotateX = ((y - cy) / cy) * -10;
-                const rotateY = ((x - cx) / cx) * 10;
-                cardRef.current.style.transform = `translate(${moveX}px, ${moveY}px) perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
-              }}
-              onMouseLeave={() => {
-                if (cardRef.current) {
-                  cardRef.current.style.transition = "transform 0.5s ease-out";
-                  cardRef.current.style.transform = "";
-                }
-              }}
-              className={`relative ${!panelHidden && parseGlass(panelGlass ?? user?.panel_glass) ? "panel-glass" : ""} ${panelHidden ? "" : "glass-card rounded-3xl p-8 backdrop-blur-2xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)]"}`} style={{
-                backgroundColor: (() => {
-                  const base = accentColor || "rgba(255, 255, 255, 0.05)";
-                  const opacity = panelHidden ? 0 : (panelOpacity ?? 100) / 100;
-                  if (base.startsWith("rgba")) {
-                    return base.replace(/[\d.]+\)$/, `${opacity})`);
-                  }
-                  if (base.startsWith("#")) {
-                    const r = parseInt(base.slice(1, 3), 16);
-                    const g = parseInt(base.slice(3, 5), 16);
-                    const b = parseInt(base.slice(5, 7), 16);
-                    return `rgba(${r}, ${g}, ${b}, ${opacity})`;
-                  }
-                  return base;
-                })(),
-                ...(!panelHidden && parseGlass(panelGlass ?? user?.panel_glass) ? glassStyle(parseGlass(panelGlass ?? user?.panel_glass)!, accentColor) : {}),
-                borderColor: panelHidden ? "transparent" : (primaryColor || "rgba(255, 255, 255, 0.1)"),
-                borderWidth: "1px",
-                borderStyle: "solid",
-                willChange: "transform",
-                boxShadow: (() => {
-                  if (panelHidden || glowMode === "none") return undefined;
-                  const Col = glowColor || "#3b82f6";
-                  const Sp = glowSpread ?? 50;
-                  const B = 10 + Sp * 0.6;
-                  const T = Sp * 0.6;
-                  if (glowMode === "gradient" && glowColor2) {
-                    return `0 0 ${B}px ${T}px ${Col}, 0 0 ${B * 0.55}px ${T * 0.5}px ${glowColor2}, 0 0 ${B * 0.28}px ${T * 0.22}px ${glowColor2}`;
-                  }
-                  return `0 0 ${B}px ${T}px ${Col}`;
-                })(),
-              }}
-            >
-              {!panelHidden && parseGlass(panelGlass ?? user?.panel_glass) && <LiquidLens bend={parseGlass(panelGlass ?? user?.panel_glass)!.bend} blur={parseGlass(panelGlass ?? user?.panel_glass)!.blur} />}
-                {pulseEnabled && pulseColor && !panelHidden ? (
-                  <div className="pointer-events-none absolute inset-0 rounded-3xl">
-                    <PanelTracer Type={pulseType || null} Color={pulseColor} Speed={pulseSpeed ?? null} />
-                  </div>
-                ) : null}
-                {bannerEnabled && banner && (
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-44 overflow-hidden rounded-t-3xl"
-                    style={{
-                      maskImage: "linear-gradient(to bottom, #000 0%, #000 34%, transparent 95%)",
-                      WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 34%, transparent 95%)",
-                    }}
-                  >
-                    <img src={banner} className="h-full w-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/30" />
-                  </div>
-                )}
-                <div className={bannerEnabled && banner ? "pt-24" : ""}>
-                <motion.div
-                  drag={moving}
-                  dragMomentum={false}
-                  dragElastic={0}
-                  onDragStart={() => { avStart.current = { x: avMX.get(), y: avMY.get() }; }}
-                  onDrag={(_, info) => onAvatarOffsetChange?.(Math.round(avStart.current.x + info.offset.x), Math.round(avStart.current.y + info.offset.y))}
-                  className={avatarShape === "rounded"
-                    ? `rounded-2xl mx-auto mb-4 overflow-hidden bg-white/[0.04] ${moving ? "cursor-grab active:cursor-grabbing outline-dashed outline-1 outline-white/40" : ""}`
-                    : `rounded-full mx-auto mb-4 overflow-hidden bg-white/[0.04] ${moving ? "cursor-grab active:cursor-grabbing outline-dashed outline-1 outline-white/40" : ""}`}
-                  style={{ width: avSize, height: avSize, x: avMX, y: avMY }}
-                >
-                  {avSrc ? (
-                    <img src={avSrc} alt="" className="w-full h-full object-cover pointer-events-none" onError={avatarFallback} />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-white/[0.04]">
-                      <svg className="w-8 h-8 text-white/55" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
-                    </div>
-                  )}
-                </motion.div>
-                <motion.div
-                  drag={moving}
-                  dragMomentum={false}
-                  dragElastic={0}
-                  onDragStart={() => { nameStart.current = { x: nameMX.get(), y: nameMY.get() }; }}
-                  onDrag={(_, info) => onNameOffsetChange?.(Math.round(nameStart.current.x + info.offset.x), Math.round(nameStart.current.y + info.offset.y))}
-                  style={{ x: nameMX, y: nameMY }}
-                >
-                  <p
-                    className={`inline-block text-2xl font-semibold tracking-tight mb-1 ${displayEffect !== "sparkle" && displayEffect !== "none" ? `display-effect-${displayEffect}` : ""}`}
-                    style={{ color: textColor || "#ffffff", fontFamily: ResolveFontFamily(font, !!customFontUrl) }}
-                  >
-                    <NameFx effect={displayEffect} text={displayName || user?.display_name || user?.username || "Your Name"} count={sparkleIntensity ?? 14} />
-                  </p>
-                  {showUsername !== false && (
-                    <p className="text-xs mb-3" style={{ color: textColor || "#ffffff", opacity: 0.4 }}>@{user?.username || "username"}</p>
-                  )}
-                </motion.div>
-                {(badges?.length || 0) > 0 && (
-                  <motion.div
-                    drag={moving}
-                    dragMomentum={false}
-                    dragElastic={0}
-                    onDragStart={() => { badgeStart.current = { x: badgeMX.get(), y: badgeMY.get() }; }}
-                    onDrag={(_, info) => onBadgeOffsetChange?.(Math.round(badgeStart.current.x + info.offset.x), Math.round(badgeStart.current.y + info.offset.y))}
-                    style={{ x: badgeMX, y: badgeMY }}
-                  >
-                    <div className="flex items-center justify-center mb-4">
-                    <LayoutGroup>
-                      <motion.div layout className="flex w-fit max-w-full flex-wrap items-center justify-center gap-2 min-h-11 py-1.5 rounded-xl bg-white/[0.06] px-3">
-                      {(badges || []).map((b) => {
-                        if (b === "verified") {
-                          return (
-                            <motion.span key={b} layout className={`flex h-7 w-7 items-center justify-center ${user?.badge_color ? "" : "text-white"}`}
-                              style={user?.badge_color ? { color: user.badge_color, filter: `drop-shadow(0 0 4px ${user.badge_color}) drop-shadow(0 0 9px ${user.badge_color})` } : undefined}
-                              whileHover={{ scale: 1.15 }} transition={{ type: "spring", stiffness: 300, damping: 15 }}>
-                              <VerifiedIcon className="h-7 w-7" />
-                            </motion.span>
-                          );
-                        }
-                        const src = BADGE_FILES[b] ? `/emojis/${BADGE_FILES[b]}` : null;
-                        if (!src) return null;
-                        return (
-                          user?.badge_color ? (
-                            <motion.div key={b} layout className="h-7 w-7" whileHover={{ scale: 1.15 }} transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                              style={{ backgroundColor: user.badge_color,
-                                WebkitMaskImage: `url(${src})`, maskImage: `url(${src})`,
-                                WebkitMaskSize: "contain", maskSize: "contain",
-                                WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat",
-                                WebkitMaskPosition: "center", maskPosition: "center",
-                                filter: `drop-shadow(0 0 4px ${user.badge_color}) drop-shadow(0 0 9px ${user.badge_color})` }} />
-                          ) : (
-                            <motion.img key={b} layout src={src} alt={b} className="h-7 w-7 object-contain" whileHover={{ scale: 1.15 }} transition={{ type: "spring", stiffness: 300, damping: 15 }} />
-                          )
-                        );
-                      })}
-                    </motion.div>
-                  </LayoutGroup>
-                  </div>
-                  </motion.div>
-                )}
-                {(previewLines[0]) && (
-                  <motion.div
-                    drag={moving}
-                    dragMomentum={false}
-                    dragElastic={0}
-                    onDragStart={() => { descStart.current = { x: descMX.get(), y: descMY.get() }; }}
-                    onDrag={(_, info) => onDescOffsetChange?.(Math.round(descStart.current.x + info.offset.x), Math.round(descStart.current.y + info.offset.y))}
-                    style={{ x: descMX, y: descMY }}
-                  >
-                  <p className="text-sm max-w-xs mx-auto mb-6" style={{ color: textColor || "#ffffff", display: descEffect === "typewriter" ? "grid" : undefined }}>
-                    {descEffect === "typewriter" && (
-                      <span className="invisible" style={{ gridArea: "1/1" }}>{previewLines.reduce((a, b) => a.length >= b.length ? a : b, "")}</span>
-                    )}
-                    <span style={descEffect === "typewriter" ? { gridArea: "1/1" } : undefined}>
-                      {descEffect === "typewriter" ? descPreview + (descPreview ? "|" : "") : previewLines[0]}
-                    </span>
-                  </p>
-                  </motion.div>
-                )}
-                {(discordRpcEnabled && discordId) || (songPlatform && songId) ? (
-                  <div className="flex items-center justify-center gap-3 mb-6 px-4">
-                    {discordRpcEnabled && discordId && (
-                      <motion.div
-                        drag={moving}
-                        dragMomentum={false}
-                        dragElastic={0}
-                        onDragStart={() => { rpcStart.current = { x: rpcMX.get(), y: rpcMY.get() }; }}
-                        onDrag={(_, info) => onRpcOffsetChange?.(Math.round(rpcStart.current.x + info.offset.x), Math.round(rpcStart.current.y + info.offset.y))}
-                        className="w-full max-w-xs [&_iframe]:pointer-events-none"
-                        style={{ x: rpcMX, y: rpcMY }}
-                      >
-                        <DiscordRPC discordId={discordId} />
-                      </motion.div>
-                    )}
-                    {songPlatform && songId && (
-                      <motion.div
-                        drag={moving}
-                        dragMomentum={false}
-                        dragElastic={0}
-                        onDragStart={() => { songStart.current = { x: songMX.get(), y: songMY.get() }; }}
-                        onDrag={(_, info) => onSongOffsetChange?.(Math.round(songStart.current.x + info.offset.x), Math.round(songStart.current.y + info.offset.y))}
-                        className="w-full max-w-md [&_iframe]:pointer-events-none"
-                        style={{ x: songMX, y: songMY }}
-                      >
-                        <SongPlayer platform={songPlatform as "youtube" | "spotify"} id={songId} color={songColor ?? user?.song_color} fill start={user?.song_start ?? 0} end={user?.song_end ?? 0} />
-                      </motion.div>
-                    )}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </motion.div>
+      {moving && <p className="mb-2 text-xs text-white/55">Drag the outlined pieces. Positions save by themselves or with your Save button.</p>}
+      {/* drawn at a laptop's width and shrunk to fit, so positions match what visitors see */}
+      <div ref={box} className="relative w-full overflow-hidden rounded-[16px] border border-white/10" style={{ height: 800 * scale }}>
+        {user?.username ? (
+          <iframe ref={frame} src={`/${user.username}?preview=1`} title="Your page preview" className="absolute left-0 top-0 origin-top-left border-0" style={{ width: 1280, height: 800, transform: `scale(${scale})` }} />
+        ) : null}
       </div>
     </div>
   );

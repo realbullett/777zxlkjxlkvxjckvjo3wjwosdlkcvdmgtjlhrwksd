@@ -24,7 +24,7 @@ const USER_FIELDS = new Set([
   "desc_effect_speed", "desc_lines", "monochrome_icons", "monochrome_badges",
   "banner_enabled", "seo_title", "seo_description", "seo_image", "seo_favicon",
   "panel_mouse_follow", "audio_volume", "audio_autoplay", "audio_loop", "audio_shuffle",
-  "cursor_effect", "avatar_shape", "avatar_size", "avatar_offset_x", "avatar_offset_y",
+  "cursor_effect", "avatar_shape", "avatar_size", "badge_size", "avatar_offset_x", "avatar_offset_y",
   "name_offset_x", "name_offset_y", "badge_offset_x", "badge_offset_y",
   "desc_offset_x", "desc_offset_y", "song_offset_x", "song_offset_y",
   "discord_rpc_offset_x", "discord_rpc_offset_y",
@@ -43,7 +43,7 @@ const PREMIUM_VALUES = {
 };
 
 const INT_FIELDS = new Set([
-  "avatar_size", "avatar_offset_x", "avatar_offset_y",
+  "avatar_size", "badge_size", "avatar_offset_x", "avatar_offset_y",
   "name_offset_x", "name_offset_y", "badge_offset_x", "badge_offset_y",
   "desc_offset_x", "desc_offset_y", "song_offset_x", "song_offset_y",
   "discord_rpc_offset_x", "discord_rpc_offset_y",
@@ -250,6 +250,7 @@ async function EnsureSchema() {
     D.execute("ALTER TABLE templates ADD COLUMN song_color TEXT"),
     D.execute("ALTER TABLE templates ADD COLUMN profile_layout TEXT"),
     D.execute("ALTER TABLE users ADD COLUMN panel_glass TEXT NOT NULL DEFAULT ''"),
+    D.execute("ALTER TABLE users ADD COLUMN badge_size INTEGER NOT NULL DEFAULT 100"),
     D.execute("ALTER TABLE users ADD COLUMN song_color TEXT NOT NULL DEFAULT ''"),
     D.execute("ALTER TABLE users ADD COLUMN song_start INTEGER NOT NULL DEFAULT 0"),
     D.execute("ALTER TABLE users ADD COLUMN song_end INTEGER NOT NULL DEFAULT 0"),
